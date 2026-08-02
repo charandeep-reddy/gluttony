@@ -67,6 +67,21 @@ export function NewRoomForm({ places }: { places: PlaceOpt[] }) {
         />
       </Field>
 
+      <label className="flex cursor-pointer items-start gap-3">
+        <input
+          type="checkbox"
+          name="showVoters"
+          value="1"
+          className="mt-1 size-4 accent-primary"
+        />
+        <span>
+          <span className="block text-base">Show who voted</span>
+          <span className="meta mt-1 block normal-case tracking-normal">
+            After voting, everyone can see which names picked each place.
+          </span>
+        </span>
+      </label>
+
       <FormError message={state.error} />
       <Button type="submit" disabled={pending || selected.length === 0}>
         {pending ? "Opening…" : "Open room"}

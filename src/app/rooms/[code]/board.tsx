@@ -14,6 +14,11 @@ import {
 } from "../actions";
 import { cn } from "@/lib/utils";
 
+type VoterEntry = {
+  voterKey: string;
+  displayName: string;
+};
+
 type OptionRow = {
   optionId: number;
   placeName: string;
@@ -23,6 +28,7 @@ type OptionRow = {
   votes: number;
   selected: boolean;
   isWinner: boolean;
+  voters: VoterEntry[];
 };
 
 type MemberRow = {
@@ -37,11 +43,13 @@ type VoteChangePayload = {
     id: number;
     option_id: number;
     voter_key: string;
+    display_name: string;
   }>;
   old: Partial<{
     id: number;
     option_id: number;
     voter_key: string;
+    display_name: string;
   }>;
 };
 
@@ -59,12 +67,23 @@ function readGuestKey(): string {
   }
 }
 
+function withoutVoter(voters: VoterEntry[], voterKey: string) {
+  return voters.filter((v) => v.voterKey !== voterKey);
+}
+
+function withVoter(voters: VoterEntry[], entry: VoterEntry) {
+  const next = withoutVoter(voters, entry.voterKey);
+  next.push(entry);
+  return next;
+}
+
 export function RoomBoard({
   code,
   status,
   isHost,
   isSignedIn,
   guestNeedsName,
+  showVoters,
   voterKey: initialVoterKey,
   options: initialOptions,
   members,
@@ -75,6 +94,7 @@ export function RoomBoard({
   isHost: boolean;
   isSignedIn: boolean;
   guestNeedsName: boolean;
+  showVoters: boolean;
   voterKey: string | null;
   options: OptionRow[];
   members: MemberRow[];
@@ -114,7 +134,6 @@ export function RoomBoard({
 
   useEffect(() => {
     optionIdsRef.current = new Set(initialOptions.map((o) => o.optionId));
-    // Don't clobber in-flight optimistic votes; otherwise take server snapshot.
     if (votingRef.current) return;
     setOptions(initialOptions);
   }, [initialOptions]);
@@ -126,40 +145,90 @@ export function RoomBoard({
   useEffect(() => {
     const supabase = createClient();
 
-    const bump = (optionId: number, delta: number) => {
-      if (!optionIdsRef.current.has(optionId)) return;
-      setOptions((prev) =>
-        prev.map((opt) =>
-          opt.optionId === optionId
-            ? { ...opt, votes: Math.max(0, opt.votes + delta) }
-            : opt,
-        ),
-      );
-    };
-
     const onVoteChange = (payload: VoteChangePayload) => {
       const mine = voterKeyRef.current;
       if (payload.eventType === "INSERT") {
         const row = payload.new;
-        if (!row?.option_id) return;
+        if (!row?.option_id || !row.voter_key) return;
         if (mine && row.voter_key === mine) return;
-        bump(row.option_id, 1);
+        if (!optionIdsRef.current.has(row.option_id)) return;
+        const entry: VoterEntry = {
+          voterKey: row.voter_key,
+          displayName: row.display_name?.trim() || "Voter",
+        };
+        setOptions((prev) =>
+          prev.map((opt) => {
+            if (opt.optionId !== row.option_id) {
+              // Single-choice: drop this voter from any other option if present.
+              if (!opt.voters.some((v) => v.voterKey === entry.voterKey)) return opt;
+              return {
+                ...opt,
+                voters: withoutVoter(opt.voters, entry.voterKey),
+                votes: Math.max(0, opt.votes - 1),
+              };
+            }
+            if (opt.voters.some((v) => v.voterKey === entry.voterKey)) return opt;
+            return {
+              ...opt,
+              voters: withVoter(opt.voters, entry),
+              votes: opt.votes + 1,
+            };
+          }),
+        );
         return;
       }
       if (payload.eventType === "DELETE") {
         const row = payload.old;
-        if (!row?.option_id) return;
+        if (!row?.option_id || !row.voter_key) return;
         if (mine && row.voter_key === mine) return;
-        bump(row.option_id, -1);
+        if (!optionIdsRef.current.has(row.option_id)) return;
+        setOptions((prev) =>
+          prev.map((opt) => {
+            if (opt.optionId !== row.option_id) return opt;
+            if (!opt.voters.some((v) => v.voterKey === row.voter_key)) return opt;
+            return {
+              ...opt,
+              voters: withoutVoter(opt.voters, row.voter_key!),
+              votes: Math.max(0, opt.votes - 1),
+            };
+          }),
+        );
         return;
       }
       if (payload.eventType === "UPDATE") {
         const next = payload.new;
-        const prev = payload.old;
-        if (mine && (next?.voter_key === mine || prev?.voter_key === mine)) return;
-        if (prev?.option_id && next?.option_id && prev.option_id !== next.option_id) {
-          bump(prev.option_id, -1);
-          bump(next.option_id, 1);
+        const prevRow = payload.old;
+        if (mine && (next?.voter_key === mine || prevRow?.voter_key === mine)) return;
+        if (
+          prevRow?.option_id &&
+          next?.option_id &&
+          next.voter_key &&
+          prevRow.option_id !== next.option_id
+        ) {
+          const entry: VoterEntry = {
+            voterKey: next.voter_key,
+            displayName: next.display_name?.trim() || "Voter",
+          };
+          setOptions((prev) =>
+            prev.map((opt) => {
+              if (opt.optionId === prevRow.option_id) {
+                return {
+                  ...opt,
+                  voters: withoutVoter(opt.voters, entry.voterKey),
+                  votes: Math.max(0, opt.votes - 1),
+                };
+              }
+              if (opt.optionId === next.option_id) {
+                if (opt.voters.some((v) => v.voterKey === entry.voterKey)) return opt;
+                return {
+                  ...opt,
+                  voters: withVoter(opt.voters, entry),
+                  votes: opt.votes + 1,
+                };
+              }
+              return opt;
+            }),
+          );
         }
       }
     };
@@ -216,6 +285,11 @@ export function RoomBoard({
     const key = voterKey || (guestNeedsName ? readGuestKey() : "");
     if (guestNeedsName && key) setVoterKey(key);
 
+    const myName = guestNeedsName
+      ? displayName.trim()
+      : displayNameHint.trim() || "You";
+    const myEntry: VoterEntry = { voterKey: key, displayName: myName };
+
     let snapshot: OptionRow[] | null = null;
     setOptions((prev) => {
       snapshot = prev;
@@ -223,13 +297,28 @@ export function RoomBoard({
       return prev.map((opt) => {
         if (wasSelected) {
           if (opt.optionId !== optionId) return opt;
-          return { ...opt, selected: false, votes: Math.max(0, opt.votes - 1) };
+          return {
+            ...opt,
+            selected: false,
+            votes: Math.max(0, opt.votes - 1),
+            voters: withoutVoter(opt.voters, key),
+          };
         }
         if (opt.optionId === optionId) {
-          return { ...opt, selected: true, votes: opt.votes + 1 };
+          return {
+            ...opt,
+            selected: true,
+            votes: opt.votes + 1,
+            voters: withVoter(withoutVoter(opt.voters, key), myEntry),
+          };
         }
-        if (opt.selected) {
-          return { ...opt, selected: false, votes: Math.max(0, opt.votes - 1) };
+        if (opt.selected || opt.voters.some((v) => v.voterKey === key)) {
+          return {
+            ...opt,
+            selected: false,
+            votes: Math.max(0, opt.votes - 1),
+            voters: withoutVoter(opt.voters, key),
+          };
         }
         return opt;
       });
@@ -395,6 +484,11 @@ export function RoomBoard({
                           style={{ width: `${pct}%` }}
                         />
                       </div>
+                    )}
+                    {showVoters && showResults && opt.voters.length > 0 && (
+                      <p className="meta mt-2 normal-case tracking-normal">
+                        {opt.voters.map((v) => v.displayName).join(", ")}
+                      </p>
                     )}
                   </div>
                 </button>

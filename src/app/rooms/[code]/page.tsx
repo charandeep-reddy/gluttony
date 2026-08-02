@@ -25,12 +25,20 @@ export default async function RoomPage({ params }: PageProps) {
   const profile = user ? await getProfile(user.id) : null;
   const isHost = user?.id === board.room.hostUserId;
   const voterKey = user?.id ?? (await getGuestVoterKey());
+  const showVoters = board.room.showVoters;
 
   const mySelected = new Set<number>();
   if (voterKey) {
     for (const v of board.votes) {
       if (v.voterKey === voterKey) mySelected.add(v.optionId);
     }
+  }
+
+  const votersByOption = new Map<number, { voterKey: string; displayName: string }[]>();
+  for (const v of board.votes) {
+    const list = votersByOption.get(v.optionId) ?? [];
+    list.push({ voterKey: v.voterKey, displayName: v.displayName });
+    votersByOption.set(v.optionId, list);
   }
 
   const sorted = [...board.options].sort(
@@ -53,6 +61,7 @@ export default async function RoomPage({ params }: PageProps) {
         <p className="meta mb-2">
           {board.room.status}
           {board.hostProfile ? ` · host @${board.hostProfile.username}` : ""}
+          {showVoters ? " · voters visible" : ""}
         </p>
         <h1 className="text-4xl sm:text-5xl">{board.room.title}</h1>
         <p className="lede mt-4 max-w-md">
@@ -66,6 +75,7 @@ export default async function RoomPage({ params }: PageProps) {
         isHost={isHost}
         isSignedIn={!!user}
         guestNeedsName={!user}
+        showVoters={showVoters}
         voterKey={voterKey}
         options={board.options.map((o) => ({
           optionId: o.option.id,
@@ -76,6 +86,7 @@ export default async function RoomPage({ params }: PageProps) {
           votes: Number(o.votes),
           selected: mySelected.has(o.option.id),
           isWinner: winnerId === o.option.id,
+          voters: votersByOption.get(o.option.id) ?? [],
         }))}
         members={board.members.map((m) => ({
           username: m.profile?.username ?? "member",

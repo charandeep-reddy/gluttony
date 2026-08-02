@@ -46,6 +46,7 @@ export async function createRoom(
     .split(/[\s,]+/)
     .map(normalizeUsername)
     .filter(Boolean);
+  const showVoters = formData.get("showVoters") === "1";
 
   if (!title) return { error: "Give the room a title." };
   if (placeIds.length === 0) return { error: "Pick at least one place." };
@@ -78,6 +79,7 @@ export async function createRoom(
         title,
         hostUserId: user.id,
         status: "open",
+        showVoters,
       })
       .returning();
 

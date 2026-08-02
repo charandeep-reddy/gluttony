@@ -1,4 +1,5 @@
 import {
+  boolean,
   index,
   integer,
   pgTable,
@@ -87,6 +88,7 @@ export const pollRooms = pgTable(
     title: text("title").notNull(),
     hostUserId: text("host_user_id").notNull(),
     status: text("status").notNull().default("open"),
+    showVoters: boolean("show_voters").notNull().default(false),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (table) => [
