@@ -26,20 +26,20 @@ export default async function RoomPage({ params }: PageProps) {
   const isHost = user?.id === board.room.hostUserId;
   const voterKey = user?.id ?? (await getGuestVoterKey());
 
-  const myVotes: Record<number, number> = {};
+  const mySelected = new Set<number>();
   if (voterKey) {
     for (const v of board.votes) {
-      if (v.voterKey === voterKey) myVotes[v.optionId] = v.value;
+      if (v.voterKey === voterKey) mySelected.add(v.optionId);
     }
   }
 
   const sorted = [...board.options].sort(
-    (a, b) => Number(b.score) - Number(a.score) || a.option.sortOrder - b.option.sortOrder,
+    (a, b) => Number(b.votes) - Number(a.votes) || a.option.sortOrder - b.option.sortOrder,
   );
-  const topScore = sorted.length ? Number(sorted[0]!.score) : 0;
+  const topVotes = sorted.length ? Number(sorted[0]!.votes) : 0;
   const winnerId =
-    board.room.status === "closed" && topScore !== 0
-      ? (sorted.find((o) => Number(o.score) === topScore)?.option.id ?? null)
+    board.room.status === "closed" && topVotes > 0
+      ? (sorted.find((o) => Number(o.votes) === topVotes)?.option.id ?? null)
       : null;
 
   return (
@@ -56,7 +56,7 @@ export default async function RoomPage({ params }: PageProps) {
         </p>
         <h1 className="text-4xl sm:text-5xl">{board.room.title}</h1>
         <p className="lede mt-4 max-w-md">
-          Upvote or downvote each place. Scores update live for everyone in the room.
+          Pick one place. Results show as percentages and update live for everyone in the room.
         </p>
       </header>
 
@@ -72,8 +72,8 @@ export default async function RoomPage({ params }: PageProps) {
           placeImage: o.place.image,
           cityName: o.city.name,
           address: o.place.address,
-          score: Number(o.score),
-          myVote: myVotes[o.option.id] ?? 0,
+          votes: Number(o.votes),
+          selected: mySelected.has(o.option.id),
           isWinner: winnerId === o.option.id,
         }))}
         members={board.members.map((m) => ({

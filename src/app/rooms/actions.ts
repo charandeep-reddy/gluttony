@@ -162,13 +162,9 @@ export async function castVote(
   formData: FormData,
 ): Promise<RoomActionState> {
   const optionId = Number(formData.get("optionId"));
-  const rawValue = Number(formData.get("value"));
   const guestName = String(formData.get("displayName") ?? "").trim();
 
   if (!Number.isInteger(optionId)) return { error: "Invalid option." };
-  if (rawValue !== 1 && rawValue !== -1 && rawValue !== 0) {
-    return { error: "Invalid vote." };
-  }
 
   const [option] = await db
     .select({
@@ -193,34 +189,35 @@ export async function castVote(
     return { error: "Enter a display name to vote as a guest." };
   }
 
-  if (rawValue === 0) {
+  const roomOptionIds = await db
+    .select({ id: pollOptions.id })
+    .from(pollOptions)
+    .where(eq(pollOptions.roomId, option.room.id));
+  const ids = roomOptionIds.map((o) => o.id);
+
+  const existingOnTarget = await db
+    .select()
+    .from(pollVotes)
+    .where(and(eq(pollVotes.optionId, optionId), eq(pollVotes.voterKey, voter.voterKey)))
+    .limit(1);
+
+  // One vote per person: click again to clear, otherwise move vote to this option.
+  if (existingOnTarget[0]) {
     await db
       .delete(pollVotes)
       .where(and(eq(pollVotes.optionId, optionId), eq(pollVotes.voterKey, voter.voterKey)));
   } else {
-    const existing = await db
-      .select()
-      .from(pollVotes)
-      .where(and(eq(pollVotes.optionId, optionId), eq(pollVotes.voterKey, voter.voterKey)))
-      .limit(1);
-
-    if (existing[0]?.value === rawValue) {
+    if (ids.length > 0) {
       await db
         .delete(pollVotes)
-        .where(and(eq(pollVotes.optionId, optionId), eq(pollVotes.voterKey, voter.voterKey)));
-    } else if (existing[0]) {
-      await db
-        .update(pollVotes)
-        .set({ value: rawValue, displayName })
-        .where(eq(pollVotes.id, existing[0].id));
-    } else {
-      await db.insert(pollVotes).values({
-        optionId,
-        voterKey: voter.voterKey,
-        displayName,
-        value: rawValue,
-      });
+        .where(and(inArray(pollVotes.optionId, ids), eq(pollVotes.voterKey, voter.voterKey)));
     }
+    await db.insert(pollVotes).values({
+      optionId,
+      voterKey: voter.voterKey,
+      displayName,
+      value: 1,
+    });
   }
 
   revalidatePath(`/rooms/${option.room.code}`);
@@ -262,7 +259,7 @@ export async function getRoomBoard(code: string) {
       option: pollOptions,
       place: places,
       city: cities,
-      score: sql<number>`coalesce(sum(${pollVotes.value}), 0)`,
+      votes: sql<number>`coalesce(count(${pollVotes.id}), 0)`,
     })
     .from(pollOptions)
     .innerJoin(places, eq(pollOptions.placeId, places.id))

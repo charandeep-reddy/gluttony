@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, ChevronUp, Copy, Check } from "lucide-react";
+import { Copy, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MediaImage } from "@/components/media-image";
 import { createClient } from "@/lib/supabase/client";
@@ -20,8 +20,8 @@ type OptionRow = {
   placeImage: string | null;
   cityName: string;
   address: string;
-  score: number;
-  myVote: number;
+  votes: number;
+  selected: boolean;
   isWinner: boolean;
 };
 
@@ -57,12 +57,11 @@ export function RoomBoard({
   const [inviteMsg, setInviteMsg] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [invitePending, startInvite] = useTransition();
-  const votingRef = useRef<Set<number>>(new Set());
+  const votingRef = useRef(false);
   const skipSyncUntil = useRef(0);
   const open = status === "open";
 
   useEffect(() => {
-    // Don't clobber an optimistic vote with a stale RSC payload right after we click.
     if (Date.now() < skipSyncUntil.current) return;
     setOptions(initialOptions);
   }, [initialOptions]);
@@ -76,7 +75,6 @@ export function RoomBoard({
     let timer: ReturnType<typeof setTimeout> | undefined;
     const scheduleRefresh = () => {
       clearTimeout(timer);
-      // Debounce: own write + Realtime can both fire; one refresh is enough.
       timer = setTimeout(() => {
         skipSyncUntil.current = 0;
         refresh();
@@ -103,51 +101,71 @@ export function RoomBoard({
     };
   }, [code, refresh]);
 
-  const ranked = useMemo(
-    () => [...options].sort((a, b) => b.score - a.score || a.optionId - b.optionId),
+  const totalVotes = useMemo(
+    () => options.reduce((sum, o) => sum + o.votes, 0),
     [options],
   );
 
-  const vote = (optionId: number, value: 1 | -1) => {
-    if (!open || votingRef.current.has(optionId)) return;
+  const hasVoted = useMemo(() => options.some((o) => o.selected), [options]);
+  const showResults = hasVoted || !open;
+
+  const ranked = useMemo(() => {
+    const list = [...options];
+    if (showResults) {
+      list.sort((a, b) => b.votes - a.votes || a.optionId - b.optionId);
+    } else {
+      list.sort((a, b) => a.optionId - b.optionId);
+    }
+    return list;
+  }, [options, showResults]);
+
+  const percentFor = (votes: number) => {
+    if (totalVotes === 0) return 0;
+    return Math.round((votes / totalVotes) * 100);
+  };
+
+  const vote = (optionId: number) => {
+    if (!open || votingRef.current) return;
     if (guestNeedsName && !displayName.trim()) {
       setInviteMsg("Enter a display name to vote as a guest.");
       return;
     }
 
-    let rolledBack: OptionRow | null = null;
-    setOptions((prev) =>
-      prev.map((opt) => {
-        if (opt.optionId !== optionId) return opt;
-        rolledBack = opt;
-        const nextMy = opt.myVote === value ? 0 : value;
-        return { ...opt, myVote: nextMy, score: opt.score + (nextMy - opt.myVote) };
-      }),
-    );
+    let snapshot: OptionRow[] | null = null;
+    setOptions((prev) => {
+      snapshot = prev;
+      const wasSelected = prev.find((o) => o.optionId === optionId)?.selected ?? false;
+      return prev.map((opt) => {
+        if (wasSelected) {
+          if (opt.optionId !== optionId) return opt;
+          return { ...opt, selected: false, votes: Math.max(0, opt.votes - 1) };
+        }
+        if (opt.optionId === optionId) {
+          return { ...opt, selected: true, votes: opt.votes + 1 };
+        }
+        if (opt.selected) {
+          return { ...opt, selected: false, votes: Math.max(0, opt.votes - 1) };
+        }
+        return opt;
+      });
+    });
     setInviteMsg(null);
     skipSyncUntil.current = Date.now() + 800;
-    votingRef.current.add(optionId);
+    votingRef.current = true;
 
     void (async () => {
       try {
         const fd = new FormData();
         fd.set("optionId", String(optionId));
-        fd.set("value", String(value));
         if (guestNeedsName) fd.set("displayName", displayName.trim());
         const res: RoomActionState = await castVote({}, fd);
         if (res.error) {
-          if (rolledBack) {
-            const prior = rolledBack;
-            setOptions((prev) =>
-              prev.map((opt) => (opt.optionId === optionId ? prior : opt)),
-            );
-          }
+          if (snapshot) setOptions(snapshot);
           setInviteMsg(res.error);
           skipSyncUntil.current = 0;
         }
-        // No router.refresh() here — UI is already updated; Realtime syncs peers.
       } finally {
-        votingRef.current.delete(optionId);
+        votingRef.current = false;
       }
     })();
   };
@@ -221,7 +239,7 @@ export function RoomBoard({
             <input
               value={inviteUser}
               onChange={(e) => setInviteUser(e.target.value)}
-              className="min-w-[12rem] flex-1 border-b-2 border-foreground bg-transparent py-2 font-mono text-sm outline-none"
+              className="min-w-48 flex-1 border-b-2 border-foreground bg-transparent py-2 font-mono text-sm outline-none"
               placeholder="username"
             />
             <Button type="button" size="sm" onClick={invite} disabled={invitePending || !inviteUser}>
@@ -236,57 +254,65 @@ export function RoomBoard({
       <section>
         <div className="mb-3 flex items-baseline justify-between">
           <h2 className="text-2xl sm:text-3xl">Options</h2>
-          <span className="meta">{ranked.length}</span>
+          <span className="meta">
+            {showResults
+              ? `${totalVotes} ${totalVotes === 1 ? "vote" : "votes"}`
+              : `${ranked.length} places`}
+          </span>
         </div>
         <ul>
-          {ranked.map((opt) => (
-            <li
-              key={opt.optionId}
-              className={cn("row items-center gap-3", opt.isWinner && "bg-secondary/60")}
-            >
-              {opt.placeImage && (
-                <MediaImage src={opt.placeImage} alt={opt.placeName} variant="thumb" />
-              )}
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-base sm:text-lg">
-                  {opt.placeName}
-                  {opt.isWinner && <span className="stamp ml-2 align-middle">Winner</span>}
-                </p>
-                <p className="meta mt-1">
-                  {opt.cityName}
-                  {" · "}
-                  <span className="normal-case tracking-normal">{opt.address}</span>
-                </p>
-              </div>
-              <div className="flex flex-col items-center gap-1">
+          {ranked.map((opt) => {
+            const pct = percentFor(opt.votes);
+            return (
+              <li key={opt.optionId} className={cn(opt.isWinner && "bg-secondary/60")}>
                 <button
                   type="button"
                   disabled={!open}
-                  onClick={() => vote(opt.optionId, 1)}
+                  onClick={() => vote(opt.optionId)}
                   className={cn(
-                    "p-1 text-muted-foreground hover:text-primary disabled:opacity-40",
-                    opt.myVote === 1 && "text-primary",
+                    "row w-full items-center gap-3 px-3 text-left sm:px-4 disabled:opacity-60",
+                    opt.selected && "bg-secondary/40",
                   )}
-                  aria-label={`Upvote ${opt.placeName}`}
                 >
-                  <ChevronUp className="h-5 w-5" />
-                </button>
-                <span className="score">{opt.score}</span>
-                <button
-                  type="button"
-                  disabled={!open}
-                  onClick={() => vote(opt.optionId, -1)}
-                  className={cn(
-                    "p-1 text-muted-foreground hover:text-primary disabled:opacity-40",
-                    opt.myVote === -1 && "text-primary",
+                  {opt.placeImage && (
+                    <MediaImage src={opt.placeImage} alt={opt.placeName} variant="thumb" />
                   )}
-                  aria-label={`Downvote ${opt.placeName}`}
-                >
-                  <ChevronDown className="h-5 w-5" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <p className="truncate text-base sm:text-lg">
+                        {opt.placeName}
+                        {opt.isWinner && (
+                          <span className="stamp ml-2 align-middle">Winner</span>
+                        )}
+                        {opt.selected && open && (
+                          <span className="meta ml-2 normal-case tracking-normal">Your pick</span>
+                        )}
+                      </p>
+                      {showResults && (
+                        <span className="score shrink-0 tabular-nums">{pct}%</span>
+                      )}
+                    </div>
+                    <p className="meta mt-1">
+                      {opt.cityName}
+                      {" · "}
+                      <span className="normal-case tracking-normal">{opt.address}</span>
+                    </p>
+                    {showResults && (
+                      <div
+                        className="mt-3 h-1.5 w-full overflow-hidden bg-border/60"
+                        aria-hidden
+                      >
+                        <div
+                          className="h-full bg-primary transition-[width] duration-300 ease-out"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    )}
+                  </div>
                 </button>
-              </div>
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ul>
       </section>
 
@@ -294,7 +320,7 @@ export function RoomBoard({
         <h2 className="mb-3 text-2xl">Members</h2>
         <ul>
           {members.map((m) => (
-            <li key={`${m.username}-${m.role}`} className="row">
+            <li key={`${m.username}-${m.role}`} className="row px-3 sm:px-4">
               <div>
                 <p className="font-mono text-sm">@{m.username}</p>
                 <p className="meta mt-1">{m.displayName}</p>

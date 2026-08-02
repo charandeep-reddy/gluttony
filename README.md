@@ -32,7 +32,7 @@ npm run dev
 
 - Journal: cities, places, visits, dishes (`/admin` desk)
 - Random picker: `/pick`
-- Poll rooms: `/rooms` — create room, invite by **username**, share link, upvote/downvote places, live scores
+- Poll rooms: `/rooms` — create room, invite by **username**, share link, pick one place, live percentages
 
 ## Accounts
 
