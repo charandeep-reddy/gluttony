@@ -1,10 +1,10 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-// Header names used to forward the identity middleware already validated
-// down to Server Components, so they don't need a second
-// `supabase.auth.getUser()` network round-trip. Stripped from the inbound
-// request first so a client can't spoof them. Shared with src/lib/auth.ts.
+// Header names used to forward the identity middleware already verified
+// (via JWT claims) down to Server Components, so they don't need a second
+// auth check. Stripped from the inbound request first so a client can't
+// spoof them. Shared with src/lib/auth.ts.
 export const USER_ID_HEADER = "x-supabase-user-id";
 export const USER_EMAIL_HEADER = "x-supabase-user-email";
 
@@ -27,9 +27,10 @@ export async function updateSession(request: NextRequest) {
     },
   );
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { data } = await supabase.auth.getClaims();
+  const claims = data?.claims;
+  const userId = typeof claims?.sub === "string" ? claims.sub : null;
+  const userEmail = typeof claims?.email === "string" ? claims.email : undefined;
 
   const path = request.nextUrl.pathname;
   const isAdmin = path === "/admin" || path.startsWith("/admin/");
@@ -37,7 +38,7 @@ export async function updateSession(request: NextRequest) {
   const isProfile = path === "/profile" || path.startsWith("/profile/");
   const isOnboarding = path.startsWith("/onboarding");
 
-  if ((isAdmin || isRoomsList || isProfile || isOnboarding) && !user) {
+  if ((isAdmin || isRoomsList || isProfile || isOnboarding) && !userId) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.searchParams.set("next", path);
@@ -46,7 +47,7 @@ export async function updateSession(request: NextRequest) {
     return redirect;
   }
 
-  if (path === "/login" && user) {
+  if (path === "/login" && userId) {
     const url = request.nextUrl.clone();
     const next = request.nextUrl.searchParams.get("next");
     url.pathname = next?.startsWith("/") ? next : "/rooms";
@@ -59,9 +60,9 @@ export async function updateSession(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.delete(USER_ID_HEADER);
   requestHeaders.delete(USER_EMAIL_HEADER);
-  if (user) {
-    requestHeaders.set(USER_ID_HEADER, user.id);
-    if (user.email) requestHeaders.set(USER_EMAIL_HEADER, user.email);
+  if (userId) {
+    requestHeaders.set(USER_ID_HEADER, userId);
+    if (userEmail) requestHeaders.set(USER_EMAIL_HEADER, userEmail);
   }
 
   const response = NextResponse.next({ request: { headers: requestHeaders } });

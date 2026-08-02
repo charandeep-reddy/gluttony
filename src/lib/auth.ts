@@ -8,8 +8,8 @@ import { createClient } from "@/lib/supabase/server";
 import { USER_ID_HEADER, USER_EMAIL_HEADER } from "@/lib/supabase/middleware";
 
 // Only `id`/`email` are used anywhere in this app — a minimal shape lets
-// `getUser()` trust the identity middleware already validated (via request
-// headers) instead of re-hitting Supabase's Auth API on every protected page.
+// `getUser()` trust the JWT claims middleware already verified (via request
+// headers) instead of re-checking auth on every protected page.
 export type AuthUser = { id: string; email?: string };
 
 const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
@@ -40,13 +40,16 @@ export const getUser = cache(async (): Promise<AuthUser | null> => {
   if (id) {
     return { id, email: hdrs.get(USER_EMAIL_HEADER) ?? undefined };
   }
-  // Fallback for any request middleware's matcher didn't cover — keeps
-  // auth correct there at the cost of the extra round-trip.
+  // Fallback for any request middleware's matcher didn't cover.
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  return user ? { id: user.id, email: user.email } : null;
+  const { data } = await supabase.auth.getClaims();
+  const claims = data?.claims;
+  const sub = typeof claims?.sub === "string" ? claims.sub : null;
+  if (!sub) return null;
+  return {
+    id: sub,
+    email: typeof claims?.email === "string" ? claims.email : undefined,
+  };
 });
 
 export async function requireUser(): Promise<AuthUser> {
