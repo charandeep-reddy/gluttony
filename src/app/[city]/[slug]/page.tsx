@@ -1,9 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { desc, eq } from "drizzle-orm";
-import { db } from "@/db/client";
-import { visits } from "@/db/schema";
-import { getCityBySlug, getPlaceByCityIdSlug } from "@/db/queries";
+import { getCityBySlug, getPlaceByCityIdSlug, getVisitsByPlace } from "@/db/queries";
 import { placeItemsHref, visitHref } from "@/lib/links";
 import { Rating } from "@/components/rating";
 
@@ -25,11 +22,7 @@ export default async function PlacePage({ params }: PageProps) {
   const place = await getPlaceByCityIdSlug(city.id, slug);
   if (!place) notFound();
 
-  const placeVisits = await db
-    .select()
-    .from(visits)
-    .where(eq(visits.placeId, place.id))
-    .orderBy(desc(visits.date));
+  const placeVisits = await getVisitsByPlace(place.id);
 
   return (
     <main className="shell">

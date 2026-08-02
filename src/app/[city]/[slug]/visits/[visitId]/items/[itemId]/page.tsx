@@ -1,10 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { eq } from "drizzle-orm";
-import { db } from "@/db/client";
-import { items, visits } from "@/db/schema";
-import { getCityBySlug, getPlaceByCityIdSlug } from "@/db/queries";
+import {
+  getCityBySlug,
+  getPlaceByCityIdSlug,
+  getItemById,
+  getVisitById,
+} from "@/db/queries";
 import { placeHref, visitHref } from "@/lib/links";
 import { Rating } from "@/components/rating";
 
@@ -19,10 +21,7 @@ export async function generateMetadata({ params }: PageProps) {
   const place = await getPlaceByCityIdSlug(city.id, slug);
   if (!place) return { title: "Place not found" };
   const id = Number(itemId);
-  const [item] =
-    id && Number.isInteger(id)
-      ? await db.select().from(items).where(eq(items.id, id)).limit(1)
-      : [];
+  const item = id && Number.isInteger(id) ? await getItemById(id) : null;
   return { title: item ? `${item.name} — ${place.name}` : "Item not found" };
 }
 
@@ -37,10 +36,10 @@ export default async function ItemPage({ params }: PageProps) {
   const iId = Number(itemId);
   if (!Number.isInteger(vId) || !Number.isInteger(iId)) notFound();
 
-  const [visit] = await db.select().from(visits).where(eq(visits.id, vId)).limit(1);
+  const visit = await getVisitById(vId);
   if (!visit || visit.placeId !== place.id) notFound();
 
-  const [item] = await db.select().from(items).where(eq(items.id, iId)).limit(1);
+  const item = await getItemById(iId);
   if (!item || item.visitId !== visit.id) notFound();
 
   return (

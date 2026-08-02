@@ -1,9 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { asc, eq, sql } from "drizzle-orm";
-import { db } from "@/db/client";
-import { places, visits } from "@/db/schema";
-import { getCityBySlug } from "@/db/queries";
+import { getCityBySlug, getPlacesByCity } from "@/db/queries";
 import { placeHref } from "@/lib/links";
 
 type PageProps = { params: Promise<{ city: string }> };
@@ -23,13 +20,7 @@ export default async function CityPage({ params }: PageProps) {
   const city = await getCityBySlug(citySlug);
   if (!city) notFound();
 
-  const rows = await db
-    .select({ place: places, visitCount: sql<number>`count(${visits.id})` })
-    .from(places)
-    .leftJoin(visits, eq(visits.placeId, places.id))
-    .where(eq(places.cityId, city.id))
-    .groupBy(places.id)
-    .orderBy(asc(places.name));
+  const rows = await getPlacesByCity(city.id);
 
   return (
     <main className="shell">
