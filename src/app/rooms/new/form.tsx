@@ -1,16 +1,16 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Field, FieldInput, FormError } from "@/components/admin/fields";
+import { Field, FieldInput, FieldSelect, FormError } from "@/components/admin/fields";
 import { UsernamePicker } from "@/components/username-picker";
 import { createRoom, type RoomActionState } from "../actions";
 import { cn } from "@/lib/utils";
 
 const initial: RoomActionState = {};
 
-type PlaceOpt = { id: number; name: string; cityName: string };
+type PlaceOpt = { id: number; name: string; cityId: number; cityName: string };
 type GroupOpt = { id: number; name: string; memberCount: number };
 
 export function NewRoomForm({
@@ -26,6 +26,21 @@ export function NewRoomForm({
   const [selected, setSelected] = useState<number[]>([]);
   const [selectedGroups, setSelectedGroups] = useState<number[]>([]);
 
+  const cities = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const p of places) map.set(p.cityId, p.cityName);
+    return [...map.entries()]
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [places]);
+
+  const [cityId, setCityId] = useState<number | "">(() => cities[0]?.id ?? "");
+
+  const visiblePlaces = useMemo(() => {
+    if (cityId === "") return places;
+    return places.filter((p) => p.cityId === cityId);
+  }, [places, cityId]);
+
   const toggle = (id: number) => {
     setSelected((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
@@ -36,6 +51,19 @@ export function NewRoomForm({
     setSelectedGroups((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
     );
+  };
+
+  const onCityChange = (value: string) => {
+    const next = value === "" ? "" : Number(value);
+    setCityId(next);
+    if (next === "") {
+      setSelected([]);
+      return;
+    }
+    const allowed = new Set(
+      places.filter((p) => p.cityId === next).map((p) => p.id),
+    );
+    setSelected((prev) => prev.filter((id) => allowed.has(id)));
   };
 
   return (
@@ -51,13 +79,31 @@ export function NewRoomForm({
         <FieldInput name="title" required placeholder="Friday dinner" />
       </Field>
 
+      {cities.length > 0 && (
+        <Field label="City">
+          <FieldSelect
+            value={cityId === "" ? "" : String(cityId)}
+            onChange={(e) => onCityChange(e.target.value)}
+            disabled={pending}
+          >
+            {cities.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </FieldSelect>
+        </Field>
+      )}
+
       <div className="space-y-3">
         <p className="meta">Places ({selected.length} selected)</p>
         {places.length === 0 ? (
           <p className="lede">Add places in the desk first.</p>
+        ) : visiblePlaces.length === 0 ? (
+          <p className="lede">No places in this city yet.</p>
         ) : (
           <ul className="grid gap-2 sm:grid-cols-2">
-            {places.map((p) => {
+            {visiblePlaces.map((p) => {
               const on = selected.includes(p.id);
               return (
                 <li key={p.id}>
@@ -71,7 +117,6 @@ export function NewRoomForm({
                   >
                     <div className="min-w-0">
                       <p className="font-heading font-semibold">{p.name}</p>
-                      <p className="meta mt-1">{p.cityName}</p>
                     </div>
                     <span className={on ? "chip-accent" : "chip"}>{on ? "In" : "Add"}</span>
                   </button>

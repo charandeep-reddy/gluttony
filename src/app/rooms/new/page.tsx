@@ -36,6 +36,7 @@ export default async function NewRoomPage() {
         places={placeRows.map(({ place, cityName }) => ({
           id: place.id,
           name: place.name,
+          cityId: place.cityId,
           cityName,
         }))}
       />
