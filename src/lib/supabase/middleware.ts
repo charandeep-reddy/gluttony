@@ -1,10 +1,15 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import {
+  clearSupabaseAuthCookies,
+  hasSupabaseAuthCookie,
+  resolveAuthIdentity,
+} from "@/lib/supabase/identity";
 
 // Header names used to forward the identity middleware already verified
-// (via JWT claims) down to Server Components, so they don't need a second
-// auth check. Stripped from the inbound request first so a client can't
-// spoof them. Shared with src/lib/auth.ts.
+// down to Server Components, so they don't need a second auth check.
+// Stripped from the inbound request first so a client can't spoof them.
+// Shared with src/lib/auth.ts.
 export const USER_ID_HEADER = "x-supabase-user-id";
 export const USER_EMAIL_HEADER = "x-supabase-user-email";
 
@@ -27,10 +32,13 @@ export async function updateSession(request: NextRequest) {
     },
   );
 
-  const { data } = await supabase.auth.getClaims();
-  const claims = data?.claims;
-  const userId = typeof claims?.sub === "string" ? claims.sub : null;
-  const userEmail = typeof claims?.email === "string" ? claims.email : undefined;
+  const hasSessionCookie = hasSupabaseAuthCookie(request.cookies.getAll());
+  const identity = await resolveAuthIdentity(supabase, { hasSessionCookie });
+  const userId = identity?.id ?? null;
+  const userEmail = identity?.email;
+  // Cookie present but Auth rejects it → stale/corrupt session. Wipe so the
+  // next navigation is a clean login instead of a stuck broken state.
+  const staleSession = hasSessionCookie && !userId;
 
   const path = request.nextUrl.pathname;
   const isAdmin = path === "/admin" || path.startsWith("/admin/");
@@ -44,6 +52,7 @@ export async function updateSession(request: NextRequest) {
     url.searchParams.set("next", path);
     const redirect = NextResponse.redirect(url);
     cookiesToApply.forEach(({ name, value, options }) => redirect.cookies.set(name, value, options));
+    if (staleSession) clearSupabaseAuthCookies(request, redirect);
     return redirect;
   }
 
@@ -67,5 +76,6 @@ export async function updateSession(request: NextRequest) {
 
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   cookiesToApply.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+  if (staleSession) clearSupabaseAuthCookies(request, response);
   return response;
 }

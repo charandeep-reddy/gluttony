@@ -3,6 +3,7 @@ import { DM_Sans, Instrument_Sans, JetBrains_Mono } from "next/font/google";
 import { SiteFooter, SiteHeader, MobileNav } from "@/components/site-header";
 import { ThemeSync, themeInitScript } from "@/components/theme-sync";
 import { SerwistProvider } from "@/components/serwist-provider";
+import { AuthSessionRecovery } from "@/components/auth-session-recovery";
 import { cn } from "@/lib/utils";
 import "./globals.css";
 
@@ -71,6 +72,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       </head>
       <body className="flex min-h-full flex-col">
         <SerwistProvider>
+          <AuthSessionRecovery />
           <ThemeSync />
           <SiteHeader />
           <div className="flex min-h-0 flex-1 flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">

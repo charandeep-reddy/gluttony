@@ -5,10 +5,14 @@ import { redirect } from "next/navigation";
 import { db } from "@/db/client";
 import { profiles } from "@/db/schema";
 import { createClient } from "@/lib/supabase/server";
+import {
+  hasSupabaseAuthCookie,
+  resolveAuthIdentity,
+} from "@/lib/supabase/identity";
 import { USER_ID_HEADER, USER_EMAIL_HEADER } from "@/lib/supabase/middleware";
 
 // Only `id`/`email` are used anywhere in this app — a minimal shape lets
-// `getUser()` trust the JWT claims middleware already verified (via request
+// `getUser()` trust the identity middleware already verified (via request
 // headers) instead of re-checking auth on every protected page.
 export type AuthUser = { id: string; email?: string };
 
@@ -42,14 +46,10 @@ export const getUser = cache(async (): Promise<AuthUser | null> => {
   }
   // Fallback for any request middleware's matcher didn't cover.
   const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
-  const claims = data?.claims;
-  const sub = typeof claims?.sub === "string" ? claims.sub : null;
-  if (!sub) return null;
-  return {
-    id: sub,
-    email: typeof claims?.email === "string" ? claims.email : undefined,
-  };
+  const jar = await cookies();
+  return resolveAuthIdentity(supabase, {
+    hasSessionCookie: hasSupabaseAuthCookie(jar.getAll()),
+  });
 });
 
 export async function requireUser(): Promise<AuthUser> {

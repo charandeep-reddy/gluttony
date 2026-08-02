@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { profiles } from "@/db/schema";
 import { createClient } from "@/lib/supabase/server";
+import { resolveAuthIdentity } from "@/lib/supabase/identity";
 import { getProfile, isValidUsername, normalizeUsername } from "@/lib/auth";
 
 export type AuthState = { error?: string };
@@ -72,9 +73,8 @@ export async function claimUsername(
   formData: FormData,
 ): Promise<AuthState> {
   const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
-  const sub = typeof data?.claims?.sub === "string" ? data.claims.sub : null;
-  if (!sub) redirect("/login");
+  const identity = await resolveAuthIdentity(supabase, { hasSessionCookie: true });
+  if (!identity) redirect("/login");
 
   const username = normalizeUsername(String(formData.get("username") ?? ""));
   const displayName = String(formData.get("displayName") ?? "").trim() || username;
@@ -83,12 +83,12 @@ export async function claimUsername(
     return { error: "Username must be 3–20 chars: a–z, 0–9, underscore." };
   }
 
-  const existing = await getProfile(sub);
+  const existing = await getProfile(identity.id);
   if (existing) redirect("/rooms");
 
   try {
     await db.insert(profiles).values({
-      userId: sub,
+      userId: identity.id,
       username,
       displayName,
     });
