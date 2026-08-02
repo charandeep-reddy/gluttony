@@ -67,7 +67,7 @@ type BroadcastVote = {
 };
 
 const GUEST_KEY_STORAGE = "poll_voter_client";
-const VOTE_DEBOUNCE_MS = 60;
+const VOTE_DEBOUNCE_MS = 200;
 
 function readGuestKey(): string {
   try {
