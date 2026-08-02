@@ -40,13 +40,6 @@ export function SearchForm() {
     debounce(local, next, minPr, maxPr);
   };
 
-  const setPrice = (field: "min" | "max", value: string) => {
-    const clamped = Number(value) < 0 ? "0" : value;
-    const nextMin = field === "min" ? clamped : minPr;
-    const nextMax = field === "max" ? clamped : maxPr;
-    debounce(local, rating, nextMin, nextMax);
-  };
-
   const clear = () => {
     setLocal("");
     push("", "", "", "");
@@ -90,27 +83,6 @@ export function SearchForm() {
             {v ? `${v}+` : "any"}
           </button>
         ))}
-
-        <span className="meta ml-2">Price</span>
-        <input
-          type="number"
-          min="0"
-          placeholder="₹ min"
-          defaultValue={minPr}
-          key={`min-${pathname}-${query}`}
-          onChange={(e) => setPrice("min", e.target.value)}
-          className="w-16 border-b border-border bg-transparent px-1 font-mono text-xs outline-none placeholder:text-muted-foreground"
-        />
-        <span className="text-xs text-muted-foreground">–</span>
-        <input
-          type="number"
-          min="0"
-          placeholder="₹ max"
-          defaultValue={maxPr}
-          key={`max-${pathname}-${query}`}
-          onChange={(e) => setPrice("max", e.target.value)}
-          className="w-16 border-b border-border bg-transparent px-1 font-mono text-xs outline-none placeholder:text-muted-foreground"
-        />
       </div>
     </div>
   );
