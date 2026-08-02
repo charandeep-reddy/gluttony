@@ -37,7 +37,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
               Gluttony
             </Link>
             <nav className="flex items-center gap-5 font-mono text-[11px] uppercase tracking-[0.16em]">
-              <Link href="/places" className="hover:text-primary">
+              <Link href="/places" prefetch={false} className="hover:text-primary">
                 Places
               </Link>
             </nav>

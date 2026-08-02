@@ -4,7 +4,7 @@ import { db } from "@/db/client";
 import { cities, places, visits } from "@/db/schema";
 import { placeHref } from "@/lib/links";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 export const metadata = { title: "Places — Gluttony" };
 
 export default async function PlacesPage() {

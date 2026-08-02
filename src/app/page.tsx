@@ -4,26 +4,26 @@ import { cities, places, visits, items } from "@/db/schema";
 import { placeHref } from "@/lib/links";
 import { asc, count, desc, eq } from "drizzle-orm";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export default async function Home() {
-  const cityRows = await db.select().from(cities).orderBy(asc(cities.name));
-
-  const recentVisits = await db
-    .select({
-      visit: visits,
-      place: places,
-      city: cities,
-    })
-    .from(visits)
-    .innerJoin(places, eq(visits.placeId, places.id))
-    .innerJoin(cities, eq(places.cityId, cities.id))
-    .orderBy(desc(visits.date))
-    .limit(5);
-
-  const [placeCount] = await db.select({ n: count() }).from(places);
-  const [visitCount] = await db.select({ n: count() }).from(visits);
-  const [itemCount] = await db.select({ n: count() }).from(items);
+  const [cityRows, recentVisits, [placeCount], [visitCount], [itemCount]] = await Promise.all([
+    db.select().from(cities).orderBy(asc(cities.name)),
+    db
+      .select({
+        visit: visits,
+        place: places,
+        city: cities,
+      })
+      .from(visits)
+      .innerJoin(places, eq(visits.placeId, places.id))
+      .innerJoin(cities, eq(places.cityId, cities.id))
+      .orderBy(desc(visits.date))
+      .limit(5),
+    db.select({ n: count() }).from(places),
+    db.select({ n: count() }).from(visits),
+    db.select({ n: count() }).from(items),
+  ]);
 
   return (
     <main className="shell">
@@ -53,7 +53,7 @@ export default async function Home() {
       <section className="py-8">
         <div className="mb-4 flex items-end justify-between gap-4">
           <h2 className="text-2xl sm:text-3xl">Cities</h2>
-          <Link href="/places" className="meta hover:text-primary">
+          <Link href="/places" prefetch={false} className="meta hover:text-primary">
             All places →
           </Link>
         </div>
