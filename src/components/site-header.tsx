@@ -85,7 +85,7 @@ export function MobileNav() {
     { href: "/search", label: "Search", icon: Search },
     { href: "/pick", label: "Pick", icon: Dices },
     { href: "/rooms", label: "Rooms", icon: Users },
-    { href: "/places", label: "More", icon: MapPin, prefetch: false as const },
+    { href: "/admin", label: "Desk", icon: LayoutGrid },
   ];
 
   return (
@@ -94,21 +94,12 @@ export function MobileNav() {
       aria-label="Mobile"
     >
       <ul className="mx-auto flex h-16 max-w-lg items-stretch justify-around px-1">
-        {mobile.map(({ href, label, icon: Icon, ...rest }) => {
-          const active =
-            href === "/"
-              ? pathname === "/"
-              : href === "/places"
-                ? pathname.startsWith("/places") ||
-                  pathname.startsWith("/admin") ||
-                  pathname.startsWith("/profile") ||
-                  /^\/[^/]+$/.test(pathname)
-                : isActive(pathname, href);
+        {mobile.map(({ href, label, icon: Icon }) => {
+          const active = href === "/" ? pathname === "/" : isActive(pathname, href);
           return (
             <li key={href} className="flex-1">
               <Link
                 href={href}
-                prefetch={"prefetch" in rest ? rest.prefetch : undefined}
                 className={cn(
                   "flex h-full flex-col items-center justify-center gap-0.5 text-[10px] font-medium",
                   active ? "text-primary" : "text-muted-foreground",

@@ -72,7 +72,7 @@ export default async function Home() {
             action={{ href: "/admin/cities/new", label: "Add a city" }}
           />
         ) : (
-          <ul className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3">
+          <ul className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3">
             {cityRows.map((city) => (
               <li key={city.id} className="min-w-[70%] snap-start sm:min-w-0">
                 <Link href={`/${city.slug}`} className="tile tile-lift block p-5">
@@ -96,7 +96,7 @@ export default async function Home() {
             action={{ href: "/admin/visit/new", label: "Log a visit" }}
           />
         ) : (
-          <ul className="grid gap-4 sm:grid-cols-2">
+          <ul className="grid grid-cols-2 gap-3 sm:gap-4">
             {recentVisits.map(({ visit, place, city }) => (
               <li key={visit.id}>
                 <Link
