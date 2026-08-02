@@ -4,7 +4,7 @@ import { canDelete } from "@/lib/auth";
 import { db } from "@/db/client";
 import { cities, items, places, visits } from "@/db/schema";
 import { visitHref } from "@/lib/links";
-import { deleteCity, deleteItem, deletePlace, deleteVisit } from "./actions";
+import { deleteCity, deleteItem, deletePlace, deleteVisit } from "../actions";
 import { Button } from "@/components/ui/button";
 
 export const metadata = { title: "Admin — Gluttony" };

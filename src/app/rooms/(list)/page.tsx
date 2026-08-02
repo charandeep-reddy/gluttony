@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getProfile, requireUser } from "@/lib/auth";
-import { listMyRooms } from "./actions";
+import { listMyRooms } from "../actions";
 
 export const metadata = { title: "Rooms — Gluttony" };
 
