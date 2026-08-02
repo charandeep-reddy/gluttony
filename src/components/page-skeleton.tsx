@@ -12,13 +12,13 @@ function Bone({ className }: { className?: string }) {
 
 function SkeletonCards({ count = 4 }: { count?: number }) {
   return (
-    <ul className="grid gap-4 sm:grid-cols-2">
+    <ul className="grid grid-cols-2 gap-3 sm:gap-4">
       {Array.from({ length: count }).map((_, i) => (
-        <li key={i} className="tile overflow-hidden">
+        <li key={i} className="tile min-w-0 overflow-hidden">
           <Bone className="aspect-[4/3] w-full rounded-none" />
-          <div className="space-y-2 p-4">
-            <Bone className="h-5 w-2/3" />
-            <Bone className="h-3 w-32" />
+          <div className="space-y-2 p-3 sm:p-4">
+            <Bone className="h-4 w-2/3 sm:h-5" />
+            <Bone className="h-3 w-20" />
           </div>
         </li>
       ))}

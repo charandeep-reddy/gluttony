@@ -29,16 +29,22 @@ export default async function Home() {
         <p className="lede relative mt-4 max-w-md">
           Short notes from tables you trust. When nobody can decide — spin or start a room.
         </p>
-        <div className="relative mt-7 flex flex-wrap gap-2.5">
-          <Link href="/pick" className={cn(buttonVariants())}>
+        <div className="relative mt-7 flex flex-wrap gap-2 sm:gap-2.5">
+          <Link href="/pick" className={cn(buttonVariants({ size: "sm" }), "sm:h-11 sm:gap-2 sm:px-5")}>
             <Dices className="size-4" />
             Pick tonight
           </Link>
-          <Link href="/rooms" className={cn(buttonVariants({ variant: "outline" }))}>
+          <Link
+            href="/rooms"
+            className={cn(buttonVariants({ variant: "outline", size: "sm" }), "sm:h-11 sm:gap-2 sm:px-5")}
+          >
             <Users className="size-4" />
             Start a room
           </Link>
-          <Link href="/admin/visit/new" className={cn(buttonVariants({ variant: "ghost" }))}>
+          <Link
+            href="/admin/visit/new"
+            className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "sm:h-11 sm:gap-2 sm:px-5")}
+          >
             <Plus className="size-4" />
             Log a visit
           </Link>
@@ -51,8 +57,8 @@ export default async function Home() {
           { label: "Visits", value: stats.visits },
           { label: "Dishes", value: stats.items },
         ].map((stat) => (
-          <div key={stat.label} className="tile rounded-2xl px-3 py-4 text-center sm:px-4 sm:py-5">
-            <p className="font-mono text-2xl font-medium tabular-nums sm:text-3xl">{stat.value}</p>
+          <div key={stat.label} className="tile rounded-2xl px-2 py-3.5 text-center sm:px-4 sm:py-5">
+            <p className="font-mono text-xl font-medium tabular-nums sm:text-3xl">{stat.value}</p>
             <p className="meta mt-1">{stat.label}</p>
           </div>
         ))}
@@ -98,36 +104,40 @@ export default async function Home() {
         ) : (
           <ul className="grid grid-cols-2 gap-3 sm:gap-4">
             {recentVisits.map(({ visit, place, city }) => (
-              <li key={visit.id}>
+              <li key={visit.id} className="min-w-0">
                 <Link
                   href={`${placeHref(city.slug, place.slug)}/visits/${visit.id}`}
                   className="tile tile-lift group flex h-full flex-col overflow-hidden"
                 >
                   {place.image ? (
-                    <MediaImage src={place.image} alt={place.name} variant="card" className="rounded-none rounded-t-2xl" />
+                    <MediaImage
+                      src={place.image}
+                      alt={place.name}
+                      variant="card"
+                      className="rounded-none rounded-t-2xl"
+                    />
                   ) : (
                     <MediaFallback label={place.name} className="rounded-none rounded-t-2xl" />
                   )}
-                  <div className="flex flex-1 flex-col gap-2 p-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="truncate font-heading text-lg font-semibold group-hover:text-primary">
-                          {place.name}
-                        </p>
-                        <p className="meta mt-1">
-                          {city.name}
-                          {" · "}
-                          {new Date(visit.date).toLocaleDateString("en-IN", {
-                            day: "numeric",
-                            month: "short",
-                            year: "numeric",
-                          })}
-                        </p>
-                      </div>
-                      {visit.rating > 0 && <Rating value={visit.rating} />}
+                  <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-3 sm:gap-2 sm:p-4">
+                    <div className="flex min-w-0 items-start justify-between gap-1.5">
+                      <p className="line-clamp-2 min-w-0 font-heading text-sm font-semibold leading-snug group-hover:text-primary sm:line-clamp-1 sm:text-lg sm:leading-normal">
+                        {place.name}
+                      </p>
+                      {visit.rating > 0 && <Rating value={visit.rating} size="compact" />}
                     </div>
+                    <p className="meta truncate">
+                      {city.name}
+                      {" · "}
+                      {new Date(visit.date).toLocaleDateString("en-IN", {
+                        day: "numeric",
+                        month: "short",
+                      })}
+                    </p>
                     {visit.review && (
-                      <p className="line-clamp-2 text-sm leading-6 text-muted-foreground">{visit.review}</p>
+                      <p className="line-clamp-2 text-xs leading-5 text-muted-foreground sm:text-sm sm:leading-6">
+                        {visit.review}
+                      </p>
                     )}
                   </div>
                 </Link>

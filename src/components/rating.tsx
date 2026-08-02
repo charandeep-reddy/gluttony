@@ -13,13 +13,27 @@ export function Rating({
 }: {
   value: number;
   className?: string;
-  size?: "sm" | "md";
+  size?: "sm" | "md" | "compact";
   showValue?: boolean;
 }) {
   if (!value || value <= 0) return null;
 
   const filled = Math.min(5, Math.max(0, Math.round(value)));
   const label = formatScore(value);
+
+  if (size === "compact") {
+    return (
+      <span
+        className={cn("inline-flex shrink-0 items-center gap-0.5", className)}
+        aria-label={`${label} out of 5 stars`}
+        title={`${label}/5`}
+      >
+        <Star className="size-3.5 fill-primary text-primary" aria-hidden />
+        {showValue && <span className="score text-xs text-muted-foreground">{label}</span>}
+      </span>
+    );
+  }
+
   const icon = size === "md" ? "size-4" : "size-3.5";
 
   return (

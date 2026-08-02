@@ -76,10 +76,10 @@ export function MediaFallback({
     variant === "thumb"
       ? "size-14 sm:size-16 rounded-xl"
       : variant === "dish"
-        ? "aspect-square rounded-2xl"
+        ? "aspect-square w-full rounded-2xl"
         : variant === "hero"
-          ? "aspect-[16/10] rounded-2xl"
-          : "aspect-[4/3] rounded-2xl";
+          ? "aspect-[16/10] w-full rounded-2xl"
+          : "aspect-[4/3] w-full rounded-2xl";
 
   return (
     <div
@@ -91,7 +91,7 @@ export function MediaFallback({
       aria-hidden={!label}
     >
       {label ? (
-        <span className="font-heading text-2xl font-semibold tracking-tight opacity-40">
+        <span className="font-heading text-xl font-semibold tracking-tight opacity-40 sm:text-2xl">
           {label.slice(0, 1)}
         </span>
       ) : (
