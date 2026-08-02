@@ -14,34 +14,46 @@ type PageProps = {
 };
 
 export default async function AdminPage({ searchParams }: PageProps) {
-  const [allowDelete, { created, deleted }] = await Promise.all([
-    canDelete(),
-    searchParams,
-  ]);
-
-  const [cityRows, placeRows, recentVisits, recentItems] = await Promise.all([
-    db.select().from(cities).orderBy(asc(cities.name)),
-    db
-      .select({ place: places, city: cities })
-      .from(places)
-      .innerJoin(cities, eq(places.cityId, cities.id))
-      .orderBy(asc(places.name)),
-    db
-      .select({ visit: visits, place: places, city: cities })
-      .from(visits)
-      .innerJoin(places, eq(visits.placeId, places.id))
-      .innerJoin(cities, eq(places.cityId, cities.id))
-      .orderBy(desc(visits.date))
-      .limit(12),
-    db
-      .select({ item: items, visit: visits, place: places, city: cities })
-      .from(items)
-      .innerJoin(visits, eq(items.visitId, visits.id))
-      .innerJoin(places, eq(visits.placeId, places.id))
-      .innerJoin(cities, eq(places.cityId, cities.id))
-      .orderBy(desc(items.createdAt))
-      .limit(8),
-  ]);
+  const [allowDelete, { created, deleted }, cityRows, placeRows, recentVisits, recentItems] =
+    await Promise.all([
+      canDelete(),
+      searchParams,
+      db
+        .select({ id: cities.id, name: cities.name, state: cities.state })
+        .from(cities)
+        .orderBy(asc(cities.name)),
+      db
+        .select({
+          place: { id: places.id, name: places.name },
+          city: { name: cities.name },
+        })
+        .from(places)
+        .innerJoin(cities, eq(places.cityId, cities.id))
+        .orderBy(asc(places.name)),
+      db
+        .select({
+          visit: { id: visits.id, date: visits.date },
+          place: { name: places.name, slug: places.slug },
+          city: { name: cities.name, slug: cities.slug },
+        })
+        .from(visits)
+        .innerJoin(places, eq(visits.placeId, places.id))
+        .innerJoin(cities, eq(places.cityId, cities.id))
+        .orderBy(desc(visits.date))
+        .limit(12),
+      db
+        .select({
+          item: { id: items.id, name: items.name },
+          place: { name: places.name },
+          city: { name: cities.name },
+        })
+        .from(items)
+        .innerJoin(visits, eq(items.visitId, visits.id))
+        .innerJoin(places, eq(visits.placeId, places.id))
+        .innerJoin(cities, eq(places.cityId, cities.id))
+        .orderBy(desc(items.createdAt))
+        .limit(8),
+    ]);
 
   return (
     <main className="shell">
