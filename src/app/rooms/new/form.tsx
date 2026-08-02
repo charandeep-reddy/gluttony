@@ -2,14 +2,21 @@
 
 import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Field, FieldInput, FieldTextarea, FormError } from "@/components/admin/fields";
+import { Field, FieldInput, FormError } from "@/components/admin/fields";
+import { UsernamePicker } from "@/components/username-picker";
 import { createRoom, type RoomActionState } from "../actions";
 
 const initial: RoomActionState = {};
 
 type PlaceOpt = { id: number; name: string; cityName: string };
 
-export function NewRoomForm({ places }: { places: PlaceOpt[] }) {
+export function NewRoomForm({
+  places,
+  selfUsername,
+}: {
+  places: PlaceOpt[];
+  selfUsername: string;
+}) {
   const [state, action, pending] = useActionState(createRoom, initial);
   const [selected, setSelected] = useState<number[]>([]);
 
@@ -48,7 +55,13 @@ export function NewRoomForm({ places }: { places: PlaceOpt[] }) {
                       <p className="text-base sm:text-lg">{p.name}</p>
                       <p className="meta mt-1">{p.cityName}</p>
                     </div>
-                    <span className={on ? "stamp border-foreground bg-foreground text-background" : "stamp"}>
+                    <span
+                      className={
+                        on
+                          ? "stamp border-foreground bg-foreground text-background"
+                          : "stamp"
+                      }
+                    >
                       {on ? "In" : "Add"}
                     </span>
                   </button>
@@ -59,11 +72,13 @@ export function NewRoomForm({ places }: { places: PlaceOpt[] }) {
         )}
       </div>
 
-      <Field label="Invite usernames (optional)">
-        <FieldTextarea
+      <Field label="Invite people (optional)">
+        <UsernamePicker
           name="invites"
-          rows={2}
-          placeholder="alice bob_foodie (space or comma separated)"
+          mode="multi"
+          exclude={[selfUsername]}
+          placeholder="Search username…"
+          disabled={pending}
         />
       </Field>
 

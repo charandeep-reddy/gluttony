@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect, unstable_rethrow } from "next/navigation";
-import { and, asc, desc, eq, ilike, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, notInArray, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { getPlacesForPicker } from "@/db/queries";
 import {
@@ -303,16 +303,24 @@ export async function listMyRooms(userId: string) {
     .orderBy(desc(pollRooms.createdAt));
 }
 
-export async function searchProfiles(query: string) {
+export async function searchProfiles(query: string, exclude: string[] = []) {
   const q = normalizeUsername(query);
-  if (q.length < 2) return [];
+  if (q.length < 1) return [] as { username: string; displayName: string }[];
+
+  const blocked = [...new Set(exclude.map(normalizeUsername).filter(Boolean))];
+
   return db
     .select({
       username: profiles.username,
       displayName: profiles.displayName,
     })
     .from(profiles)
-    .where(ilike(profiles.username, `${q}%`))
+    .where(
+      blocked.length > 0
+        ? and(ilike(profiles.username, `${q}%`), notInArray(profiles.username, blocked))
+        : ilike(profiles.username, `${q}%`),
+    )
+    .orderBy(asc(profiles.username))
     .limit(8);
 }
 

@@ -6,7 +6,7 @@ import { NewRoomForm } from "./form";
 export const metadata = { title: "New room — Gluttony" };
 
 export default async function NewRoomPage() {
-  const [, placeRows] = await Promise.all([requireProfile(), placesForPicker()]);
+  const [{ profile }, placeRows] = await Promise.all([requireProfile(), placesForPicker()]);
 
   return (
     <main className="shell">
@@ -23,6 +23,7 @@ export default async function NewRoomPage() {
       </header>
       <div className="pt-8">
         <NewRoomForm
+          selfUsername={profile.username}
           places={placeRows.map(({ place, cityName }) => ({
             id: place.id,
             name: place.name,

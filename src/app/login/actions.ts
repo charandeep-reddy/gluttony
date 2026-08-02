@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { eq, ilike } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { profiles } from "@/db/schema";
 import { createClient } from "@/lib/supabase/server";
@@ -100,16 +100,3 @@ export async function claimUsername(
   redirect("/rooms");
 }
 
-export async function searchUsernames(query: string) {
-  const q = normalizeUsername(query);
-  if (q.length < 2) return [] as { username: string; displayName: string }[];
-
-  return db
-    .select({
-      username: profiles.username,
-      displayName: profiles.displayName,
-    })
-    .from(profiles)
-    .where(ilike(profiles.username, `${q}%`))
-    .limit(8);
-}

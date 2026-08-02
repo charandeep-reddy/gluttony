@@ -12,6 +12,7 @@ import {
   inviteByUsername,
   type RoomActionState,
 } from "../actions";
+import { UsernamePicker } from "@/components/username-picker";
 import { cn } from "@/lib/utils";
 
 type VoterEntry = {
@@ -150,7 +151,6 @@ export function RoomBoard({
   const [options, setOptions] = useState(initialOptions);
   const [memberList, setMemberList] = useState(members);
   const [displayName, setDisplayName] = useState(displayNameHint);
-  const [inviteUser, setInviteUser] = useState("");
   const [inviteMsg, setInviteMsg] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [invitePending, startInvite] = useTransition();
@@ -486,16 +486,15 @@ export function RoomBoard({
     setTimeout(() => setCopied(false), 1500);
   };
 
-  const invite = () => {
+  const invite = (username: string) => {
     startInvite(async () => {
       const fd = new FormData();
       fd.set("code", code);
-      fd.set("username", inviteUser);
+      fd.set("username", username);
       const res = await inviteByUsername({}, fd);
       if (res.error) setInviteMsg(res.error);
       else {
-        setInviteMsg(`Invited @${inviteUser}`);
-        setInviteUser("");
+        setInviteMsg(`Invited @${username}`);
         if (res.member) {
           setMemberList((prev) => {
             if (prev.some((m) => m.username === res.member!.username)) return prev;
@@ -549,17 +548,13 @@ export function RoomBoard({
       {isHost && open && (
         <div className="space-y-3 border border-border p-4">
           <p className="meta">Invite by username</p>
-          <div className="flex flex-wrap gap-2">
-            <input
-              value={inviteUser}
-              onChange={(e) => setInviteUser(e.target.value)}
-              className="min-w-48 flex-1 border-b-2 border-foreground bg-transparent py-2 font-mono text-sm outline-none"
-              placeholder="username"
-            />
-            <Button type="button" size="sm" onClick={invite} disabled={invitePending || !inviteUser}>
-              Invite
-            </Button>
-          </div>
+          <UsernamePicker
+            mode="single"
+            exclude={memberList.map((m) => m.username)}
+            onPick={invite}
+            disabled={invitePending}
+            placeholder="Search username…"
+          />
         </div>
       )}
 
