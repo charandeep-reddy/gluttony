@@ -8,6 +8,27 @@
       "when": 1785582977537,
       "tag": "0000_flawless_bruce_banner",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1785646613573,
+      "tag": "0001_place_slugs",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1785647698004,
+      "tag": "0002_cities_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1785648000000,
+      "tag": "0003_places_city_id",
+      "breakpoints": true
     }
   ]
 }
