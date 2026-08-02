@@ -69,7 +69,7 @@ export default async function Home() {
                     <p className="meta mt-1">
                       {city.name}
                       {" · "}
-                      {visit.date.toLocaleDateString("en-IN", {
+                      {new Date(visit.date).toLocaleDateString("en-IN", {
                         day: "numeric",
                         month: "short",
                         year: "numeric",

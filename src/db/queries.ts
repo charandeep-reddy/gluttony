@@ -186,11 +186,7 @@ const fetchHomeData = unstable_cache(
 
     return {
       cities: cityRows,
-      recentVisits: recentVisits.map((r) => ({
-        visit: reviveDates(r.visit, ["date", "createdAt"]),
-        place: r.place,
-        city: r.city,
-      })),
+      recentVisits,
       stats: {
         places: Number(placeCount?.n ?? 0),
         visits: Number(visitCount?.n ?? 0),
@@ -316,7 +312,16 @@ export const getItemsByPlace = cache((cityId: number, slug: string) =>
 export const getPlacesByCity = cache((cityId: number) => fetchPlacesByCity(cityId));
 export const getPlacesDirectory = cache(() => fetchPlacesDirectory());
 export const getPlacesForPicker = cache(() => fetchPlacesForPicker());
-export const getHomeData = cache(() => fetchHomeData());
+export const getHomeData = cache(async () => {
+  const data = await fetchHomeData();
+  return {
+    ...data,
+    recentVisits: data.recentVisits.map((r) => ({
+      ...r,
+      visit: reviveDates(r.visit, ["date", "createdAt"]),
+    })),
+  };
+});
 export const getPickCatalog = cache(() => fetchPickCatalog());
 export const getItemById = cache((itemId: number) =>
   fetchItemById(itemId).then((item) => (item ? reviveDates(item, ["createdAt"]) : null)),
