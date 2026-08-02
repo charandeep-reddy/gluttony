@@ -52,6 +52,16 @@ export default async function VisitPage({ params }: PageProps) {
                 year: "numeric",
               })}
             </h1>
+            {place.mapsUrl && (
+              <a
+                href={place.mapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="stamp mt-4 inline-flex w-fit items-center gap-1.5 hover:bg-primary hover:text-primary-foreground"
+              >
+                Open in Google Maps
+              </a>
+            )}
           </div>
           <Rating value={visit.rating} size="md" />
         </div>

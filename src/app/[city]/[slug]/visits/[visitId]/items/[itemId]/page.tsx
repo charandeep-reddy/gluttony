@@ -67,13 +67,6 @@ export default async function ItemPage({ params }: PageProps) {
             <p className="font-mono text-lg tabular-nums">₹{item.price}</p>
           )}
           <Rating value={item.rating} size="md" />
-          <p className="meta">
-            {visit.date.toLocaleDateString("en-IN", {
-              day: "numeric",
-              month: "long",
-              year: "numeric",
-            })}
-          </p>
           {place.mapsUrl && (
             <a
               href={place.mapsUrl}
