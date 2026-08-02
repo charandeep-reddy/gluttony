@@ -1,11 +1,16 @@
 import { cache } from "react";
 import { eq } from "drizzle-orm";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import type { User } from "@supabase/supabase-js";
 import { db } from "@/db/client";
 import { profiles } from "@/db/schema";
 import { createClient } from "@/lib/supabase/server";
+import { USER_ID_HEADER, USER_EMAIL_HEADER } from "@/lib/supabase/middleware";
+
+// Only `id`/`email` are used anywhere in this app — a minimal shape lets
+// `getUser()` trust the identity middleware already validated (via request
+// headers) instead of re-hitting Supabase's Auth API on every protected page.
+export type AuthUser = { id: string; email?: string };
 
 const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
 
@@ -29,15 +34,22 @@ export function isAdminEmail(email: string | undefined | null): boolean {
   return adminEmails().includes(email.toLowerCase());
 }
 
-export const getUser = cache(async (): Promise<User | null> => {
+export const getUser = cache(async (): Promise<AuthUser | null> => {
+  const hdrs = await headers();
+  const id = hdrs.get(USER_ID_HEADER);
+  if (id) {
+    return { id, email: hdrs.get(USER_EMAIL_HEADER) ?? undefined };
+  }
+  // Fallback for any request middleware's matcher didn't cover — keeps
+  // auth correct there at the cost of the extra round-trip.
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  return user;
+  return user ? { id: user.id, email: user.email } : null;
 });
 
-export async function requireUser(): Promise<User> {
+export async function requireUser(): Promise<AuthUser> {
   const user = await getUser();
   if (!user) redirect("/login");
   return user;
@@ -55,12 +67,12 @@ export async function requireProfile() {
   return { user, profile };
 }
 
-export async function canDelete(user?: User | null): Promise<boolean> {
+export async function canDelete(user?: AuthUser | null): Promise<boolean> {
   const u = user === undefined ? await getUser() : user;
   return isAdminEmail(u?.email);
 }
 
-export async function requireAdminEmail(): Promise<User> {
+export async function requireAdminEmail(): Promise<AuthUser> {
   const user = await requireUser();
   if (!isAdminEmail(user.email)) {
     throw new Error("Only admin emails can delete.");
