@@ -19,7 +19,7 @@ ADMIN_EMAILS=you@example.com
 
 3. Storage bucket `images` (public read, authenticated insert) — see earlier SQL in git history / dashboard.
 
-4. Realtime: migration `0006_poll_rooms.sql` adds `poll_votes` / `poll_options` to `supabase_realtime`. Confirm in Dashboard → Database → Publications.
+4. Realtime: migration `0006_poll_rooms.sql` adds `poll_votes` / `poll_options` to `supabase_realtime`. Migration `0007_poll_votes_replica_identity.sql` sets `REPLICA IDENTITY FULL` on `poll_votes` so DELETE payloads include `option_id` / `voter_key`. Confirm in Dashboard → Database → Publications.
 
 5. Apply migrations / run seed as needed, then:
 

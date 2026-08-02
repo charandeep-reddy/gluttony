@@ -66,6 +66,7 @@ export default async function RoomPage({ params }: PageProps) {
         isHost={isHost}
         isSignedIn={!!user}
         guestNeedsName={!user}
+        voterKey={voterKey}
         options={board.options.map((o) => ({
           optionId: o.option.id,
           placeName: o.place.name,

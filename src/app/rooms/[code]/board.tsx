@@ -31,12 +31,41 @@ type MemberRow = {
   role: string;
 };
 
+type VoteChangePayload = {
+  eventType: "INSERT" | "UPDATE" | "DELETE";
+  new: Partial<{
+    id: number;
+    option_id: number;
+    voter_key: string;
+  }>;
+  old: Partial<{
+    id: number;
+    option_id: number;
+    voter_key: string;
+  }>;
+};
+
+const GUEST_KEY_STORAGE = "poll_voter_client";
+
+function readGuestKey(): string {
+  try {
+    const existing = localStorage.getItem(GUEST_KEY_STORAGE);
+    if (existing) return existing;
+    const key = crypto.randomUUID();
+    localStorage.setItem(GUEST_KEY_STORAGE, key);
+    return key;
+  } catch {
+    return crypto.randomUUID();
+  }
+}
+
 export function RoomBoard({
   code,
   status,
   isHost,
   isSignedIn,
   guestNeedsName,
+  voterKey: initialVoterKey,
   options: initialOptions,
   members,
   displayNameHint,
@@ -46,6 +75,7 @@ export function RoomBoard({
   isHost: boolean;
   isSignedIn: boolean;
   guestNeedsName: boolean;
+  voterKey: string | null;
   options: OptionRow[];
   members: MemberRow[];
   displayNameHint: string;
@@ -57,12 +87,35 @@ export function RoomBoard({
   const [inviteMsg, setInviteMsg] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [invitePending, startInvite] = useTransition();
+  const [voterKey, setVoterKey] = useState(initialVoterKey ?? "");
   const votingRef = useRef(false);
-  const skipSyncUntil = useRef(0);
+  const voterKeyRef = useRef(voterKey);
+  const optionIdsRef = useRef(new Set(initialOptions.map((o) => o.optionId)));
   const open = status === "open";
 
   useEffect(() => {
-    if (Date.now() < skipSyncUntil.current) return;
+    voterKeyRef.current = voterKey;
+  }, [voterKey]);
+
+  useEffect(() => {
+    if (initialVoterKey) {
+      setVoterKey(initialVoterKey);
+      try {
+        localStorage.setItem(GUEST_KEY_STORAGE, initialVoterKey);
+      } catch {
+        /* ignore */
+      }
+      return;
+    }
+    if (guestNeedsName) {
+      setVoterKey(readGuestKey());
+    }
+  }, [initialVoterKey, guestNeedsName]);
+
+  useEffect(() => {
+    optionIdsRef.current = new Set(initialOptions.map((o) => o.optionId));
+    // Don't clobber in-flight optimistic votes; otherwise take server snapshot.
+    if (votingRef.current) return;
     setOptions(initialOptions);
   }, [initialOptions]);
 
@@ -72,13 +125,43 @@ export function RoomBoard({
 
   useEffect(() => {
     const supabase = createClient();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const scheduleRefresh = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        skipSyncUntil.current = 0;
-        refresh();
-      }, 120);
+
+    const bump = (optionId: number, delta: number) => {
+      if (!optionIdsRef.current.has(optionId)) return;
+      setOptions((prev) =>
+        prev.map((opt) =>
+          opt.optionId === optionId
+            ? { ...opt, votes: Math.max(0, opt.votes + delta) }
+            : opt,
+        ),
+      );
+    };
+
+    const onVoteChange = (payload: VoteChangePayload) => {
+      const mine = voterKeyRef.current;
+      if (payload.eventType === "INSERT") {
+        const row = payload.new;
+        if (!row?.option_id) return;
+        if (mine && row.voter_key === mine) return;
+        bump(row.option_id, 1);
+        return;
+      }
+      if (payload.eventType === "DELETE") {
+        const row = payload.old;
+        if (!row?.option_id) return;
+        if (mine && row.voter_key === mine) return;
+        bump(row.option_id, -1);
+        return;
+      }
+      if (payload.eventType === "UPDATE") {
+        const next = payload.new;
+        const prev = payload.old;
+        if (mine && (next?.voter_key === mine || prev?.voter_key === mine)) return;
+        if (prev?.option_id && next?.option_id && prev.option_id !== next.option_id) {
+          bump(prev.option_id, -1);
+          bump(next.option_id, 1);
+        }
+      }
     };
 
     const channel = supabase
@@ -86,17 +169,16 @@ export function RoomBoard({
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "poll_votes" },
-        scheduleRefresh,
+        onVoteChange,
       )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "poll_options" },
-        scheduleRefresh,
+        () => refresh(),
       )
       .subscribe();
 
     return () => {
-      clearTimeout(timer);
       void supabase.removeChannel(channel);
     };
   }, [code, refresh]);
@@ -131,6 +213,9 @@ export function RoomBoard({
       return;
     }
 
+    const key = voterKey || (guestNeedsName ? readGuestKey() : "");
+    if (guestNeedsName && key) setVoterKey(key);
+
     let snapshot: OptionRow[] | null = null;
     setOptions((prev) => {
       snapshot = prev;
@@ -150,19 +235,22 @@ export function RoomBoard({
       });
     });
     setInviteMsg(null);
-    skipSyncUntil.current = Date.now() + 800;
     votingRef.current = true;
 
     void (async () => {
       try {
         const fd = new FormData();
         fd.set("optionId", String(optionId));
-        if (guestNeedsName) fd.set("displayName", displayName.trim());
+        if (guestNeedsName) {
+          fd.set("displayName", displayName.trim());
+          if (key) fd.set("voterKey", key);
+        }
         const res: RoomActionState = await castVote({}, fd);
         if (res.error) {
           if (snapshot) setOptions(snapshot);
           setInviteMsg(res.error);
-          skipSyncUntil.current = 0;
+        } else if (res.voterKey) {
+          setVoterKey(res.voterKey);
         }
       } finally {
         votingRef.current = false;

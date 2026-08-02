@@ -68,6 +68,22 @@ export async function requireAdminEmail(): Promise<User> {
 }
 
 const GUEST_COOKIE = "poll_voter";
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export function isGuestVoterKey(value: string): boolean {
+  return UUID_RE.test(value);
+}
+
+async function setGuestVoterCookie(key: string) {
+  const jar = await cookies();
+  jar.set(GUEST_COOKIE, key, {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 365,
+  });
+}
 
 export async function getGuestVoterKey(): Promise<string | null> {
   const jar = await cookies();
@@ -80,17 +96,11 @@ export async function getOrCreateGuestVoterKey(): Promise<string> {
   const existing = await getGuestVoterKey();
   if (existing) return existing;
   const key = crypto.randomUUID();
-  const jar = await cookies();
-  jar.set(GUEST_COOKIE, key, {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 365,
-  });
+  await setGuestVoterCookie(key);
   return key;
 }
 
-export async function resolveVoter(): Promise<{
+export async function resolveVoter(preferredGuestKey?: string | null): Promise<{
   voterKey: string;
   displayName: string;
   userId: string | null;
@@ -103,6 +113,10 @@ export async function resolveVoter(): Promise<{
       displayName: profile?.displayName ?? profile?.username ?? user.email ?? "Member",
       userId: user.id,
     };
+  }
+  if (preferredGuestKey && isGuestVoterKey(preferredGuestKey)) {
+    await setGuestVoterCookie(preferredGuestKey);
+    return { voterKey: preferredGuestKey, displayName: "Guest", userId: null };
   }
   const voterKey = await getOrCreateGuestVoterKey();
   return { voterKey, displayName: "Guest", userId: null };

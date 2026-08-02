@@ -23,7 +23,7 @@ import {
 } from "@/lib/auth";
 import { unstable_rethrow } from "next/navigation";
 
-export type RoomActionState = { error?: string; ok?: boolean };
+export type RoomActionState = { error?: string; ok?: boolean; voterKey?: string };
 
 function roomCode(): string {
   const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
@@ -163,6 +163,7 @@ export async function castVote(
 ): Promise<RoomActionState> {
   const optionId = Number(formData.get("optionId"));
   const guestName = String(formData.get("displayName") ?? "").trim();
+  const preferredGuestKey = String(formData.get("voterKey") ?? "").trim();
 
   if (!Number.isInteger(optionId)) return { error: "Invalid option." };
 
@@ -179,7 +180,7 @@ export async function castVote(
   if (!option) return { error: "Option not found." };
   if (option.room.status !== "open") return { error: "Voting is closed." };
 
-  const voter = await resolveVoter();
+  const voter = await resolveVoter(preferredGuestKey || null);
   const displayName =
     voter.userId != null
       ? voter.displayName
@@ -221,7 +222,7 @@ export async function castVote(
   }
 
   revalidatePath(`/rooms/${option.room.code}`);
-  return { ok: true };
+  return { ok: true, voterKey: voter.voterKey };
 }
 
 export async function closeRoom(formData: FormData) {
