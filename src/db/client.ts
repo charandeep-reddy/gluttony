@@ -5,7 +5,18 @@ import * as schema from "./schema";
 const globalForDb = globalThis as unknown as { db?: ReturnType<typeof createDb> };
 
 function createDb() {
-  const client = postgres(process.env.DATABASE_URL!);
+  const url = process.env.DATABASE_URL;
+  if (!url) {
+    throw new Error(
+      "DATABASE_URL is not set. Add it to the environment (or .env) before building/starting the server.",
+    );
+  }
+  const client = postgres(url, {
+    max: 5,
+    connect_timeout: 10,
+    idle_timeout: 20,
+    max_lifetime: 60 * 30,
+  });
   return drizzle(client, { schema });
 }
 
