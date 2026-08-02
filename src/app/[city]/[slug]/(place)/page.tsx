@@ -1,9 +1,14 @@
 import Link from "next/link";
+import { ExternalLink } from "lucide-react";
 import { notFound } from "next/navigation";
 import { getCityBySlug, getPlaceByCityIdSlug, getPlaceRating, getVisitsByPlace } from "@/db/queries";
 import { placeItemsHref, visitHref } from "@/lib/links";
-import { MediaImage } from "@/components/media-image";
+import { MediaImage, MediaFallback } from "@/components/media-image";
 import { Rating } from "@/components/rating";
+import { PathCrumbs } from "@/components/path-crumbs";
+import { EmptyState } from "@/components/empty-state";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 type PageProps = { params: Promise<{ city: string; slug: string }> };
 
@@ -28,72 +33,95 @@ export default async function PlacePage({ params }: PageProps) {
     getPlaceRating(place.id),
   ]);
 
-  const breakdown = [
-    placeRating.visitAvg != null ? `Visits ${placeRating.visitAvg}` : null,
-    placeRating.foodAvg != null ? `Dishes ${placeRating.foodAvg}` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-
   return (
     <main className="shell">
-      <header className="border-b-2 border-foreground pb-6">
-        <nav className="crumb mb-3">
-          <Link href={`/${city.slug}`}>{city.name}</Link>
-          <span className="mx-2 text-border">/</span>
-          <span className="text-foreground">{place.name}</span>
-        </nav>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
+      <PathCrumbs
+        items={[
+          { label: city.name, href: `/${city.slug}` },
+          { label: place.name },
+        ]}
+      />
+
+      <section className="relative mb-10 overflow-hidden rounded-3xl bg-card shadow-[var(--shadow-tile)]">
+        <div className="relative aspect-[16/10] w-full sm:aspect-[21/9]">
+          {place.image ? (
+            <MediaImage
+              src={place.image}
+              alt={place.name}
+              variant="hero"
+              className="absolute inset-0 h-full w-full rounded-none object-cover"
+            />
+          ) : (
+            <MediaFallback
+              label={place.name}
+              variant="hero"
+              className="absolute inset-0 h-full w-full rounded-none"
+            />
+          )}
+          <div className="scrim absolute inset-0" />
+          <div className="absolute inset-x-0 bottom-0 space-y-3 p-5 sm:p-8">
             <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
-              <h1 className="text-4xl sm:text-5xl">{place.name}</h1>
+              <h1 className="font-heading text-3xl font-bold tracking-tight text-white sm:text-5xl">
+                {place.name}
+              </h1>
               {placeRating.overall != null && (
-                <Rating value={placeRating.overall} size="md" className="mb-1" />
+                <Rating value={placeRating.overall} size="md" className="mb-1 [&_.score]:text-white/80" />
               )}
             </div>
-            <p className="mt-2 text-sm text-muted-foreground sm:text-base">{place.address}</p>
-            {breakdown && <p className="meta mt-2">{breakdown}</p>}
-            {place.mapsUrl && (
-              <a
-                href={place.mapsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="stamp mt-4 inline-flex w-fit items-center gap-1.5 hover:bg-primary hover:text-primary-foreground"
-              >
-                Open in Google Maps
-              </a>
-            )}
+            <p className="max-w-xl text-sm text-white/75 sm:text-base">{place.address}</p>
+            <div className="flex flex-wrap gap-2 pt-1">
+              {placeRating.visitAvg != null && (
+                <span className="chip bg-white/10 text-white/90">Visits {placeRating.visitAvg}</span>
+              )}
+              {placeRating.foodAvg != null && (
+                <span className="chip bg-white/10 text-white/90">Dishes {placeRating.foodAvg}</span>
+              )}
+            </div>
           </div>
+        </div>
+        <div className="flex flex-wrap gap-2.5 border-t border-border/50 p-4 sm:p-5">
+          {place.mapsUrl && (
+            <a
+              href={place.mapsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+            >
+              <ExternalLink className="size-3.5" />
+              Open in Maps
+            </a>
+          )}
           <Link
             href={placeItemsHref(city.slug, place.slug)}
-            className="stamp w-fit hover:bg-primary hover:text-primary-foreground"
+            className={cn(buttonVariants({ size: "sm" }))}
           >
             All dishes
           </Link>
         </div>
-      </header>
+      </section>
 
-      {place.image && (
-        <div className="border-b border-border py-6">
-          <MediaImage src={place.image} alt={place.name} />
-        </div>
-      )}
-
-      <section className="pt-8">
-        <div className="mb-3 flex items-baseline justify-between">
+      <section>
+        <div className="section-head">
           <h2 className="text-2xl sm:text-3xl">Visits</h2>
-          <span className="meta">{placeVisits.length}</span>
+          <span className="chip">{placeVisits.length}</span>
         </div>
 
         {placeVisits.length === 0 ? (
-          <p className="lede border-t border-border py-8">No visits yet.</p>
+          <EmptyState
+            title="No visits yet"
+            description="Log a meal session from the desk when you go back."
+            action={{ href: "/admin/visit/new", label: "Log a visit" }}
+          />
         ) : (
-          <ul>
+          <ul className="space-y-3">
             {placeVisits.map((visit) => (
               <li key={visit.id}>
-                <Link href={visitHref(city.slug, place.slug, visit.id)} className="row group">
+                <Link
+                  href={visitHref(city.slug, place.slug, visit.id)}
+                  className="tile tile-lift flex items-start justify-between gap-4 p-4 sm:p-5"
+                >
                   <div className="min-w-0">
-                    <p className="font-mono text-sm tabular-nums group-hover:text-primary sm:text-base">
+                    <p className="font-mono text-sm tabular-nums text-foreground sm:text-base">
                       {visit.date.toLocaleDateString("en-IN", {
                         day: "numeric",
                         month: "long",

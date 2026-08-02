@@ -2,8 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCityBySlug, getPlacesByCity } from "@/db/queries";
 import { placeHref } from "@/lib/links";
-import { MediaImage } from "@/components/media-image";
+import { MediaImage, MediaFallback } from "@/components/media-image";
 import { Rating } from "@/components/rating";
+import { PathCrumbs } from "@/components/path-crumbs";
+import { EmptyState } from "@/components/empty-state";
 
 type PageProps = { params: Promise<{ city: string }> };
 
@@ -26,44 +28,61 @@ export default async function CityPage({ params }: PageProps) {
 
   return (
     <main className="shell">
-      <header className="border-b-2 border-foreground pb-6">
-        <nav className="crumb mb-3">
-          <Link href="/places">Places</Link>
-          <span className="mx-2 text-border">/</span>
-          <span className="text-foreground">{city.name}</span>
-        </nav>
+      <header className="mb-8">
+        <PathCrumbs
+          items={[
+            { label: "Places", href: "/places" },
+            { label: city.name },
+          ]}
+        />
         {city.state && <p className="meta mb-2">{city.state}</p>}
-        <h1 className="text-4xl sm:text-5xl">{city.name}</h1>
-        <p className="meta mt-3">
-          {rows.length} {rows.length === 1 ? "place" : "places"}
-        </p>
+        <div className="flex flex-wrap items-end gap-3">
+          <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">{city.name}</h1>
+          <span className="chip mb-1.5">
+            {rows.length} {rows.length === 1 ? "place" : "places"}
+          </span>
+        </div>
       </header>
 
       {rows.length === 0 ? (
-        <p className="lede py-10">No places in {city.name} yet.</p>
+        <EmptyState
+          title={`No places in ${city.name} yet`}
+          description="Add the first stop from the desk."
+          action={{ href: "/admin/places/new", label: "Add a place" }}
+        />
       ) : (
-        <ul className="pt-2">
-          {rows.map(({ place, visitCount, rating }, i) => (
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {rows.map(({ place, visitCount, rating }) => (
             <li key={place.id}>
-              <Link href={placeHref(city.slug, place.slug)} className="row group">
-                {place.image && (
-                  <MediaImage src={place.image} alt={place.name} variant="thumb" />
+              <Link href={placeHref(city.slug, place.slug)} className="tile tile-lift group flex h-full flex-col overflow-hidden">
+                {place.image ? (
+                  <MediaImage
+                    src={place.image}
+                    alt={place.name}
+                    variant="card"
+                    className="rounded-none rounded-t-2xl"
+                  />
+                ) : (
+                  <MediaFallback label={place.name} className="rounded-none rounded-t-2xl" />
                 )}
-                <div className="flex min-w-0 flex-1 gap-3 sm:gap-4">
-                  <span className="meta w-6 shrink-0 pt-1 tabular-nums">
-                    {String(i + 1).padStart(2, "0")}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-base group-hover:text-primary sm:text-lg">
+                <div className="flex flex-1 flex-col gap-2 p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="font-heading text-lg font-semibold leading-tight group-hover:text-primary">
                       {place.name}
                     </p>
-                    <p className="mt-1 truncate text-sm text-muted-foreground">{place.address}</p>
-                    <p className="meta mt-1">
-                      {Number(visitCount)} {Number(visitCount) === 1 ? "visit" : "visits"}
-                    </p>
+                    {rating.overall != null && <Rating value={rating.overall} showValue={false} />}
                   </div>
+                  <p className="line-clamp-1 text-sm text-muted-foreground">{place.address}</p>
+                  <p className="meta mt-auto pt-1">
+                    {Number(visitCount)} {Number(visitCount) === 1 ? "visit" : "visits"}
+                    {rating.overall != null && (
+                      <>
+                        {" · "}
+                        <span className="tabular-nums">{rating.overall}</span>
+                      </>
+                    )}
+                  </p>
                 </div>
-                {rating.overall != null && <Rating value={rating.overall} className="pt-1" />}
               </Link>
             </li>
           ))}

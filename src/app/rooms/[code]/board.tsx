@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { Copy, Check, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -509,27 +510,16 @@ export function RoomBoard({
   };
 
   return (
-    <div className="space-y-10 pt-8">
-      <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          onClick={copyLink}
-          className="stamp hover:bg-primary hover:text-primary-foreground"
-        >
-          {copied ? (
-            <>
-              <Check className="mr-1 inline h-3 w-3" /> Copied
-            </>
-          ) : (
-            <>
-              <Copy className="mr-1 inline h-3 w-3" /> Copy link
-            </>
-          )}
-        </button>
+    <div className="space-y-8 pt-6">
+      <div className="flex flex-wrap items-center gap-2.5">
+        <Button type="button" variant="outline" size="sm" onClick={copyLink}>
+          {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+          {copied ? "Copied" : "Copy link"}
+        </Button>
         {isHost && open && (
           <form action={closeRoom}>
             <input type="hidden" name="code" value={code} />
-            <Button type="submit" variant="outline" size="sm">
+            <Button type="submit" variant="secondary" size="sm">
               Close poll
             </Button>
           </form>
@@ -538,19 +528,19 @@ export function RoomBoard({
       </div>
 
       {guestNeedsName && open && (
-        <label className="block max-w-sm space-y-2">
+        <label className="tile block max-w-sm space-y-2 p-4">
           <span className="meta">Your name (guest)</span>
           <input
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
-            className="w-full border-b-2 border-foreground bg-transparent py-2 text-base outline-none"
+            className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-base outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20"
             placeholder="What should we call you?"
           />
         </label>
       )}
 
       {isHost && open && (
-        <div className="space-y-3 border border-border p-4">
+        <div className="tile space-y-3 p-4 sm:p-5">
           <p className="meta">Invite by username</p>
           <UsernamePicker
             mode="single"
@@ -562,68 +552,76 @@ export function RoomBoard({
         </div>
       )}
 
-      {inviteMsg && <p className="meta normal-case tracking-normal">{inviteMsg}</p>}
+      {inviteMsg && <p className="text-sm text-muted-foreground">{inviteMsg}</p>}
 
       <section>
-        <div className="mb-3 flex items-baseline justify-between">
-          <h2 className="text-2xl sm:text-3xl">Options</h2>
-          <span className="meta">
+        <div className="section-head">
+          <h2 className="text-2xl sm:text-3xl">The table</h2>
+          <span className="chip">
             {showResults
               ? `${totalVotes} ${totalVotes === 1 ? "vote" : "votes"}`
               : `${listed.length} places`}
           </span>
         </div>
-        <ul>
+        <ul className="space-y-3">
           {listed.map((opt) => {
             const pct = showResults ? percentFor(opt.votes) : 0;
             return (
-              <li key={opt.optionId} className={cn(opt.isWinner && "bg-secondary/60")}>
+              <li key={opt.optionId}>
                 <button
                   type="button"
                   disabled={!open}
                   onClick={() => vote(opt.optionId)}
-                  className="row w-full items-center gap-3 px-3 text-left transition-transform active:scale-[0.99] sm:px-4 disabled:opacity-60"
+                  className={cn(
+                    "tile tile-lift flex w-full items-center gap-3 p-3 text-left sm:gap-4 sm:p-4",
+                    "transition-transform active:scale-[0.99] disabled:opacity-70",
+                    opt.selected && open && "ring-2 ring-primary/70",
+                    opt.isWinner && "ring-2 ring-live/60",
+                  )}
                 >
                   {opt.placeImage && (
                     <MediaImage src={opt.placeImage} alt={opt.placeName} variant="thumb" />
                   )}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-3">
-                      <p className="truncate text-base sm:text-lg">
-                        {opt.placeName}
-                        {opt.isWinner && (
-                          <span className="stamp ml-2 align-middle">Winner</span>
-                        )}
+                      <p className="flex min-w-0 items-center gap-2 truncate font-heading text-base font-semibold sm:text-lg">
+                        <span className="truncate">{opt.placeName}</span>
+                        {opt.isWinner && <span className="chip-live shrink-0">Winner</span>}
                         {opt.selected && open && (
                           <span
-                            className="ml-2 inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-emerald-700 text-emerald-700 align-middle"
+                            className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"
                             title="Your pick"
                             aria-label="Your pick"
                           >
-                            <User className="size-3" strokeWidth={2.25} />
+                            <User className="size-3.5" strokeWidth={2.25} />
                           </span>
                         )}
                       </p>
                       {showResults && (
-                        <span className="score shrink-0 tabular-nums">{pct}%</span>
+                        <span className="score shrink-0 text-base font-medium tabular-nums">
+                          {pct}%
+                        </span>
                       )}
                     </div>
-                    <p className="meta mt-1">
+                    <p className="meta mt-1 truncate">
                       {opt.cityName}
                       {" · "}
-                      <span className="normal-case tracking-normal">{opt.address}</span>
+                      {opt.address}
                     </p>
                     <div
-                      className="mt-3 h-1.5 w-full overflow-hidden bg-border/60"
+                      className="mt-3 h-2 w-full overflow-hidden rounded-full bg-secondary"
                       aria-hidden
                     >
                       <div
-                        className="h-full bg-primary transition-[width] duration-300 ease-out"
+                        className={cn(
+                          "h-full rounded-full transition-[width] duration-500 ease-out",
+                          opt.isWinner ? "bg-live" : "bg-primary",
+                        )}
                         style={{ width: `${pct}%` }}
                       />
                     </div>
                     {showVoters && showResults && opt.voters.length > 0 && (
-                      <p className="meta mt-2 normal-case tracking-normal">
+                      <p className="mt-2 text-xs text-muted-foreground">
                         {opt.voters.map((v) => v.displayName).join(", ")}
                       </p>
                     )}
@@ -637,23 +635,26 @@ export function RoomBoard({
 
       <section>
         <h2 className="mb-3 text-2xl">Members</h2>
-        <ul>
+        <ul className="grid gap-2 sm:grid-cols-2">
           {memberList.map((m) => (
-            <li key={`${m.username}-${m.role}`} className="row px-3 sm:px-4">
+            <li
+              key={`${m.username}-${m.role}`}
+              className="tile flex items-center justify-between gap-3 px-4 py-3"
+            >
               <div>
-                <p className="font-mono text-sm">@{m.username}</p>
-                <p className="meta mt-1">{m.displayName}</p>
+                <p className="font-medium">@{m.username}</p>
+                <p className="meta mt-0.5">{m.displayName}</p>
               </div>
-              <span className="meta">{m.role}</span>
+              <span className="chip">{m.role}</span>
             </li>
           ))}
         </ul>
         {!isSignedIn && (
-          <p className="meta mt-4 normal-case tracking-normal">
+          <p className="mt-4 text-sm text-muted-foreground">
             Guests can vote with a name.{" "}
-            <a href="/login" className="text-primary underline-offset-2 hover:underline">
+            <Link href="/login" className="font-medium text-primary underline-offset-2 hover:underline">
               Sign in
-            </a>{" "}
+            </Link>{" "}
             to appear as a member.
           </p>
         )}

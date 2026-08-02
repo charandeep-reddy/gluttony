@@ -3,6 +3,7 @@ import { desc, eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { cities, places, visits } from "@/db/schema";
 import { createItem } from "@/app/admin/actions";
+import { PathCrumbs } from "@/components/path-crumbs";
 import {
   Field,
   FieldInput,
@@ -13,7 +14,7 @@ import {
 import { ImagePicker } from "@/components/admin/image-picker";
 import { SubmitForm } from "@/components/admin/submit-form";
 
-export const metadata = { title: "New dish — Admin" };
+export const metadata = { title: "New dish — Desk" };
 
 export default async function NewItemPage() {
   const visitRows = await db
@@ -25,63 +26,62 @@ export default async function NewItemPage() {
     .limit(100);
 
   return (
-    <main className="shell">
-      <header className="border-b-2 border-foreground pb-6">
-        <nav className="crumb mb-3">
-          <Link href="/admin">Desk</Link>
-          <span className="mx-2 text-border">/</span>
-          <span className="text-foreground">New dish</span>
-        </nav>
-        <h1 className="text-4xl sm:text-5xl">New dish</h1>
-        <p className="lede mt-4 max-w-md">Attach a dish to an existing visit.</p>
+    <main className="shell max-w-xl">
+      <header className="mb-8">
+        <PathCrumbs
+          items={[
+            { label: "Desk", href: "/admin" },
+            { label: "New dish" },
+          ]}
+        />
+        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">New dish</h1>
+        <p className="lede mt-3">Attach a dish to an existing visit.</p>
       </header>
 
-      <div className="pt-8">
-        {visitRows.length === 0 ? (
-          <p className="lede">
-            No visits yet.{" "}
-            <Link href="/admin/visit/new" className="text-primary underline-offset-2 hover:underline">
-              Log a visit
-            </Link>{" "}
-            first.
-          </p>
-        ) : (
-          <SubmitForm action={createItem} submitLabel="Create dish">
-            <Field label="Visit">
-              <FieldSelect name="visitId" required defaultValue="">
-                <option value="" disabled>
-                  Select a visit…
+      {visitRows.length === 0 ? (
+        <p className="lede">
+          No visits yet.{" "}
+          <Link href="/admin/visit/new" className="font-medium text-primary hover:underline">
+            Log a visit
+          </Link>{" "}
+          first.
+        </p>
+      ) : (
+        <SubmitForm action={createItem} submitLabel="Create dish">
+          <Field label="Visit">
+            <FieldSelect name="visitId" required defaultValue="">
+              <option value="" disabled>
+                Select a visit…
+              </option>
+              {visitRows.map(({ visit, place, city }) => (
+                <option key={visit.id} value={visit.id}>
+                  {place.name} — {city.name} —{" "}
+                  {visit.date.toLocaleDateString("en-IN", {
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                  })}
                 </option>
-                {visitRows.map(({ visit, place, city }) => (
-                  <option key={visit.id} value={visit.id}>
-                    {place.name} — {city.name} —{" "}
-                    {visit.date.toLocaleDateString("en-IN", {
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric",
-                    })}
-                  </option>
-                ))}
-              </FieldSelect>
+              ))}
+            </FieldSelect>
+          </Field>
+          <Field label="Name">
+            <FieldInput name="name" required placeholder="Dish name" />
+          </Field>
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Price (₹)">
+              <FieldInput name="price" type="number" min={0} step={1} />
             </Field>
-            <Field label="Name">
-              <FieldInput name="name" required placeholder="Dish name" />
+            <Field label="Rating">
+              <RatingSelect name="rating" />
             </Field>
-            <div className="grid grid-cols-2 gap-4">
-              <Field label="Price (₹)">
-                <FieldInput name="price" type="number" min={0} step={1} />
-              </Field>
-              <Field label="Rating">
-                <RatingSelect name="rating" />
-              </Field>
-            </div>
-            <Field label="Note">
-              <FieldTextarea name="review" rows={3} />
-            </Field>
-            <ImagePicker name="image" />
-          </SubmitForm>
-        )}
-      </div>
+          </div>
+          <Field label="Note">
+            <FieldTextarea name="review" rows={3} />
+          </Field>
+          <ImagePicker name="image" />
+        </SubmitForm>
+      )}
     </main>
   );
 }

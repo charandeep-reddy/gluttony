@@ -2,8 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCityBySlug, getPlaceByCityIdSlug, getItemsByPlace } from "@/db/queries";
 import { itemHref, placeHref } from "@/lib/links";
-import { MediaImage } from "@/components/media-image";
+import { MediaImage, MediaFallback } from "@/components/media-image";
 import { Rating } from "@/components/rating";
+import { PathCrumbs } from "@/components/path-crumbs";
+import { EmptyState } from "@/components/empty-state";
 
 type PageProps = { params: Promise<{ city: string; slug: string }> };
 
@@ -27,51 +29,63 @@ export default async function PlaceItemsPage({ params }: PageProps) {
 
   return (
     <main className="shell">
-      <header className="border-b-2 border-foreground pb-6">
-        <nav className="crumb mb-3">
-          <Link href={`/${city.slug}`}>{city.name}</Link>
-          <span className="mx-2 text-border">/</span>
-          <Link href={placeHref(city.slug, place.slug)}>{place.name}</Link>
-          <span className="mx-2 text-border">/</span>
-          <span className="text-foreground">Dishes</span>
-        </nav>
-        <h1 className="text-4xl sm:text-5xl">All dishes</h1>
+      <header className="mb-8">
+        <PathCrumbs
+          items={[
+            { label: city.name, href: `/${city.slug}` },
+            { label: place.name, href: placeHref(city.slug, place.slug) },
+            { label: "Dishes" },
+          ]}
+        />
+        <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">All dishes</h1>
         <p className="lede mt-3">Everything logged at {place.name}, across every visit.</p>
       </header>
 
       {rows.length === 0 ? (
-        <p className="lede py-10">No dishes entered yet.</p>
+        <EmptyState title="No dishes entered yet" description="Log dishes when you record a visit." />
       ) : (
-        <ul className="pt-2">
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {rows.map(({ item, visitId, visitDate }) => (
             <li key={item.id}>
               <Link
                 href={itemHref(city.slug, place.slug, visitId, item.id)}
-                className="row group"
+                className="tile tile-lift group flex h-full flex-col overflow-hidden"
               >
-                {item.image && <MediaImage src={item.image} alt={item.name} variant="thumb" />}
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-base group-hover:text-primary sm:text-lg">{item.name}</p>
-                  <p className="meta mt-1">
+                {item.image ? (
+                  <MediaImage
+                    src={item.image}
+                    alt={item.name}
+                    variant="dish"
+                    className="rounded-none rounded-t-2xl"
+                  />
+                ) : (
+                  <MediaFallback
+                    label={item.name}
+                    variant="dish"
+                    className="rounded-none rounded-t-2xl"
+                  />
+                )}
+                <div className="flex flex-1 flex-col gap-2 p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="font-heading text-lg font-semibold group-hover:text-primary">
+                      {item.name}
+                    </p>
+                    <Rating value={item.rating} showValue={false} />
+                  </div>
+                  <p className="meta">
                     {visitDate.toLocaleDateString("en-IN", {
                       day: "numeric",
                       month: "short",
                       year: "numeric",
                     })}
-                    {item.price != null && (
-                      <>
-                        {" · "}
-                        <span className="normal-case tracking-normal">₹{item.price}</span>
-                      </>
-                    )}
                   </p>
+                  {item.price != null && <span className="chip w-fit">₹{item.price}</span>}
                   {item.review && (
-                    <p className="mt-2 line-clamp-2 text-sm leading-6 text-muted-foreground">
+                    <p className="line-clamp-2 text-sm leading-6 text-muted-foreground">
                       {item.review}
                     </p>
                   )}
                 </div>
-                <Rating value={item.rating} />
               </Link>
             </li>
           ))}

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { ExternalLink } from "lucide-react";
 import { notFound } from "next/navigation";
 import {
   getCityBySlug,
@@ -9,6 +9,9 @@ import {
 import { placeHref, visitHref } from "@/lib/links";
 import { MediaImage } from "@/components/media-image";
 import { Rating } from "@/components/rating";
+import { PathCrumbs } from "@/components/path-crumbs";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 type PageProps = {
   params: Promise<{ city: string; slug: string; visitId: string; itemId: string }>;
@@ -42,58 +45,57 @@ export default async function ItemPage({ params }: PageProps) {
 
   return (
     <main className="shell">
-      <header className="border-b-2 border-foreground pb-6">
-        <nav className="crumb mb-3">
-          <Link href={`/${city.slug}`}>{city.name}</Link>
-          <span className="mx-2 text-border">/</span>
-          <Link href={placeHref(city.slug, place.slug)}>{place.name}</Link>
-          <span className="mx-2 text-border">/</span>
-          <Link href={visitHref(city.slug, place.slug, visit.id)}>
-            {visit.date.toLocaleDateString("en-IN", {
+      <PathCrumbs
+        items={[
+          { label: city.name, href: `/${city.slug}` },
+          { label: place.name, href: placeHref(city.slug, place.slug) },
+          {
+            label: visit.date.toLocaleDateString("en-IN", {
               day: "numeric",
               month: "short",
               year: "numeric",
-            })}
-          </Link>
-        </nav>
+            }),
+            href: visitHref(city.slug, place.slug, visit.id),
+          },
+          { label: item.name },
+        ]}
+      />
 
-        <p className="meta mb-2">Dish note</p>
-        <h1 className="text-4xl sm:text-5xl">{item.name}</h1>
+      <div className="grid gap-8 lg:grid-cols-[1.1fr_0.9fr] lg:items-start">
+        {item.image && (
+          <MediaImage src={item.image} alt={item.name} variant="dish" className="shadow-[var(--shadow-tile)]" />
+        )}
 
-        <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border pt-4">
-          {item.price != null && (
-            <p className="font-mono text-lg tabular-nums">₹{item.price}</p>
+        <div className={item.image ? "" : "max-w-xl"}>
+          <p className="meta mb-2">Dish note</p>
+          <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">{item.name}</h1>
+
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            {item.price != null && <span className="chip text-sm">₹{item.price}</span>}
+            <Rating value={item.rating} size="md" />
+          </div>
+
+          {item.review ? (
+            <p className="mt-6 max-w-prose text-[15px] leading-7 text-foreground/90 sm:text-base sm:leading-8">
+              {item.review}
+            </p>
+          ) : (
+            <p className="lede mt-6">No written note for this dish.</p>
           )}
-          <Rating value={item.rating} size="md" />
+
           {place.mapsUrl && (
             <a
               href={place.mapsUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="stamp hover:bg-primary hover:text-primary-foreground"
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }), "mt-6")}
             >
-              Open in Google Maps
+              <ExternalLink className="size-3.5" />
+              Open in Maps
             </a>
           )}
         </div>
-      </header>
-
-      {item.image && (
-        <div className="border-b border-border py-6">
-          <MediaImage src={item.image} alt={item.name} />
-        </div>
-      )}
-
-      {item.review ? (
-        <article className="py-8">
-          <p className="meta mb-3">Note</p>
-          <p className="max-w-prose text-[15px] leading-7 text-foreground/90 sm:text-base sm:leading-8">
-            {item.review}
-          </p>
-        </article>
-      ) : (
-        <p className="lede py-8">No written note for this dish.</p>
-      )}
+      </div>
     </main>
   );
 }

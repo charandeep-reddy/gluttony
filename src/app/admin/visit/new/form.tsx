@@ -12,6 +12,7 @@ import {
 } from "@/components/admin/fields";
 import { SubmitForm } from "@/components/admin/submit-form";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 type City = { id: number; name: string };
 type PlaceOption = { id: number; name: string; cityName: string };
@@ -33,18 +34,28 @@ export function VisitForm({
       <input type="hidden" name="placeMode" value={mode} />
       <input type="hidden" name="itemCount" value={dishes.length} />
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex rounded-full bg-secondary p-1">
         <button
           type="button"
           onClick={() => setMode("existing")}
-          className={mode === "existing" ? "stamp border-foreground bg-foreground text-background" : "stamp"}
+          className={cn(
+            "flex-1 rounded-full py-2 text-sm font-semibold transition-colors",
+            mode === "existing"
+              ? "bg-primary text-primary-foreground"
+              : "text-muted-foreground hover:text-foreground",
+          )}
         >
           Existing place
         </button>
         <button
           type="button"
           onClick={() => setMode("new")}
-          className={mode === "new" ? "stamp border-foreground bg-foreground text-background" : "stamp"}
+          className={cn(
+            "flex-1 rounded-full py-2 text-sm font-semibold transition-colors",
+            mode === "new"
+              ? "bg-primary text-primary-foreground"
+              : "text-muted-foreground hover:text-foreground",
+          )}
         >
           New place
         </button>

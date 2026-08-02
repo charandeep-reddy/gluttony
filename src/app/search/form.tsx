@@ -3,6 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 export function SearchForm() {
   const router = useRouter();
@@ -10,7 +11,9 @@ export function SearchForm() {
   const searchParams = useSearchParams();
 
   const query = searchParams.get("q") ?? "";
-  const rating = ["1", "2", "3", "4", "5"].includes(searchParams.get("r") ?? "") ? (searchParams.get("r") as string) : "";
+  const rating = ["1", "2", "3", "4", "5"].includes(searchParams.get("r") ?? "")
+    ? (searchParams.get("r") as string)
+    : "";
   const maxPr = searchParams.get("max") ?? "";
   const minPr = searchParams.get("min") ?? "";
 
@@ -47,8 +50,8 @@ export function SearchForm() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2 border-b-2 border-foreground pb-2">
-        <Search className="h-5 w-5 shrink-0 text-muted-foreground" />
+      <div className="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-[var(--shadow-tile)] focus-within:border-primary/40 focus-within:ring-2 focus-within:ring-primary/20">
+        <Search className="size-5 shrink-0 text-muted-foreground" />
         <input
           key={pathname + query}
           type="text"
@@ -59,26 +62,33 @@ export function SearchForm() {
             setLocal(e.target.value);
             debounce(e.target.value, rating, minPr, maxPr);
           }}
-          className="flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground sm:text-lg"
+          className="min-h-11 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground sm:text-lg"
         />
         {query && (
-          <button onClick={clear} className="shrink-0 text-muted-foreground hover:text-foreground">
-            <X className="h-4 w-4" />
+          <button
+            type="button"
+            onClick={clear}
+            className="inline-flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
+            aria-label="Clear search"
+          >
+            <X className="size-4" />
           </button>
         )}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <span className="meta">Rating</span>
+        <span className="meta mr-1">Rating</span>
         {["", "1", "2", "3", "4", "5"].map((v) => (
           <button
-            key={v}
+            key={v || "any"}
+            type="button"
             onClick={() => toggleRating(v)}
-            className={
+            className={cn(
+              "inline-flex h-9 min-w-11 items-center justify-center rounded-full px-3 text-xs font-semibold transition-colors",
               rating === v
-                ? "stamp border-foreground bg-foreground text-background"
-                : "stamp"
-            }
+                ? "bg-primary text-primary-foreground"
+                : "bg-secondary text-secondary-foreground hover:bg-accent",
+            )}
           >
             {v ? `${v}+` : "any"}
           </button>

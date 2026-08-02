@@ -55,20 +55,29 @@ export default async function RoomPage({ params }: PageProps) {
 
   return (
     <main className="shell">
-      <header className="border-b-2 border-foreground pb-6">
-        <nav className="crumb mb-3">
+      <header className="mb-2">
+        <nav className="crumb mb-4" aria-label="Breadcrumb">
           <Link href="/rooms">Rooms</Link>
-          <span className="mx-2 text-border">/</span>
-          <span className="text-foreground">{board.room.code}</span>
+          <span className="crumb-sep" aria-hidden>
+            ·
+          </span>
+          <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary font-mono">
+            {board.room.code}
+          </span>
         </nav>
-        <p className="meta mb-2">
-          {board.room.status}
-          {board.hostProfile ? ` · host @${board.hostProfile.username}` : ""}
-          {showVoters ? " · voters visible" : ""}
-        </p>
-        <h1 className="text-4xl sm:text-5xl">{board.room.title}</h1>
-        <p className="lede mt-4 max-w-md">
-          Pick one place. Results show as percentages and update live for everyone in the room.
+        <div className="mb-3 flex flex-wrap gap-2">
+          <span className={board.room.status === "open" ? "chip-live" : "chip"}>
+            {board.room.status}
+          </span>
+          {board.hostProfile && (
+            <span className="chip">host @{board.hostProfile.username}</span>
+          )}
+          {isHost && <span className="chip-accent">You’re host</span>}
+          {showVoters && <span className="chip">voters visible</span>}
+        </div>
+        <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">{board.room.title}</h1>
+        <p className="lede mt-3 max-w-md">
+          Pick one place. Live percentages for everyone at the table.
         </p>
       </header>
 

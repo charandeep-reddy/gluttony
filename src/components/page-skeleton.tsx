@@ -1,24 +1,25 @@
 function Bone({ className }: { className?: string }) {
-  return <div className={className ? `bg-border ${className}` : "bg-border"} />;
+  return (
+    <div
+      className={
+        className
+          ? `animate-pulse rounded-xl bg-secondary ${className}`
+          : "animate-pulse rounded-xl bg-secondary"
+      }
+    />
+  );
 }
 
-function SkeletonRows({
-  count = 4,
-  withThumb = false,
-}: {
-  count?: number;
-  withThumb?: boolean;
-}) {
+function SkeletonCards({ count = 4 }: { count?: number }) {
   return (
-    <ul>
+    <ul className="grid gap-4 sm:grid-cols-2">
       {Array.from({ length: count }).map((_, i) => (
-        <li key={i} className="row items-center">
-          {withThumb && <Bone className="h-12 w-12 shrink-0" />}
-          <div className="min-w-0 flex-1 space-y-2">
-            <Bone className="h-5 w-2/3 max-w-xs" />
+        <li key={i} className="tile overflow-hidden">
+          <Bone className="aspect-[4/3] w-full rounded-none" />
+          <div className="space-y-2 p-4">
+            <Bone className="h-5 w-2/3" />
             <Bone className="h-3 w-32" />
           </div>
-          <Bone className="h-4 w-10 shrink-0" />
         </li>
       ))}
     </ul>
@@ -28,24 +29,21 @@ function SkeletonRows({
 function SkeletonHeader({
   crumb = false,
   lede = true,
-  action = false,
 }: {
   crumb?: boolean;
   lede?: boolean;
-  action?: boolean;
 }) {
   return (
-    <header className="border-b-2 border-foreground pb-6 pt-2">
-      {crumb && <Bone className="mb-3 h-3 w-40" />}
+    <header className="mb-8">
+      {crumb && <Bone className="mb-4 h-7 w-48 rounded-full" />}
       <Bone className="mb-3 h-3 w-24" />
-      <Bone className="h-10 w-48 sm:h-12 sm:w-56" />
+      <Bone className="h-10 w-56 sm:h-12 sm:w-64" />
       {lede && (
         <>
           <Bone className="mt-4 h-4 max-w-md" />
           <Bone className="mt-2 h-4 w-48" />
         </>
       )}
-      {action && <Bone className="mt-6 h-8 w-28" />}
     </header>
   );
 }
@@ -67,73 +65,77 @@ export function PageSkeleton({
 }) {
   if (variant === "home") {
     return (
-      <main className="shell animate-pulse">
-        <section className="border-b-2 border-foreground pb-8 pt-2">
-          <Bone className="mb-4 h-3 w-36" />
-          <Bone className="h-12 w-full max-w-sm sm:h-14" />
-          <Bone className="mt-3 h-12 w-3/4 max-w-xs" />
-          <Bone className="mt-5 h-4 max-w-md" />
-          <Bone className="mt-2 h-4 w-56" />
-        </section>
-        <section className="grid grid-cols-3 gap-px border-b border-border bg-border">
+      <main className="shell">
+        <Bone className="h-56 w-full rounded-3xl sm:h-64" />
+        <div className="mt-6 grid grid-cols-3 gap-3">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="bg-background px-3 py-5 sm:px-4">
-              <Bone className="h-8 w-12" />
-              <Bone className="mt-2 h-3 w-14" />
-            </div>
+            <Bone key={i} className="h-20 rounded-2xl" />
           ))}
-        </section>
-        <section className="py-8">
-          <Bone className="mb-4 h-7 w-28" />
-          <SkeletonRows count={3} />
-        </section>
-        <section className="pb-4">
-          <Bone className="mb-4 h-7 w-40" />
-          <SkeletonRows count={4} />
-        </section>
+        </div>
+        <div className="mt-10">
+          <Bone className="mb-4 h-8 w-28" />
+          <div className="grid gap-3 sm:grid-cols-3">
+            {[0, 1, 2].map((i) => (
+              <Bone key={i} className="h-24 rounded-2xl" />
+            ))}
+          </div>
+        </div>
+        <div className="mt-10">
+          <Bone className="mb-4 h-8 w-40" />
+          <SkeletonCards count={4} />
+        </div>
       </main>
     );
   }
 
   if (variant === "detail") {
     return (
-      <main className="shell animate-pulse">
+      <main className="shell">
         <SkeletonHeader crumb lede={false} />
-        <Bone className="mt-2 h-4 w-64" />
-        <Bone className="mt-6 aspect-video w-full border-b border-border" />
-        <section className="pt-8">
-          <Bone className="mb-3 h-7 w-28" />
-          <SkeletonRows count={4} />
-        </section>
+        <Bone className="aspect-[16/10] w-full rounded-3xl sm:aspect-[21/9]" />
+        <div className="mt-8 space-y-3">
+          <Bone className="h-8 w-28" />
+          {[0, 1, 2].map((i) => (
+            <Bone key={i} className="h-20 w-full rounded-2xl" />
+          ))}
+        </div>
       </main>
     );
   }
 
   if (variant === "pick") {
     return (
-      <main className="shell animate-pulse">
-        <SkeletonHeader />
-        <div className="space-y-4 pt-8">
-          <Bone className="h-10 w-full max-w-xs" />
-          <Bone className="mx-auto h-48 w-full max-w-sm" />
-          <Bone className="mx-auto h-10 w-32" />
+      <main className="shell max-w-3xl">
+        <div className="mb-10 space-y-3 text-center">
+          <Bone className="mx-auto h-3 w-24" />
+          <Bone className="mx-auto h-12 w-64" />
+          <Bone className="mx-auto h-4 w-72" />
         </div>
+        <div className="flex justify-center gap-2">
+          {[0, 1, 2].map((i) => (
+            <Bone key={i} className="h-11 w-24 rounded-full" />
+          ))}
+        </div>
+        <Bone className="mx-auto mt-8 h-56 max-w-lg rounded-3xl" />
+        <Bone className="mx-auto mt-6 h-12 w-40 rounded-full" />
       </main>
     );
   }
 
   if (variant === "search") {
     return (
-      <main className="shell animate-pulse">
-        <Bone className="h-12 w-full" />
+      <main className="shell">
+        <SkeletonHeader lede={false} />
+        <Bone className="h-14 w-full rounded-2xl" />
         <div className="mt-4 flex flex-wrap gap-2">
-          <Bone className="h-8 w-24" />
-          <Bone className="h-8 w-20" />
-          <Bone className="h-8 w-20" />
+          {[0, 1, 2, 3].map((i) => (
+            <Bone key={i} className="h-9 w-14 rounded-full" />
+          ))}
         </div>
-        <div className="mt-8">
-          <Bone className="mb-5 h-3 w-48" />
-          <SkeletonRows count={5} />
+        <div className="mt-8 space-y-2">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <Bone key={i} className="h-20 w-full rounded-2xl" />
+          ))}
         </div>
       </main>
     );
@@ -141,16 +143,16 @@ export function PageSkeleton({
 
   if (variant === "form") {
     return (
-      <main className="shell animate-pulse">
+      <main className="shell max-w-xl">
         <SkeletonHeader crumb />
-        <div className="space-y-6 pt-8">
+        <div className="space-y-6">
           {[0, 1, 2, 3].map((i) => (
             <div key={i} className="space-y-2">
               <Bone className="h-3 w-16" />
-              <Bone className="h-10 w-full" />
+              <Bone className="h-11 w-full rounded-xl" />
             </div>
           ))}
-          <Bone className="h-10 w-32" />
+          <Bone className="h-11 w-36 rounded-full" />
         </div>
       </main>
     );
@@ -158,11 +160,11 @@ export function PageSkeleton({
 
   if (variant === "room") {
     return (
-      <main className="shell animate-pulse">
+      <main className="shell">
         <SkeletonHeader crumb />
-        <div className="space-y-3 pt-8">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <Bone key={i} className="h-14 w-full" />
+        <div className="space-y-3 pt-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Bone key={i} className="h-24 w-full rounded-2xl" />
           ))}
         </div>
       </main>
@@ -171,38 +173,23 @@ export function PageSkeleton({
 
   if (variant === "desk") {
     return (
-      <main className="shell animate-pulse">
-        <header className="border-b-2 border-foreground pb-6 pt-2">
-          <Bone className="mb-3 h-3 w-24" />
-          <Bone className="h-10 w-28 sm:h-12" />
-          <Bone className="mt-4 h-4 max-w-md" />
-          <Bone className="mt-2 h-4 w-48" />
-          <div className="mt-6 flex flex-wrap gap-2">
-            <Bone className="h-8 w-24" />
-            <Bone className="h-8 w-20" />
-            <Bone className="h-8 w-20" />
-            <Bone className="h-8 w-20" />
-          </div>
-        </header>
-        <section className="py-8">
-          <Bone className="mb-3 h-7 w-40" />
-          <SkeletonRows count={4} />
-        </section>
-        <section className="pb-8">
-          <Bone className="mb-3 h-7 w-36" />
-          <SkeletonRows count={3} />
-        </section>
+      <main className="shell">
+        <SkeletonHeader />
+        <div className="mb-6 flex flex-wrap gap-2">
+          {[0, 1, 2, 3].map((i) => (
+            <Bone key={i} className="h-11 w-28 rounded-full" />
+          ))}
+        </div>
+        <Bone className="mb-4 h-8 w-40" />
+        <Bone className="h-48 w-full rounded-2xl" />
       </main>
     );
   }
 
-  // list (default): places, city, rooms, dishes
   return (
-    <main className="shell animate-pulse">
-      <SkeletonHeader crumb action />
-      <div className="pt-2">
-        <SkeletonRows count={6} withThumb />
-      </div>
+    <main className="shell">
+      <SkeletonHeader crumb />
+      <SkeletonCards count={6} />
     </main>
   );
 }

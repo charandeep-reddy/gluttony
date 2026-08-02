@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { search } from "@/db/search";
 import { Rating } from "@/components/rating";
+import { EmptyState } from "@/components/empty-state";
 import { SearchForm } from "./form";
 
 export const metadata = { title: "Search — Gluttony" };
@@ -13,7 +14,7 @@ function highlightExcerpt(text: string | null, term: string) {
   return (
     <>
       {text.slice(0, idx)}
-      <mark className="bg-transparent font-medium text-primary underline decoration-primary/30 underline-offset-2">
+      <mark className="rounded-sm bg-primary/20 px-0.5 font-medium text-primary">
         {text.slice(idx, idx + term.length)}
       </mark>
       {text.slice(idx + term.length)}
@@ -26,13 +27,6 @@ const typeLabel = {
   place: "Place",
   visit: "Visit",
   dish: "Dish",
-};
-
-const typeColor = {
-  city: "text-chart-4",
-  place: "text-chart-2",
-  visit: "text-primary",
-  dish: "text-chart-3",
 };
 
 export default async function SearchPage({
@@ -53,52 +47,58 @@ export default async function SearchPage({
 
   return (
     <main className="shell">
+      <header className="mb-6">
+        <p className="meta mb-2">Find anything</p>
+        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Search</h1>
+      </header>
+
       <Suspense>
         <SearchForm />
       </Suspense>
 
       {!showResults && (
-        <div className="py-16 text-center">
-          <p className="meta">Start typing to search</p>
-          <p className="lede mt-3 max-w-xs mx-auto">
-            Look up dishes, places, cities, or words from your reviews.
-          </p>
-        </div>
+        <EmptyState
+          className="mt-10"
+          title="Start typing"
+          description="Look up dishes, places, cities, or words from your reviews."
+        />
       )}
 
       {showResults && results.length === 0 && (
-        <div className="py-16 text-center">
-          <p className="meta">Nothing matched &ldquo;{term}&rdquo;</p>
-          <p className="lede mt-3 max-w-xs mx-auto">Try a different spelling or remove filters.</p>
-        </div>
+        <EmptyState
+          className="mt-10"
+          title={`Nothing matched “${term}”`}
+          description="Try a different spelling or remove filters."
+        />
       )}
 
       {showResults && results.length > 0 && (
-        <div className="mt-8">
-          <p className="meta mb-5">
-            {results.length} result{results.length !== 1 && "s"} for &ldquo;{term}&rdquo;
+        <div className="mt-8 space-y-8">
+          <p className="meta">
+            {results.length} result{results.length !== 1 && "s"} for “{term}”
           </p>
 
           {types.map((type) => {
             const items = results.filter((r) => r.type === type);
             if (items.length === 0) return null;
             return (
-              <section key={type} className="mb-6">
-                <p className={`meta mb-3 ${typeColor[type]}`}>{typeLabel[type]}s</p>
-                <ul>
+              <section key={type}>
+                <p className="meta mb-3">{typeLabel[type]}s</p>
+                <ul className="space-y-2">
                   {items.map((r, i) => (
                     <li key={i}>
-                      <Link href={r.href} className="row group">
+                      <Link href={r.href} className="tile tile-lift flex items-start justify-between gap-4 p-4">
                         <div className="min-w-0">
-                          <p className="truncate text-base group-hover:text-primary sm:text-lg">
-                            {r.label}
-                          </p>
-                          <p className="meta mt-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="chip">{typeLabel[r.type]}</span>
+                            <p className="truncate font-heading text-lg font-semibold">{r.label}</p>
+                          </div>
+                          <p className="meta mt-2">
                             {r.subtitle}
                             {r.price != null && (
                               <>
                                 {" · "}
-                                <span className="normal-case tracking-normal">₹{r.price}</span>
+                                <span className="tabular-nums">₹{r.price}</span>
                               </>
                             )}
                           </p>

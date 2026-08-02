@@ -5,9 +5,10 @@ import { db } from "@/db/client";
 import { cities, items, places, visits } from "@/db/schema";
 import { visitHref } from "@/lib/links";
 import { deleteCity, deleteItem, deletePlace, deleteVisit } from "../actions";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
-export const metadata = { title: "Admin — Gluttony" };
+export const metadata = { title: "Desk — Gluttony" };
 
 type PageProps = {
   searchParams: Promise<{ created?: string; deleted?: string }>;
@@ -57,52 +58,50 @@ export default async function AdminPage({ searchParams }: PageProps) {
 
   return (
     <main className="shell">
-      <header className="border-b-2 border-foreground pb-6 pt-2">
-        <p className="meta mb-3">Journal desk</p>
-        <h1 className="text-4xl sm:text-5xl">Post</h1>
-        <p className="lede mt-4 max-w-md">
-          Log visits, add places and dishes. Images go to Supabase Storage.
+      <header className="mb-8">
+        <p className="meta mb-2">Journal desk</p>
+        <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Log</h1>
+        <p className="lede mt-3 max-w-md">
+          Log visits, add places and dishes. Fast tool, same brand.
         </p>
         <div className="mt-6 flex flex-wrap gap-2">
-          <Link href="/admin/visit/new" className="stamp border-foreground bg-foreground text-background hover:bg-primary hover:border-primary">
+          <Link href="/admin/visit/new" className={cn(buttonVariants())}>
             Log a visit
           </Link>
-          <Link href="/admin/cities/new" className="stamp hover:bg-primary hover:text-primary-foreground">
+          <Link href="/admin/cities/new" className={cn(buttonVariants({ variant: "outline" }))}>
             New city
           </Link>
-          <Link href="/admin/places/new" className="stamp hover:bg-primary hover:text-primary-foreground">
+          <Link href="/admin/places/new" className={cn(buttonVariants({ variant: "outline" }))}>
             New place
           </Link>
-          <Link href="/admin/items/new" className="stamp hover:bg-primary hover:text-primary-foreground">
+          <Link href="/admin/items/new" className={cn(buttonVariants({ variant: "outline" }))}>
             New dish
           </Link>
         </div>
       </header>
 
       {(created || deleted) && (
-        <p className="mt-6 border border-border bg-secondary/50 px-3 py-2 text-sm">
-          {created ? `Created ${created}.` : `Deleted ${deleted}.`}
+        <p className="mb-6 rounded-xl border border-live/30 bg-live/10 px-4 py-3 text-sm text-live">
+          {created ? `Logged: ${created}.` : `Deleted ${deleted}.`}
         </p>
       )}
 
-      <section className="py-8">
-        <div className="mb-3 flex items-baseline justify-between">
+      <section className="mb-10">
+        <div className="section-head">
           <h2 className="text-2xl sm:text-3xl">Recent visits</h2>
-          <span className="meta">{recentVisits.length}</span>
+          <span className="chip">{recentVisits.length}</span>
         </div>
         {recentVisits.length === 0 ? (
-          <p className="lede border-t border-border py-6">Nothing logged yet.</p>
+          <p className="lede">Nothing logged yet.</p>
         ) : (
-          <ul>
+          <ul className="tile divide-y divide-border/60 overflow-hidden px-1">
             {recentVisits.map(({ visit, place, city }) => (
-              <li key={visit.id} className="row items-center">
+              <li key={visit.id} className="row items-center border-0 px-3">
                 <Link
                   href={visitHref(city.slug, place.slug, visit.id)}
                   className="min-w-0 flex-1 group"
                 >
-                  <p className="truncate text-base group-hover:text-primary sm:text-lg">
-                    {place.name}
-                  </p>
+                  <p className="truncate font-medium group-hover:text-primary">{place.name}</p>
                   <p className="meta mt-1">
                     {city.name}
                     {" · "}
@@ -127,19 +126,19 @@ export default async function AdminPage({ searchParams }: PageProps) {
         )}
       </section>
 
-      <section className="pb-8">
-        <div className="mb-3 flex items-baseline justify-between">
+      <section className="mb-10">
+        <div className="section-head">
           <h2 className="text-2xl sm:text-3xl">Recent dishes</h2>
-          <span className="meta">{recentItems.length}</span>
+          <span className="chip">{recentItems.length}</span>
         </div>
         {recentItems.length === 0 ? (
-          <p className="lede border-t border-border py-6">No dishes yet.</p>
+          <p className="lede">No dishes yet.</p>
         ) : (
-          <ul>
+          <ul className="tile divide-y divide-border/60 overflow-hidden px-1">
             {recentItems.map(({ item, place, city }) => (
-              <li key={item.id} className="row items-center">
+              <li key={item.id} className="row items-center border-0 px-3">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-base sm:text-lg">{item.name}</p>
+                  <p className="truncate font-medium">{item.name}</p>
                   <p className="meta mt-1">
                     {place.name} · {city.name}
                   </p>
@@ -158,13 +157,13 @@ export default async function AdminPage({ searchParams }: PageProps) {
         )}
       </section>
 
-      <section className="pb-8">
+      <section className="mb-10">
         <h2 className="mb-3 text-2xl sm:text-3xl">Cities</h2>
-        <ul>
+        <ul className="tile divide-y divide-border/60 overflow-hidden px-1">
           {cityRows.map((city) => (
-            <li key={city.id} className="row items-center">
+            <li key={city.id} className="row items-center border-0 px-3">
               <div className="min-w-0 flex-1">
-                <p className="text-base sm:text-lg">{city.name}</p>
+                <p className="font-medium">{city.name}</p>
                 {city.state && <p className="meta mt-1">{city.state}</p>}
               </div>
               {allowDelete && (
@@ -180,13 +179,13 @@ export default async function AdminPage({ searchParams }: PageProps) {
         </ul>
       </section>
 
-      <section className="pb-4">
+      <section>
         <h2 className="mb-3 text-2xl sm:text-3xl">Places</h2>
-        <ul>
+        <ul className="tile divide-y divide-border/60 overflow-hidden px-1">
           {placeRows.map(({ place, city }) => (
-            <li key={place.id} className="row items-center">
+            <li key={place.id} className="row items-center border-0 px-3">
               <div className="min-w-0 flex-1">
-                <p className="truncate text-base sm:text-lg">{place.name}</p>
+                <p className="truncate font-medium">{place.name}</p>
                 <p className="meta mt-1">{city.name}</p>
               </div>
               {allowDelete && (

@@ -3,27 +3,63 @@
 export default function GlobalError({ error }: { error: Error & { digest?: string } }) {
   return (
     <html lang="en">
-      <body>
+      <body
+        style={{
+          margin: 0,
+          minHeight: "100vh",
+          background: "#121110",
+          color: "#f3eee6",
+          fontFamily:
+            'ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif',
+        }}
+      >
         <main
           style={{
-            maxWidth: "42rem",
+            maxWidth: "28rem",
             margin: "0 auto",
-            padding: "3rem 1rem",
-            fontFamily: "sans-serif",
+            padding: "4rem 1.25rem",
+            textAlign: "center",
           }}
         >
-          <p style={{ fontFamily: "monospace", fontSize: "11px", textTransform: "uppercase", letterSpacing: "0.14em" }}>
+          <p
+            style={{
+              fontSize: "0.75rem",
+              fontWeight: 500,
+              letterSpacing: "0.04em",
+              color: "#a39a8f",
+              marginBottom: "0.75rem",
+            }}
+          >
             Server error
           </p>
-          <h1 style={{ fontSize: "2.5rem", margin: "0.5rem 0" }}>Something broke.</h1>
-          <p style={{ color: "#6a6358", lineHeight: 1.7 }}>
+          <h1
+            style={{
+              fontSize: "2.25rem",
+              fontWeight: 700,
+              letterSpacing: "-0.03em",
+              margin: "0 0 1rem",
+            }}
+          >
+            Something broke.
+          </h1>
+          <p style={{ color: "#a39a8f", lineHeight: 1.7, margin: 0 }}>
             {error.message ? (
               <>
-                <code style={{ color: "#b23a1a", fontSize: "12px" }}>{error.message}</code>
+                <code
+                  style={{
+                    color: "#ff4b3a",
+                    fontSize: "12px",
+                    background: "#2a2623",
+                    padding: "0.15rem 0.4rem",
+                    borderRadius: "0.35rem",
+                  }}
+                >
+                  {error.message}
+                </code>
                 <br />
               </>
             ) : null}
-            Try reloading, and check the server logs if it persists.
+            Try reloading. If it keeps happening, check the server logs.
           </p>
         </main>
       </body>

@@ -1,3 +1,4 @@
+import { BrandMark } from "@/components/brand-mark";
 import { LoginForm } from "./form";
 
 type PageProps = { searchParams: Promise<{ next?: string }> };
@@ -9,16 +10,15 @@ export default async function LoginPage({ searchParams }: PageProps) {
   const dest = next?.startsWith("/") ? next : "/rooms";
 
   return (
-    <main className="shell">
-      <header className="border-b-2 border-foreground pb-6 pt-2">
-        <p className="meta mb-3">Account</p>
-        <h1 className="text-4xl sm:text-5xl">Sign in</h1>
-        <p className="lede mt-4 max-w-sm">
-          Host poll rooms, invite friends by username, or open the journal desk.
-        </p>
-      </header>
-
-      <div className="pt-8">
+    <main className="shell-narrow flex flex-1 flex-col justify-center py-12">
+      <div className="tile mx-auto w-full max-w-md space-y-8 p-6 sm:p-8">
+        <div className="text-center">
+          <BrandMark className="justify-center" href="/" />
+          <h1 className="mt-6 text-2xl font-bold tracking-tight sm:text-3xl">Sign in</h1>
+          <p className="lede mt-2">
+            Host rooms, invite friends, open the desk.
+          </p>
+        </div>
         <LoginForm next={dest} />
       </div>
     </main>

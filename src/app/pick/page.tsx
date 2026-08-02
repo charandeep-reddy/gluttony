@@ -1,4 +1,5 @@
 import { getPickCatalog } from "@/db/queries";
+import { EmptyState } from "@/components/empty-state";
 import { PlaceReel, type PickCity, type PickPlace } from "./reel";
 
 export const metadata = { title: "Pick a place — Gluttony" };
@@ -21,6 +22,7 @@ export default async function PickPage() {
         slug: place.slug,
         address: place.address,
         citySlug: city.slug,
+        image: place.image,
       });
     }
   }
@@ -28,22 +30,26 @@ export default async function PickPage() {
   const cityList = [...cityMap.values()];
 
   return (
-    <main className="shell">
-      <header className="border-b-2 border-foreground pb-6 pt-2">
+    <main className="shell max-w-3xl">
+      <header className="mb-8 text-center sm:mb-10">
         <p className="meta mb-3">Chance · Tonight</p>
-        <h1 className="text-4xl sm:text-5xl">Pick a place</h1>
-        <p className="lede mt-4 max-w-md">
-          Choose a city, spin the reel. Equal odds for every place — no favorites, no excuses.
+        <h1 className="font-heading text-4xl font-bold tracking-tight sm:text-5xl">
+          Spin for dinner
+        </h1>
+        <p className="lede mx-auto mt-4 max-w-md">
+          Equal odds for every place — no favorites, no excuses.
         </p>
       </header>
 
-      <div className="pt-8">
-        {cityList.length === 0 ? (
-          <p className="lede">Add a city and a few places first.</p>
-        ) : (
-          <PlaceReel cities={cityList} placesByCityId={placesByCityId} />
-        )}
-      </div>
+      {cityList.length === 0 ? (
+        <EmptyState
+          title="Nothing to spin yet"
+          description="Add a city and a few places first."
+          action={{ href: "/admin/places/new", label: "Add a place" }}
+        />
+      ) : (
+        <PlaceReel cities={cityList} placesByCityId={placesByCityId} />
+      )}
     </main>
   );
 }

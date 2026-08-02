@@ -1,43 +1,46 @@
-import { Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 function formatScore(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
+/** Heat dots — appetite signal, not yellow stars */
 export function Rating({
   value,
   className,
   size = "sm",
+  showValue = true,
 }: {
   value: number;
   className?: string;
   size?: "sm" | "md";
+  showValue?: boolean;
 }) {
   if (!value || value <= 0) return null;
 
   const filled = Math.min(5, Math.max(0, Math.round(value)));
   const label = formatScore(value);
-  const icon = size === "md" ? "h-4 w-4" : "h-3.5 w-3.5";
+  const dot = size === "md" ? "size-2" : "size-1.5";
 
   return (
     <span
-      className={cn("inline-flex shrink-0 items-center gap-1.5", className)}
-      aria-label={`${label} out of 5 stars`}
+      className={cn("inline-flex shrink-0 items-center gap-2", className)}
+      aria-label={`${label} out of 5`}
       title={`${label}/5`}
     >
-      <span className="inline-flex items-center gap-0.5" aria-hidden>
+      <span className="inline-flex items-center gap-1" aria-hidden>
         {Array.from({ length: 5 }, (_, i) => (
-          <Star
+          <span
             key={i}
             className={cn(
-              icon,
-              i < filled ? "fill-primary text-primary" : "fill-transparent text-border",
+              "rounded-full transition-colors",
+              dot,
+              i < filled ? "bg-primary shadow-[0_0_6px_rgb(255_75_58/0.45)]" : "bg-border",
             )}
           />
         ))}
       </span>
-      <span className="score text-muted-foreground">({label})</span>
+      {showValue && <span className="score text-muted-foreground">{label}</span>}
     </span>
   );
 }

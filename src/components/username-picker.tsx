@@ -207,7 +207,7 @@ export function UsernamePicker({
           }}
           onKeyDown={onKeyDown}
           placeholder={placeholder}
-          className="w-full border-b-2 border-foreground bg-transparent py-2 font-mono text-sm outline-none placeholder:text-muted-foreground disabled:opacity-50"
+          className="w-full rounded-xl border border-border bg-card px-3.5 py-2.5 font-mono text-sm outline-none placeholder:text-muted-foreground focus:border-primary/50 focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
         />
         {pending && (
           <span className="meta absolute right-0 top-1/2 -translate-y-1/2 normal-case tracking-normal">
@@ -220,7 +220,7 @@ export function UsernamePicker({
         <ul
           id={listId}
           role="listbox"
-          className="absolute z-20 mt-1 max-h-56 w-full overflow-auto border-2 border-foreground bg-background shadow-[4px_4px_0_0_var(--foreground)]"
+          className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-xl border border-border bg-popover shadow-[var(--shadow-lift)]"
         >
           {hits.map((hit, i) => (
             <li
@@ -238,7 +238,7 @@ export function UsernamePicker({
                   i === active ? "bg-secondary" : "hover:bg-secondary/50",
                 )}
               >
-                <span className="flex size-8 shrink-0 items-center justify-center border border-border bg-secondary/60 font-mono text-xs uppercase">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary font-heading text-xs font-semibold uppercase">
                   {(hit.displayName || hit.username).slice(0, 1)}
                 </span>
                 <span className="min-w-0">
@@ -261,7 +261,7 @@ export function UsernamePicker({
 
       <dialog
         ref={dialogRef}
-        className="m-auto w-[min(100%,22rem)] border-2 border-foreground bg-background p-0 text-foreground shadow-[6px_6px_0_0_var(--foreground)] backdrop:bg-foreground/40"
+        className="m-auto w-[min(100%,22rem)] rounded-2xl border border-border bg-card p-0 text-foreground shadow-[var(--shadow-lift)] backdrop:bg-background/70 backdrop:backdrop-blur-sm"
         onClose={cancelConfirm}
         onCancel={(e) => {
           e.preventDefault();

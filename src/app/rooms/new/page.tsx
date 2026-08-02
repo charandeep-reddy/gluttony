@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { requireProfile } from "@/lib/auth";
 import { placesForPicker } from "../actions";
 import { NewRoomForm } from "./form";
+import { PathCrumbs } from "@/components/path-crumbs";
 
 export const metadata = { title: "New room — Gluttony" };
 
@@ -9,28 +9,27 @@ export default async function NewRoomPage() {
   const [{ profile }, placeRows] = await Promise.all([requireProfile(), placesForPicker()]);
 
   return (
-    <main className="shell">
-      <header className="border-b-2 border-foreground pb-6">
-        <nav className="crumb mb-3">
-          <Link href="/rooms">Rooms</Link>
-          <span className="mx-2 text-border">/</span>
-          <span className="text-foreground">New</span>
-        </nav>
-        <h1 className="text-4xl sm:text-5xl">New room</h1>
-        <p className="lede mt-4 max-w-md">
-          Name the night, pick places from the journal, invite usernames (optional).
+    <main className="shell max-w-3xl">
+      <header className="mb-8">
+        <PathCrumbs
+          items={[
+            { label: "Rooms", href: "/rooms" },
+            { label: "New" },
+          ]}
+        />
+        <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">New room</h1>
+        <p className="lede mt-3 max-w-md">
+          Name the night, pick places from the journal, invite usernames.
         </p>
       </header>
-      <div className="pt-8">
-        <NewRoomForm
-          selfUsername={profile.username}
-          places={placeRows.map(({ place, cityName }) => ({
-            id: place.id,
-            name: place.name,
-            cityName,
-          }))}
-        />
-      </div>
+      <NewRoomForm
+        selfUsername={profile.username}
+        places={placeRows.map(({ place, cityName }) => ({
+          id: place.id,
+          name: place.name,
+          cityName,
+        }))}
+      />
     </main>
   );
 }

@@ -1,10 +1,10 @@
-import Link from "next/link";
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { cities, places } from "@/db/schema";
+import { PathCrumbs } from "@/components/path-crumbs";
 import { VisitForm } from "./form";
 
-export const metadata = { title: "Log visit — Admin" };
+export const metadata = { title: "Log visit — Desk" };
 
 export default async function NewVisitPage() {
   const [cityRows, placeRows] = await Promise.all([
@@ -17,29 +17,28 @@ export default async function NewVisitPage() {
   ]);
 
   return (
-    <main className="shell">
-      <header className="border-b-2 border-foreground pb-6">
-        <nav className="crumb mb-3">
-          <Link href="/admin">Desk</Link>
-          <span className="mx-2 text-border">/</span>
-          <span className="text-foreground">Log visit</span>
-        </nav>
-        <h1 className="text-4xl sm:text-5xl">Log a visit</h1>
-        <p className="lede mt-4 max-w-md">
+    <main className="shell max-w-xl">
+      <header className="mb-8">
+        <PathCrumbs
+          items={[
+            { label: "Desk", href: "/admin" },
+            { label: "Log visit" },
+          ]}
+        />
+        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Log a visit</h1>
+        <p className="lede mt-3">
           Pick an existing place or create one, then note the visit and dishes.
         </p>
       </header>
 
-      <div className="pt-8">
-        <VisitForm
-          cities={cityRows}
-          places={placeRows.map(({ place, city }) => ({
-            id: place.id,
-            name: place.name,
-            cityName: city.name,
-          }))}
-        />
-      </div>
+      <VisitForm
+        cities={cityRows}
+        places={placeRows.map(({ place, city }) => ({
+          id: place.id,
+          name: place.name,
+          cityName: city.name,
+        }))}
+      />
     </main>
   );
 }

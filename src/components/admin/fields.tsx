@@ -2,13 +2,13 @@ import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 const fieldClass =
-  "w-full border-b-2 border-foreground bg-transparent py-2 text-base outline-none placeholder:text-muted-foreground disabled:opacity-50";
+  "w-full rounded-xl border border-border bg-card px-3.5 py-2.5 text-base outline-none transition-colors placeholder:text-muted-foreground focus:border-primary/50 focus:ring-2 focus:ring-primary/20 disabled:opacity-50";
 
 const selectClass =
-  "w-full border-b-2 border-foreground bg-transparent py-2 text-base outline-none disabled:opacity-50";
+  "w-full rounded-xl border border-border bg-card px-3.5 py-2.5 text-base outline-none transition-colors focus:border-primary/50 focus:ring-2 focus:ring-primary/20 disabled:opacity-50";
 
 const areaClass =
-  "w-full resize-y border-2 border-border bg-transparent px-3 py-2 text-base leading-7 outline-none placeholder:text-muted-foreground focus:border-foreground";
+  "w-full resize-y rounded-xl border border-border bg-card px-3.5 py-2.5 text-base leading-7 outline-none transition-colors placeholder:text-muted-foreground focus:border-primary/50 focus:ring-2 focus:ring-primary/20";
 
 export function Field({
   label,
@@ -62,7 +62,7 @@ export function RatingSelect({
 export function FormError({ message }: { message?: string }) {
   if (!message) return null;
   return (
-    <p className="border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+    <p className="rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive">
       {message}
     </p>
   );

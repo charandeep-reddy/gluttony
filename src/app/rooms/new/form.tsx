@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldInput, FormError } from "@/components/admin/fields";
 import { UsernamePicker } from "@/components/username-picker";
 import { createRoom, type RoomActionState } from "../actions";
+import { cn } from "@/lib/utils";
 
 const initial: RoomActionState = {};
 
@@ -41,7 +42,7 @@ export function NewRoomForm({
         {places.length === 0 ? (
           <p className="lede">Add places in the desk first.</p>
         ) : (
-          <ul className="border-t border-border">
+          <ul className="grid gap-2 sm:grid-cols-2">
             {places.map((p) => {
               const on = selected.includes(p.id);
               return (
@@ -49,21 +50,16 @@ export function NewRoomForm({
                   <button
                     type="button"
                     onClick={() => toggle(p.id)}
-                    className={`row w-full text-left ${on ? "bg-secondary/50" : ""}`}
+                    className={cn(
+                      "tile flex w-full items-center justify-between gap-3 p-4 text-left transition-all",
+                      on && "ring-2 ring-primary/70",
+                    )}
                   >
                     <div className="min-w-0">
-                      <p className="text-base sm:text-lg">{p.name}</p>
+                      <p className="font-heading font-semibold">{p.name}</p>
                       <p className="meta mt-1">{p.cityName}</p>
                     </div>
-                    <span
-                      className={
-                        on
-                          ? "stamp border-foreground bg-foreground text-background"
-                          : "stamp"
-                      }
-                    >
-                      {on ? "In" : "Add"}
-                    </span>
+                    <span className={on ? "chip-accent" : "chip"}>{on ? "In" : "Add"}</span>
                   </button>
                 </li>
               );
@@ -82,7 +78,7 @@ export function NewRoomForm({
         />
       </Field>
 
-      <label className="flex cursor-pointer items-start gap-3">
+      <label className="tile flex cursor-pointer items-start gap-3 p-4">
         <input
           type="checkbox"
           name="showVoters"
@@ -90,16 +86,17 @@ export function NewRoomForm({
           className="mt-1 size-4 accent-primary"
         />
         <span>
-          <span className="block text-base">Show who voted</span>
-          <span className="meta mt-1 block normal-case tracking-normal">
+          <span className="block text-base font-medium">Show who voted</span>
+          <span className="meta mt-1 block">
             After voting, everyone can see which names picked each place.
           </span>
         </span>
       </label>
 
       <FormError message={state.error} />
+
       <Button type="submit" disabled={pending || selected.length === 0}>
-        {pending ? "Opening…" : "Open room"}
+        {pending ? "Creating…" : "Create room"}
       </Button>
     </form>
   );

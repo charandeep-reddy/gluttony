@@ -43,7 +43,7 @@ export function DeleteRoomButton({
 
       <dialog
         ref={dialogRef}
-        className="m-auto w-[min(100%,22rem)] border-2 border-foreground bg-background p-0 text-foreground shadow-[6px_6px_0_0_var(--foreground)] backdrop:bg-foreground/40"
+        className="m-auto w-[min(100%,22rem)] rounded-2xl border border-border bg-card p-0 text-foreground shadow-[var(--shadow-lift)] backdrop:bg-background/70 backdrop:backdrop-blur-sm"
         onClose={() => setOpen(false)}
         onCancel={(e) => {
           e.preventDefault();
@@ -54,7 +54,7 @@ export function DeleteRoomButton({
         <div className="space-y-5 p-5">
           <div>
             <p className="meta mb-2">Delete room</p>
-            <h2 className="text-xl sm:text-2xl">Delete this room?</h2>
+            <h2 className="font-heading text-xl font-semibold sm:text-2xl">Delete this room?</h2>
             <p className="lede mt-3">
               {title ? (
                 <>

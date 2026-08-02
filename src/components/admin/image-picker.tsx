@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Field } from "./fields";
 
 export function ImagePicker({
@@ -21,17 +22,13 @@ export function ImagePicker({
           <img
             src={preview}
             alt=""
-            className="aspect-[16/10] w-full max-w-sm border border-border object-cover"
+            className="aspect-[16/10] w-full max-w-sm rounded-2xl object-cover shadow-[var(--shadow-tile)]"
           />
         )}
         <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={() => inputRef.current?.click()}
-            className="stamp hover:bg-primary hover:text-primary-foreground"
-          >
+          <Button type="button" variant="outline" size="sm" onClick={() => inputRef.current?.click()}>
             {preview ? "Change file" : "Choose file"}
-          </button>
+          </Button>
           {preview && (
             <button
               type="button"
@@ -39,7 +36,7 @@ export function ImagePicker({
                 setPreview(null);
                 if (inputRef.current) inputRef.current.value = "";
               }}
-              className="meta hover:text-foreground"
+              className="text-sm text-muted-foreground hover:text-foreground"
             >
               Clear
             </button>

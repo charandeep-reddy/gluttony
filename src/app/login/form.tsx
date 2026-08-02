@@ -2,7 +2,9 @@
 
 import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Field, FieldInput, FormError } from "@/components/admin/fields";
 import { login, signup, type AuthState } from "./actions";
+import { cn } from "@/lib/utils";
 
 const initial: AuthState = {};
 
@@ -13,81 +15,64 @@ export function LoginForm({ next }: { next: string }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => setMode("login")}
-          className={
-            mode === "login"
-              ? "stamp border-foreground bg-foreground text-background"
-              : "stamp"
-          }
-        >
-          Sign in
-        </button>
-        <button
-          type="button"
-          onClick={() => setMode("signup")}
-          className={
-            mode === "signup"
-              ? "stamp border-foreground bg-foreground text-background"
-              : "stamp"
-          }
-        >
-          Sign up
-        </button>
+      <div className="flex rounded-full bg-secondary p-1">
+        {(["login", "signup"] as const).map((m) => (
+          <button
+            key={m}
+            type="button"
+            onClick={() => setMode(m)}
+            className={cn(
+              "flex-1 rounded-full py-2 text-sm font-semibold transition-colors",
+              mode === m
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {m === "login" ? "Sign in" : "Sign up"}
+          </button>
+        ))}
       </div>
 
-      <form action={formAction} className="space-y-6" key={mode}>
+      <form action={formAction} className="space-y-5" key={mode}>
         <input type="hidden" name="next" value={next} />
 
-        <label className="block space-y-2">
-          <span className="meta">Email</span>
-          <input
+        <Field label="Email">
+          <FieldInput
             type="email"
             name="email"
             required
             autoComplete="email"
-            className="w-full border-b-2 border-foreground bg-transparent py-2 text-base outline-none placeholder:text-muted-foreground"
             placeholder="you@example.com"
           />
-        </label>
+        </Field>
 
-        <label className="block space-y-2">
-          <span className="meta">Password</span>
-          <input
+        <Field label="Password">
+          <FieldInput
             type="password"
             name="password"
             required
             autoComplete={mode === "login" ? "current-password" : "new-password"}
             minLength={6}
-            className="w-full border-b-2 border-foreground bg-transparent py-2 text-base outline-none placeholder:text-muted-foreground"
             placeholder="••••••••"
           />
-        </label>
+        </Field>
 
         {mode === "signup" && (
-          <label className="block space-y-2">
-            <span className="meta">Confirm password</span>
-            <input
+          <Field label="Confirm password">
+            <FieldInput
               type="password"
               name="confirmPassword"
               required
               autoComplete="new-password"
               minLength={6}
-              className="w-full border-b-2 border-foreground bg-transparent py-2 text-base outline-none placeholder:text-muted-foreground"
               placeholder="••••••••"
             />
-          </label>
+          </Field>
         )}
 
-        {state.error && (
-          <p className="border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            {state.error}
-          </p>
-        )}
+        <FormError message={state.error} />
 
-        <Button type="submit" disabled={pending} className="w-full sm:w-auto">
+        <Button type="submit" disabled={pending} className="w-full">
           {pending
             ? mode === "login"
               ? "Signing in…"

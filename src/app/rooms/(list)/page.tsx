@@ -3,6 +3,9 @@ import { redirect } from "next/navigation";
 import { getProfile, requireUser } from "@/lib/auth";
 import { listMyRooms } from "../actions";
 import { DeleteRoomButton } from "../delete-room-button";
+import { EmptyState } from "@/components/empty-state";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Rooms — Gluttony" };
 
@@ -16,41 +19,40 @@ export default async function RoomsPage() {
 
   return (
     <main className="shell">
-      <header className="border-b-2 border-foreground pb-6 pt-2">
-        <p className="meta mb-3">@{profile.username}</p>
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="text-4xl sm:text-5xl">Rooms</h1>
-            <p className="lede mt-4 max-w-md">
-              Start a poll, invite friends by username, decide where to eat.
-            </p>
-          </div>
-          <Link
-            href="/rooms/new"
-            className="stamp border-foreground bg-foreground text-background hover:bg-primary hover:border-primary"
-          >
-            New room
-          </Link>
+      <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="meta mb-2">@{profile.username}</p>
+          <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Rooms</h1>
+          <p className="lede mt-3 max-w-md">
+            Invite the crew when nobody can decide.
+          </p>
         </div>
+        <Link href="/rooms/new" className={cn(buttonVariants())}>
+          New room
+        </Link>
       </header>
 
       {rooms.length === 0 ? (
-        <p className="lede py-10">No rooms yet. Create one and invite the crew.</p>
+        <EmptyState
+          title="No rooms yet"
+          description="Invite the crew when nobody can decide."
+          action={{ href: "/rooms/new", label: "Create a room" }}
+        />
       ) : (
-        <ul className="pt-2">
+        <ul className="grid gap-3 sm:grid-cols-2">
           {rooms.map(({ room, role }) => (
-            <li key={room.id} className="row items-center gap-3">
-              <Link href={`/rooms/${room.code}`} className="group min-w-0 flex-1">
-                <p className="truncate text-base group-hover:text-primary sm:text-lg">
+            <li key={room.id} className="tile relative flex items-center gap-3 p-4 sm:p-5">
+              <Link href={`/rooms/${room.code}`} className="min-w-0 flex-1 group">
+                <p className="truncate font-heading text-lg font-semibold group-hover:text-primary">
                   {room.title}
                 </p>
-                <p className="meta mt-1">
-                  {room.status}
-                  {" · "}
-                  {role}
-                  {" · "}
-                  {room.code}
-                </p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  <span className={room.status === "open" ? "chip-live" : "chip"}>
+                    {room.status}
+                  </span>
+                  <span className="chip">{role}</span>
+                  <span className="chip font-mono tabular-nums">{room.code}</span>
+                </div>
               </Link>
               {role === "host" && (
                 <DeleteRoomButton code={room.code} title={room.title} size="xs" />
