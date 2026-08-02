@@ -3,8 +3,6 @@ import { getHomeData } from "@/db/queries";
 import { placeHref } from "@/lib/links";
 import { Rating } from "@/components/rating";
 
-export const revalidate = 60;
-
 export default async function Home() {
   const { cities: cityRows, recentVisits, stats } = await getHomeData();
 

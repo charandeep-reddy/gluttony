@@ -1,4 +1,3 @@
-import { cache } from "react";
 import { eq } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -29,13 +28,13 @@ export function isAdminEmail(email: string | undefined | null): boolean {
   return adminEmails().includes(email.toLowerCase());
 }
 
-export const getUser = cache(async (): Promise<User | null> => {
+export async function getUser(): Promise<User | null> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   return user;
-});
+}
 
 export async function requireUser(): Promise<User> {
   const user = await getUser();
@@ -43,10 +42,10 @@ export async function requireUser(): Promise<User> {
   return user;
 }
 
-export const getProfile = cache(async (userId: string) => {
+export async function getProfile(userId: string) {
   const [row] = await db.select().from(profiles).where(eq(profiles.userId, userId)).limit(1);
   return row ?? null;
-});
+}
 
 export async function requireProfile() {
   const user = await requireUser();

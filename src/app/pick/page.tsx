@@ -1,7 +1,6 @@
 import { getPickCatalog } from "@/db/queries";
 import { PlaceReel, type PickCity, type PickPlace } from "./reel";
 
-export const revalidate = 60;
 export const metadata = { title: "Pick a place — Gluttony" };
 
 export default async function PickPage() {

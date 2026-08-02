@@ -4,7 +4,6 @@ import { placeHref } from "@/lib/links";
 import { MediaImage } from "@/components/media-image";
 import { Rating } from "@/components/rating";
 
-export const revalidate = 60;
 export const metadata = { title: "Places — Gluttony" };
 
 export default async function PlacesPage() {

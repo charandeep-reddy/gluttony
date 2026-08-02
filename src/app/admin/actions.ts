@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { requireAdminEmail, requireUser } from "@/lib/auth";
@@ -39,10 +38,6 @@ function file(formData: FormData, key: string): File | null {
   return null;
 }
 
-function revalidateAll() {
-  revalidatePath("/", "layout");
-}
-
 async function uniquePlaceSlug(cityId: number, name: string): Promise<string> {
   const base = slugify(name) || "place";
   let slug = base;
@@ -78,7 +73,6 @@ export async function createCity(
     return { error: "City already exists (name or slug taken)." };
   }
 
-  revalidateAll();
   redirect("/admin?created=city");
 }
 
@@ -117,7 +111,6 @@ export async function createPlace(
       })
       .returning();
 
-    revalidateAll();
     redirect(`/admin?created=place&id=${place.id}`);
   } catch (e) {
     unstable_rethrow(e);
@@ -150,7 +143,6 @@ export async function createVisit(
     .values({ placeId, date, review, rating: r })
     .returning();
 
-  revalidateAll();
   redirect(`/admin?created=visit&id=${visit.id}`);
 }
 
@@ -190,7 +182,6 @@ export async function createItem(
       })
       .returning();
 
-    revalidateAll();
     redirect(`/admin?created=item&id=${item.id}`);
   } catch (e) {
     unstable_rethrow(e);
@@ -294,7 +285,6 @@ export async function createVisitWithItems(
       });
     }
 
-    revalidateAll();
     redirect(visitHref(placeRow.city.slug, placeRow.place.slug, visit.id));
   } catch (e) {
     unstable_rethrow(e);
@@ -307,7 +297,6 @@ export async function deleteCity(formData: FormData): Promise<void> {
   const id = int(formData, "id");
   if (!id) throw new Error("Missing id.");
   await db.delete(cities).where(eq(cities.id, id));
-  revalidateAll();
   redirect("/admin?deleted=city");
 }
 
@@ -316,7 +305,6 @@ export async function deletePlace(formData: FormData): Promise<void> {
   const id = int(formData, "id");
   if (!id) throw new Error("Missing id.");
   await db.delete(places).where(eq(places.id, id));
-  revalidateAll();
   redirect("/admin?deleted=place");
 }
 
@@ -325,7 +313,6 @@ export async function deleteVisit(formData: FormData): Promise<void> {
   const id = int(formData, "id");
   if (!id) throw new Error("Missing id.");
   await db.delete(visits).where(eq(visits.id, id));
-  revalidateAll();
   redirect("/admin?deleted=visit");
 }
 
@@ -334,6 +321,5 @@ export async function deleteItem(formData: FormData): Promise<void> {
   const id = int(formData, "id");
   if (!id) throw new Error("Missing id.");
   await db.delete(items).where(eq(items.id, id));
-  revalidateAll();
   redirect("/admin?deleted=item");
 }

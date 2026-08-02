@@ -1,7 +1,5 @@
 "use server";
 
-import { cache } from "react";
-import { revalidatePath } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { and, asc, desc, eq, ilike, inArray, sql } from "drizzle-orm";
 import { db } from "@/db/client";
@@ -125,7 +123,6 @@ export async function createRoom(
       }
     }
 
-    revalidatePath("/rooms");
     redirect(`/rooms/${room.code}`);
   } catch (e) {
     unstable_rethrow(e);
@@ -245,8 +242,6 @@ export async function closeRoom(formData: FormData) {
     throw new Error("Only the host can close this room.");
   }
   await db.update(pollRooms).set({ status: "closed" }).where(eq(pollRooms.id, room.id));
-  revalidatePath(`/rooms/${code}`);
-  revalidatePath("/rooms");
   redirect(`/rooms/${code}`);
 }
 
@@ -257,7 +252,7 @@ export async function joinRoomAsMember(roomId: number, userId: string) {
     .onConflictDoNothing();
 }
 
-export const getRoomBoard = cache(async (code: string) => {
+export async function getRoomBoard(code: string) {
   const [room] = await db.select().from(pollRooms).where(eq(pollRooms.code, code)).limit(1);
   if (!room) return null;
 
@@ -294,7 +289,7 @@ export const getRoomBoard = cache(async (code: string) => {
   ]);
 
   return { room, options, votes, members, hostProfile };
-});
+}
 
 export async function listMyRooms(userId: string) {
   return db
