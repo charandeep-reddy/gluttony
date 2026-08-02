@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Search, MapPin, Dices, Users, LayoutGrid } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
+import { AnimatedThemeToggler } from "@/components/ui/animated-theme-toggler";
 import { cn } from "@/lib/utils";
 
 const NAV = [
@@ -19,6 +20,9 @@ function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+const togglerClass =
+  "inline-flex size-10 items-center justify-center rounded-full bg-secondary text-muted-foreground transition-colors hover:bg-accent hover:text-foreground [&_svg]:size-4";
+
 export function SiteHeader() {
   const pathname = usePathname();
 
@@ -26,34 +30,37 @@ export function SiteHeader() {
     <header className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur-xl">
       <div className="shell flex h-14 items-center justify-between gap-4 py-0 sm:h-16">
         <BrandMark />
-        <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
-          {NAV.map(({ href, label, icon: Icon, ...rest }) => {
-            const active = isActive(pathname, href);
-            return (
-              <Link
-                key={href}
-                href={href}
-                prefetch={"prefetch" in rest ? rest.prefetch : undefined}
-                className={cn(
-                  "inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors",
-                  active
-                    ? "bg-primary/15 text-primary"
-                    : "text-muted-foreground hover:bg-secondary hover:text-foreground",
-                )}
-              >
-                <Icon className="size-3.5 opacity-70" aria-hidden />
-                {label}
-              </Link>
-            );
-          })}
-        </nav>
-        <Link
-          href="/search"
-          className="inline-flex size-10 items-center justify-center rounded-full bg-secondary text-muted-foreground hover:text-foreground md:hidden"
-          aria-label="Search"
-        >
-          <Search className="size-4" />
-        </Link>
+        <div className="flex items-center gap-1">
+          <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
+            {NAV.map(({ href, label, icon: Icon, ...rest }) => {
+              const active = isActive(pathname, href);
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  prefetch={"prefetch" in rest ? rest.prefetch : undefined}
+                  className={cn(
+                    "inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors",
+                    active
+                      ? "bg-primary/15 text-primary"
+                      : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+                  )}
+                >
+                  <Icon className="size-3.5 opacity-70" aria-hidden />
+                  {label}
+                </Link>
+              );
+            })}
+          </nav>
+          <AnimatedThemeToggler className={togglerClass} duration={450} />
+          <Link
+            href="/search"
+            className="inline-flex size-10 items-center justify-center rounded-full bg-secondary text-muted-foreground hover:text-foreground md:hidden"
+            aria-label="Search"
+          >
+            <Search className="size-4" />
+          </Link>
+        </div>
       </div>
     </header>
   );

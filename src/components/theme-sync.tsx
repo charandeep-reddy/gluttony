@@ -3,26 +3,44 @@
 import { useEffect } from "react";
 
 const THEME_MQ = "(prefers-color-scheme: dark)";
+const THEME_KEY = "theme";
 
-export function applySystemTheme() {
-  const root = document.documentElement;
-  const dark = window.matchMedia(THEME_MQ).matches;
-  root.classList.toggle("dark", dark);
-  root.classList.toggle("light", !dark);
+export function resolvePreferredDark(): boolean {
+  try {
+    const stored = localStorage.getItem(THEME_KEY);
+    if (stored === "dark") return true;
+    if (stored === "light") return false;
+  } catch {
+    /* ignore */
+  }
+  return window.matchMedia(THEME_MQ).matches;
 }
 
-/** Keep html.dark / html.light in sync with OS preference. */
+export function applyResolvedTheme() {
+  document.documentElement.classList.toggle("dark", resolvePreferredDark());
+}
+
+/** Follow OS only when the user hasn't chosen a theme yet. */
 export function ThemeSync() {
   useEffect(() => {
-    applySystemTheme();
+    applyResolvedTheme();
+
     const mq = window.matchMedia(THEME_MQ);
-    const onChange = () => applySystemTheme();
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
+    const onSystemChange = () => {
+      try {
+        if (localStorage.getItem(THEME_KEY)) return;
+      } catch {
+        /* ignore */
+      }
+      document.documentElement.classList.toggle("dark", mq.matches);
+    };
+
+    mq.addEventListener("change", onSystemChange);
+    return () => mq.removeEventListener("change", onSystemChange);
   }, []);
 
   return null;
 }
 
-/** Inline before paint — paste into layout <head> via next/script or dangerouslySetInnerHTML. */
-export const themeInitScript = `(function(){try{var d=window.matchMedia("(prefers-color-scheme: dark)").matches;var r=document.documentElement;r.classList.toggle("dark",d);r.classList.toggle("light",!d);}catch(e){}})();`;
+/** Inline before paint — prefers saved theme, else system. */
+export const themeInitScript = `(function(){try{var s=localStorage.getItem("theme");var d=s==="dark"||(s!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d);}catch(e){}})();`;
