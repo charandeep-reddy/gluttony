@@ -66,6 +66,21 @@ export function LoginForm({ next }: { next: string }) {
           />
         </label>
 
+        {mode === "signup" && (
+          <label className="block space-y-2">
+            <span className="meta">Confirm password</span>
+            <input
+              type="password"
+              name="confirmPassword"
+              required
+              autoComplete="new-password"
+              minLength={6}
+              className="w-full border-b-2 border-foreground bg-transparent py-2 text-base outline-none placeholder:text-muted-foreground"
+              placeholder="••••••••"
+            />
+          </label>
+        )}
+
         {state.error && (
           <p className="border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
             {state.error}
