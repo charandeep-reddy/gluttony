@@ -1,9 +1,11 @@
 "use server";
 
+import { cache } from "react";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { and, asc, desc, eq, ilike, inArray, sql } from "drizzle-orm";
 import { db } from "@/db/client";
+import { getPlacesForPicker } from "@/db/queries";
 import {
   cities,
   places,
@@ -15,15 +17,19 @@ import {
 } from "@/db/schema";
 import {
   getProfile,
-  getUser,
   normalizeUsername,
   requireProfile,
   requireUser,
   resolveVoter,
 } from "@/lib/auth";
-import { unstable_rethrow } from "next/navigation";
 
-export type RoomActionState = { error?: string; ok?: boolean; voterKey?: string };
+export type RoomActionState = {
+  error?: string;
+  ok?: boolean;
+  voterKey?: string;
+  member?: { username: string; displayName: string; role: string };
+};
+
 
 function roomCode(): string {
   const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
@@ -97,22 +103,26 @@ export async function createRoom(
       })),
     );
 
-    for (const username of inviteNames) {
-      if (username === profile.username) continue;
-      const [invitee] = await db
+    const inviteUsernames = [...new Set(inviteNames)].filter(
+      (username) => username !== profile.username,
+    );
+    if (inviteUsernames.length > 0) {
+      const invitees = await db
         .select()
         .from(profiles)
-        .where(eq(profiles.username, username))
-        .limit(1);
-      if (!invitee) continue;
-      await db
-        .insert(pollMembers)
-        .values({
-          roomId: room.id,
-          userId: invitee.userId,
-          role: "member",
-        })
-        .onConflictDoNothing();
+        .where(inArray(profiles.username, inviteUsernames));
+      if (invitees.length > 0) {
+        await db
+          .insert(pollMembers)
+          .values(
+            invitees.map((invitee) => ({
+              roomId: room.id,
+              userId: invitee.userId,
+              role: "member" as const,
+            })),
+          )
+          .onConflictDoNothing();
+      }
     }
 
     revalidatePath("/rooms");
@@ -155,8 +165,14 @@ export async function inviteByUsername(
     })
     .onConflictDoNothing();
 
-  revalidatePath(`/rooms/${code}`);
-  return { ok: true };
+  return {
+    ok: true,
+    member: {
+      username: invitee.username,
+      displayName: invitee.displayName,
+      role: "member",
+    },
+  };
 }
 
 export async function castVote(
@@ -192,38 +208,32 @@ export async function castVote(
     return { error: "Enter a display name to vote as a guest." };
   }
 
-  const roomOptionIds = await db
-    .select({ id: pollOptions.id })
-    .from(pollOptions)
-    .where(eq(pollOptions.roomId, option.room.id));
-  const ids = roomOptionIds.map((o) => o.id);
-
-  const existingOnTarget = await db
-    .select()
-    .from(pollVotes)
+  // Toggle off if this option was already their pick.
+  const removed = await db
+    .delete(pollVotes)
     .where(and(eq(pollVotes.optionId, optionId), eq(pollVotes.voterKey, voter.voterKey)))
-    .limit(1);
+    .returning({ id: pollVotes.id });
 
-  // One vote per person: click again to clear, otherwise move vote to this option.
-  if (existingOnTarget[0]) {
-    await db
-      .delete(pollVotes)
-      .where(and(eq(pollVotes.optionId, optionId), eq(pollVotes.voterKey, voter.voterKey)));
-  } else {
-    if (ids.length > 0) {
-      await db
-        .delete(pollVotes)
-        .where(and(inArray(pollVotes.optionId, ids), eq(pollVotes.voterKey, voter.voterKey)));
-    }
-    await db.insert(pollVotes).values({
-      optionId,
-      voterKey: voter.voterKey,
-      displayName,
-      value: 1,
-    });
+  if (removed.length > 0) {
+    return { ok: true, voterKey: voter.voterKey };
   }
 
-  revalidatePath(`/rooms/${option.room.code}`);
+  // Move: clear any other vote in this room, then cast.
+  await db.execute(sql`
+    DELETE FROM poll_votes AS pv
+    USING poll_options AS po
+    WHERE pv.option_id = po.id
+      AND po.room_id = ${option.room.id}
+      AND pv.voter_key = ${voter.voterKey}
+  `);
+
+  await db.insert(pollVotes).values({
+    optionId,
+    voterKey: voter.voterKey,
+    displayName,
+    value: 1,
+  });
+
   return { ok: true, voterKey: voter.voterKey };
 }
 
@@ -240,60 +250,53 @@ export async function closeRoom(formData: FormData) {
   redirect(`/rooms/${code}`);
 }
 
-export async function joinRoomAsMember(code: string) {
-  const user = await getUser();
-  if (!user) return;
-  const profile = await getProfile(user.id);
-  if (!profile) return;
-  const [room] = await db.select().from(pollRooms).where(eq(pollRooms.code, code)).limit(1);
-  if (!room || room.status !== "open") return;
+export async function joinRoomAsMember(roomId: number, userId: string) {
   await db
     .insert(pollMembers)
-    .values({ roomId: room.id, userId: user.id, role: "member" })
+    .values({ roomId, userId, role: "member" })
     .onConflictDoNothing();
 }
 
-export async function getRoomBoard(code: string) {
+export const getRoomBoard = cache(async (code: string) => {
   const [room] = await db.select().from(pollRooms).where(eq(pollRooms.code, code)).limit(1);
   if (!room) return null;
 
-  const options = await db
-    .select({
-      option: pollOptions,
-      place: places,
-      city: cities,
-      votes: sql<number>`coalesce(count(${pollVotes.id}), 0)`,
-    })
+  const roomOptionIds = db
+    .select({ id: pollOptions.id })
     .from(pollOptions)
-    .innerJoin(places, eq(pollOptions.placeId, places.id))
-    .innerJoin(cities, eq(places.cityId, cities.id))
-    .leftJoin(pollVotes, eq(pollVotes.optionId, pollOptions.id))
-    .where(eq(pollOptions.roomId, room.id))
-    .groupBy(pollOptions.id, places.id, cities.id)
-    .orderBy(asc(pollOptions.sortOrder));
+    .where(eq(pollOptions.roomId, room.id));
 
-  const optionIds = options.map((o) => o.option.id);
-  const votes =
-    optionIds.length === 0
-      ? []
-      : await db.select().from(pollVotes).where(inArray(pollVotes.optionId, optionIds));
-
-  const members = await db
-    .select({
-      member: pollMembers,
-      profile: profiles,
-    })
-    .from(pollMembers)
-    .leftJoin(profiles, eq(pollMembers.userId, profiles.userId))
-    .where(eq(pollMembers.roomId, room.id));
-
-  const hostProfile = await getProfile(room.hostUserId);
+  const [options, votes, members, hostProfile] = await Promise.all([
+    db
+      .select({
+        option: pollOptions,
+        place: places,
+        city: cities,
+        votes: sql<number>`coalesce(count(${pollVotes.id}), 0)`,
+      })
+      .from(pollOptions)
+      .innerJoin(places, eq(pollOptions.placeId, places.id))
+      .innerJoin(cities, eq(places.cityId, cities.id))
+      .leftJoin(pollVotes, eq(pollVotes.optionId, pollOptions.id))
+      .where(eq(pollOptions.roomId, room.id))
+      .groupBy(pollOptions.id, places.id, cities.id)
+      .orderBy(asc(pollOptions.sortOrder)),
+    db.select().from(pollVotes).where(inArray(pollVotes.optionId, roomOptionIds)),
+    db
+      .select({
+        member: pollMembers,
+        profile: profiles,
+      })
+      .from(pollMembers)
+      .leftJoin(profiles, eq(pollMembers.userId, profiles.userId))
+      .where(eq(pollMembers.roomId, room.id)),
+    getProfile(room.hostUserId),
+  ]);
 
   return { room, options, votes, members, hostProfile };
-}
+});
 
-export async function listMyRooms() {
-  const { user } = await requireProfile();
+export async function listMyRooms(userId: string) {
   return db
     .select({
       room: pollRooms,
@@ -301,7 +304,7 @@ export async function listMyRooms() {
     })
     .from(pollMembers)
     .innerJoin(pollRooms, eq(pollMembers.roomId, pollRooms.id))
-    .where(eq(pollMembers.userId, user.id))
+    .where(eq(pollMembers.userId, userId))
     .orderBy(desc(pollRooms.createdAt));
 }
 
@@ -319,13 +322,5 @@ export async function searchProfiles(query: string) {
 }
 
 export async function placesForPicker() {
-  return db
-    .select({
-      place: places,
-      cityName: cities.name,
-      citySlug: cities.slug,
-    })
-    .from(places)
-    .innerJoin(cities, eq(places.cityId, cities.id))
-    .orderBy(asc(cities.name), asc(places.name));
+  return getPlacesForPicker();
 }

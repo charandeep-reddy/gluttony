@@ -74,17 +74,146 @@ const fetchItemsByPlace = unstable_cache(
   { revalidate: REVALIDATE },
 );
 
+const foodAvgSubquery = sql<number | null>`(
+  select avg(case when items.rating > 0 then items.rating end)
+  from items
+  inner join visits as v2 on items.visit_id = v2.id
+  where v2.place_id = ${places.id}
+)`;
+
+const visitAvgExpr = sql<number | null>`avg(case when ${visits.rating} > 0 then ${visits.rating} end)`;
+
+function ratingFromAvgs(
+  visitAvg: number | null | undefined,
+  foodAvg: number | null | undefined,
+): PlaceRating {
+  const v = visitAvg != null && Number.isFinite(Number(visitAvg)) ? Number(visitAvg) : null;
+  const f = foodAvg != null && Number.isFinite(Number(foodAvg)) ? Number(foodAvg) : null;
+  return computePlaceRating(v != null ? [v] : [], f != null ? [f] : []);
+}
+
 const fetchPlacesByCity = unstable_cache(
   async (cityId: number) => {
-    return db
-      .select({ place: places, visitCount: sql<number>`count(${visits.id})` })
+    const rows = await db
+      .select({
+        place: places,
+        visitCount: sql<number>`count(${visits.id})`,
+        visitAvg: visitAvgExpr,
+        foodAvg: foodAvgSubquery,
+      })
       .from(places)
       .leftJoin(visits, eq(visits.placeId, places.id))
       .where(eq(places.cityId, cityId))
       .groupBy(places.id)
       .orderBy(asc(places.name));
+
+    return rows.map((r) => ({
+      place: r.place,
+      visitCount: r.visitCount,
+      rating: ratingFromAvgs(r.visitAvg, r.foodAvg),
+    }));
   },
   ["gluttony-places-city"],
+  { revalidate: REVALIDATE },
+);
+
+const fetchPlacesDirectory = unstable_cache(
+  async () => {
+    const rows = await db
+      .select({
+        place: places,
+        visitCount: sql<number>`count(${visits.id})`,
+        visitAvg: visitAvgExpr,
+        foodAvg: foodAvgSubquery,
+        cityName: cities.name,
+        citySlug: cities.slug,
+        cityState: cities.state,
+      })
+      .from(places)
+      .innerJoin(cities, eq(places.cityId, cities.id))
+      .leftJoin(visits, eq(visits.placeId, places.id))
+      .groupBy(places.id, cities.id)
+      .orderBy(asc(cities.name), asc(places.name));
+
+    return rows.map((r) => ({
+      place: r.place,
+      visitCount: r.visitCount,
+      cityName: r.cityName,
+      citySlug: r.citySlug,
+      cityState: r.cityState,
+      rating: ratingFromAvgs(r.visitAvg, r.foodAvg),
+    }));
+  },
+  ["gluttony-places-directory"],
+  { revalidate: REVALIDATE },
+);
+
+const fetchPlacesForPicker = unstable_cache(
+  async () => {
+    return db
+      .select({
+        place: places,
+        cityName: cities.name,
+        citySlug: cities.slug,
+      })
+      .from(places)
+      .innerJoin(cities, eq(places.cityId, cities.id))
+      .orderBy(asc(cities.name), asc(places.name));
+  },
+  ["gluttony-places-picker"],
+  { revalidate: REVALIDATE },
+);
+
+const fetchHomeData = unstable_cache(
+  async () => {
+    const [cityRows, recentVisits, [placeCount], [visitCount], [itemCount]] = await Promise.all([
+      db.select().from(cities).orderBy(asc(cities.name)),
+      db
+        .select({
+          visit: visits,
+          place: places,
+          city: cities,
+        })
+        .from(visits)
+        .innerJoin(places, eq(visits.placeId, places.id))
+        .innerJoin(cities, eq(places.cityId, cities.id))
+        .orderBy(desc(visits.date))
+        .limit(5),
+      db.select({ n: sql<number>`count(*)::int` }).from(places),
+      db.select({ n: sql<number>`count(*)::int` }).from(visits),
+      db.select({ n: sql<number>`count(*)::int` }).from(items),
+    ]);
+
+    return {
+      cities: cityRows,
+      recentVisits: recentVisits.map((r) => ({
+        visit: reviveDates(r.visit, ["date", "createdAt"]),
+        place: r.place,
+        city: r.city,
+      })),
+      stats: {
+        places: Number(placeCount?.n ?? 0),
+        visits: Number(visitCount?.n ?? 0),
+        items: Number(itemCount?.n ?? 0),
+      },
+    };
+  },
+  ["gluttony-home"],
+  { revalidate: REVALIDATE },
+);
+
+const fetchPickCatalog = unstable_cache(
+  async () => {
+    return db
+      .select({
+        city: cities,
+        place: places,
+      })
+      .from(cities)
+      .leftJoin(places, eq(places.cityId, cities.id))
+      .orderBy(asc(cities.name), asc(places.name));
+  },
+  ["gluttony-pick-catalog"],
   { revalidate: REVALIDATE },
 );
 
@@ -185,6 +314,10 @@ export const getItemsByPlace = cache((cityId: number, slug: string) =>
   ),
 );
 export const getPlacesByCity = cache((cityId: number) => fetchPlacesByCity(cityId));
+export const getPlacesDirectory = cache(() => fetchPlacesDirectory());
+export const getPlacesForPicker = cache(() => fetchPlacesForPicker());
+export const getHomeData = cache(() => fetchHomeData());
+export const getPickCatalog = cache(() => fetchPickCatalog());
 export const getItemById = cache((itemId: number) =>
   fetchItemById(itemId).then((item) => (item ? reviveDates(item, ["createdAt"]) : null)),
 );

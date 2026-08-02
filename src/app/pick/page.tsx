@@ -1,20 +1,11 @@
-import { asc, eq } from "drizzle-orm";
-import { db } from "@/db/client";
-import { cities, places } from "@/db/schema";
+import { getPickCatalog } from "@/db/queries";
 import { PlaceReel, type PickCity, type PickPlace } from "./reel";
 
 export const revalidate = 60;
 export const metadata = { title: "Pick a place — Gluttony" };
 
 export default async function PickPage() {
-  const rows = await db
-    .select({
-      city: cities,
-      place: places,
-    })
-    .from(cities)
-    .leftJoin(places, eq(places.cityId, cities.id))
-    .orderBy(asc(cities.name), asc(places.name));
+  const rows = await getPickCatalog();
 
   const cityMap = new Map<number, PickCity>();
   const placesByCityId: Record<number, PickPlace[]> = {};

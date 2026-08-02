@@ -36,10 +36,8 @@ export default async function ItemPage({ params }: PageProps) {
   const iId = Number(itemId);
   if (!Number.isInteger(vId) || !Number.isInteger(iId)) notFound();
 
-  const visit = await getVisitById(vId);
+  const [visit, item] = await Promise.all([getVisitById(vId), getItemById(iId)]);
   if (!visit || visit.placeId !== place.id) notFound();
-
-  const item = await getItemById(iId);
   if (!item || item.visitId !== visit.id) notFound();
 
   return (

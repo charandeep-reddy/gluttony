@@ -1,30 +1,12 @@
 import Link from "next/link";
-import { db } from "@/db/client";
-import { cities, places, visits, items } from "@/db/schema";
+import { getHomeData } from "@/db/queries";
 import { placeHref } from "@/lib/links";
 import { Rating } from "@/components/rating";
-import { asc, count, desc, eq } from "drizzle-orm";
 
 export const revalidate = 60;
 
 export default async function Home() {
-  const [cityRows, recentVisits, [placeCount], [visitCount], [itemCount]] = await Promise.all([
-    db.select().from(cities).orderBy(asc(cities.name)),
-    db
-      .select({
-        visit: visits,
-        place: places,
-        city: cities,
-      })
-      .from(visits)
-      .innerJoin(places, eq(visits.placeId, places.id))
-      .innerJoin(cities, eq(places.cityId, cities.id))
-      .orderBy(desc(visits.date))
-      .limit(5),
-    db.select({ n: count() }).from(places),
-    db.select({ n: count() }).from(visits),
-    db.select({ n: count() }).from(items),
-  ]);
+  const { cities: cityRows, recentVisits, stats } = await getHomeData();
 
   return (
     <main className="shell">
@@ -40,9 +22,9 @@ export default async function Home() {
 
       <section className="grid grid-cols-3 gap-px border-b border-border bg-border py-0">
         {[
-          { label: "Places", value: placeCount?.n ?? 0 },
-          { label: "Visits", value: visitCount?.n ?? 0 },
-          { label: "Dishes", value: itemCount?.n ?? 0 },
+          { label: "Places", value: stats.places },
+          { label: "Visits", value: stats.visits },
+          { label: "Dishes", value: stats.items },
         ].map((stat) => (
           <div key={stat.label} className="bg-background px-3 py-5 sm:px-4">
             <p className="font-mono text-2xl tabular-nums sm:text-3xl">{stat.value}</p>

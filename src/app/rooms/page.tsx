@@ -5,8 +5,8 @@ import { listMyRooms } from "./actions";
 export const metadata = { title: "Rooms — Gluttony" };
 
 export default async function RoomsPage() {
-  const { profile } = await requireProfile();
-  const rooms = await listMyRooms();
+  const { user, profile } = await requireProfile();
+  const rooms = await listMyRooms(user.id);
 
   return (
     <main className="shell">

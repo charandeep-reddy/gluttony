@@ -1,7 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Copy, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MediaImage } from "@/components/media-image";
@@ -100,8 +99,8 @@ export function RoomBoard({
   members: MemberRow[];
   displayNameHint: string;
 }) {
-  const router = useRouter();
   const [options, setOptions] = useState(initialOptions);
+  const [memberList, setMemberList] = useState(members);
   const [displayName, setDisplayName] = useState(displayNameHint);
   const [inviteUser, setInviteUser] = useState("");
   const [inviteMsg, setInviteMsg] = useState<string | null>(null);
@@ -138,9 +137,9 @@ export function RoomBoard({
     setOptions(initialOptions);
   }, [initialOptions]);
 
-  const refresh = useCallback(() => {
-    router.refresh();
-  }, [router]);
+  useEffect(() => {
+    setMemberList(members);
+  }, [members]);
 
   useEffect(() => {
     const supabase = createClient();
@@ -240,17 +239,12 @@ export function RoomBoard({
         { event: "*", schema: "public", table: "poll_votes" },
         onVoteChange,
       )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "poll_options" },
-        () => refresh(),
-      )
       .subscribe();
 
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [code, refresh]);
+  }, [code]);
 
   const totalVotes = useMemo(
     () => options.reduce((sum, o) => sum + o.votes, 0),
@@ -364,7 +358,12 @@ export function RoomBoard({
       else {
         setInviteMsg(`Invited @${inviteUser}`);
         setInviteUser("");
-        refresh();
+        if (res.member) {
+          setMemberList((prev) => {
+            if (prev.some((m) => m.username === res.member!.username)) return prev;
+            return [...prev, res.member!];
+          });
+        }
       }
     });
   };
@@ -501,7 +500,7 @@ export function RoomBoard({
       <section>
         <h2 className="mb-3 text-2xl">Members</h2>
         <ul>
-          {members.map((m) => (
+          {memberList.map((m) => (
             <li key={`${m.username}-${m.role}`} className="row px-3 sm:px-4">
               <div>
                 <p className="font-mono text-sm">@{m.username}</p>

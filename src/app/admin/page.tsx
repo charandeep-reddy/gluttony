@@ -14,8 +14,8 @@ type PageProps = {
 };
 
 export default async function AdminPage({ searchParams }: PageProps) {
-  await requireUser();
-  const allowDelete = await canDelete();
+  const user = await requireUser();
+  const allowDelete = await canDelete(user);
   const { created, deleted } = await searchParams;
 
   const [cityRows, placeRows, recentVisits, recentItems] = await Promise.all([

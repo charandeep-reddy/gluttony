@@ -26,10 +26,8 @@ export default async function VisitPage({ params }: PageProps) {
   const id = Number(visitId);
   if (!Number.isInteger(id)) notFound();
 
-  const visit = await getVisitById(id);
+  const [visit, visitItems] = await Promise.all([getVisitById(id), getItemsByVisit(id)]);
   if (!visit || visit.placeId !== place.id) notFound();
-
-  const visitItems = await getItemsByVisit(visit.id);
 
   return (
     <main className="shell">

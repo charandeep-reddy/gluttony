@@ -14,17 +14,20 @@ export async function generateMetadata({ params }: PageProps) {
 
 export default async function RoomPage({ params }: PageProps) {
   const { code } = await params;
-  const board = await getRoomBoard(code);
+  const [board, user] = await Promise.all([getRoomBoard(code), getUser()]);
   if (!board) notFound();
 
-  const user = await getUser();
-  if (user) {
-    await joinRoomAsMember(code);
+  const [profile, guestKey] = await Promise.all([
+    user ? getProfile(user.id) : Promise.resolve(null),
+    user ? Promise.resolve(null as string | null) : getGuestVoterKey(),
+  ]);
+
+  if (user && profile && board.room.status === "open") {
+    await joinRoomAsMember(board.room.id, user.id);
   }
 
-  const profile = user ? await getProfile(user.id) : null;
   const isHost = user?.id === board.room.hostUserId;
-  const voterKey = user?.id ?? (await getGuestVoterKey());
+  const voterKey = user?.id ?? guestKey;
   const showVoters = board.room.showVoters;
 
   const mySelected = new Set<number>();

@@ -6,8 +6,7 @@ import { NewRoomForm } from "./form";
 export const metadata = { title: "New room — Gluttony" };
 
 export default async function NewRoomPage() {
-  await requireProfile();
-  const placeRows = await placesForPicker();
+  const [, placeRows] = await Promise.all([requireProfile(), placesForPicker()]);
 
   return (
     <main className="shell">
