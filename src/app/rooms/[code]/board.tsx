@@ -648,10 +648,19 @@ export function RoomBoard({
                     <MediaImage src={opt.placeImage} alt={opt.placeName} variant="thumb" />
                   )}
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-baseline justify-between gap-3">
-                      <p className="flex min-w-0 items-center gap-2 truncate font-heading text-base font-semibold sm:text-lg">
-                        <span className="truncate">{opt.placeName}</span>
-                        {opt.isWinner && <span className="chip-live shrink-0">Winner</span>}
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="min-w-0 truncate font-heading text-base font-semibold sm:text-lg">
+                        {opt.placeName}
+                      </p>
+                      {showResults && (
+                        <span className="score shrink-0 text-base font-medium tabular-nums">
+                          {pct}%
+                        </span>
+                      )}
+                    </div>
+                    {(opt.isWinner || (opt.selected && open)) && (
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        {opt.isWinner && <span className="chip-live">Winner</span>}
                         {opt.selected && open && (
                           <span
                             className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"
@@ -661,13 +670,8 @@ export function RoomBoard({
                             <User className="size-3.5" strokeWidth={2.25} />
                           </span>
                         )}
-                      </p>
-                      {showResults && (
-                        <span className="score shrink-0 text-base font-medium tabular-nums">
-                          {pct}%
-                        </span>
-                      )}
-                    </div>
+                      </div>
+                    )}
                     <p className="meta mt-1 truncate">
                       {opt.cityName}
                       {" · "}
@@ -686,7 +690,7 @@ export function RoomBoard({
                       />
                     </div>
                     {showVoters && showResults && opt.voters.length > 0 && (
-                      <p className="mt-2 text-xs text-muted-foreground">
+                      <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">
                         {opt.voters.map((v) => v.displayName).join(", ")}
                       </p>
                     )}
@@ -704,13 +708,13 @@ export function RoomBoard({
           {memberList.map((m) => (
             <li
               key={`${m.username}-${m.role}`}
-              className="tile flex items-center justify-between gap-3 px-4 py-3"
+              className="tile flex min-w-0 items-center justify-between gap-3 px-4 py-3"
             >
-              <div>
-                <p className="font-medium">@{m.username}</p>
-                <p className="meta mt-0.5">{m.displayName}</p>
+              <div className="min-w-0">
+                <p className="truncate font-medium">@{m.username}</p>
+                <p className="meta mt-0.5 truncate">{m.displayName}</p>
               </div>
-              <span className="chip">{m.role}</span>
+              <span className="chip shrink-0">{m.role}</span>
             </li>
           ))}
         </ul>

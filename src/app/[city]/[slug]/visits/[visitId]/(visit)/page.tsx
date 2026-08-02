@@ -51,10 +51,12 @@ export default async function VisitPage({ params }: PageProps) {
       />
 
       <header className="tile mb-8 p-5 sm:p-7">
-        <p className="meta mb-2">Meal session · {place.name}</p>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <h1 className="font-heading text-3xl font-bold tracking-tight sm:text-4xl">{dateLabel}</h1>
-          <Rating value={visit.rating} size="md" />
+        <p className="meta mb-2 truncate">Meal session · {place.name}</p>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+          <h1 className="min-w-0 break-words font-heading text-3xl font-bold tracking-tight sm:text-4xl">
+            {dateLabel}
+          </h1>
+          <Rating value={visit.rating} size="compact" className="sm:mb-1" />
         </div>
         {visit.review && (
           <p className="mt-5 max-w-prose text-[15px] leading-7 text-foreground/90 sm:text-base sm:leading-7">
@@ -83,9 +85,9 @@ export default async function VisitPage({ params }: PageProps) {
         {visitItems.length === 0 ? (
           <EmptyState title="No dishes on this visit" description="Add what you ordered from the desk." />
         ) : (
-          <ul className="grid gap-4 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
             {visitItems.map((item) => (
-              <li key={item.id}>
+              <li key={item.id} className="min-w-0">
                 <Link
                   href={itemHref(city.slug, place.slug, visit.id, item.id)}
                   className="tile tile-lift group flex h-full flex-col overflow-hidden"
@@ -104,16 +106,16 @@ export default async function VisitPage({ params }: PageProps) {
                       className="rounded-none rounded-t-2xl"
                     />
                   )}
-                  <div className="flex flex-1 flex-col gap-2 p-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="font-heading text-lg font-semibold group-hover:text-primary">
+                  <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-3 sm:gap-2 sm:p-4">
+                    <div className="flex min-w-0 items-start justify-between gap-1.5">
+                      <p className="line-clamp-2 min-w-0 font-heading text-base font-semibold leading-snug group-hover:text-primary sm:text-lg">
                         {item.name}
                       </p>
-                      <Rating value={item.rating} showValue={false} />
+                      <Rating value={item.rating} size="compact" />
                     </div>
                     {item.price != null && <span className="chip w-fit">₹{item.price}</span>}
                     {item.review && (
-                      <p className="line-clamp-2 text-sm leading-6 text-muted-foreground">
+                      <p className="line-clamp-2 text-xs leading-5 text-muted-foreground sm:text-sm sm:leading-6">
                         {item.review}
                       </p>
                     )}

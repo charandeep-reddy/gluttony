@@ -78,10 +78,10 @@ export default async function Home() {
             action={{ href: "/admin/cities/new", label: "Add a city" }}
           />
         ) : (
-          <ul className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3">
+          <ul className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain px-4 pb-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:grid sm:snap-none sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3">
             {cityRows.map((city) => (
-              <li key={city.id} className="min-w-[70%] snap-start sm:min-w-0">
-                <Link href={`/${city.slug}`} className="tile tile-lift block p-5">
+              <li key={city.id} className="min-w-[70%] shrink-0 snap-start sm:min-w-0 sm:shrink">
+                <Link href={`/${city.slug}`} className="tile tile-lift block p-4 sm:p-5">
                   <p className="font-heading text-xl font-semibold tracking-tight">{city.name}</p>
                   {city.state && <p className="meta mt-1.5">{city.state}</p>}
                 </Link>

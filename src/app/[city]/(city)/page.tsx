@@ -51,9 +51,9 @@ export default async function CityPage({ params }: PageProps) {
           action={{ href: "/admin/places/new", label: "Add a place" }}
         />
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
           {rows.map(({ place, visitCount, rating }) => (
-            <li key={place.id}>
+            <li key={place.id} className="min-w-0">
               <Link href={placeHref(city.slug, place.slug)} className="tile tile-lift group flex h-full flex-col overflow-hidden">
                 {place.image ? (
                   <MediaImage
@@ -65,12 +65,12 @@ export default async function CityPage({ params }: PageProps) {
                 ) : (
                   <MediaFallback label={place.name} className="rounded-none rounded-t-2xl" />
                 )}
-                <div className="flex flex-1 flex-col gap-2 p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="font-heading text-lg font-semibold leading-tight group-hover:text-primary">
+                <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-3 sm:gap-2 sm:p-4">
+                  <div className="flex min-w-0 items-start justify-between gap-1.5">
+                    <p className="line-clamp-2 min-w-0 font-heading text-base font-semibold leading-snug group-hover:text-primary sm:text-lg sm:leading-tight">
                       {place.name}
                     </p>
-                    {rating.overall != null && <Rating value={rating.overall} showValue={false} />}
+                    {rating.overall != null && <Rating value={rating.overall} size="compact" />}
                   </div>
                   <p className="line-clamp-1 text-sm text-muted-foreground">{place.address}</p>
                   <p className="meta mt-auto pt-1">

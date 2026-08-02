@@ -27,7 +27,7 @@ export function EmptyState({
           {icon}
         </div>
       )}
-      <p className="font-heading text-xl font-semibold tracking-tight">{title}</p>
+      <p className="break-words font-heading text-xl font-semibold tracking-tight">{title}</p>
       {description && <p className="lede mt-2 max-w-sm">{description}</p>}
       {action && (
         <Link

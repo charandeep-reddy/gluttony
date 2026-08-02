@@ -87,13 +87,16 @@ export default async function SearchPage({
                 <ul className="space-y-2">
                   {items.map((r, i) => (
                     <li key={i}>
-                      <Link href={r.href} className="tile tile-lift flex items-start justify-between gap-4 p-4">
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="chip">{typeLabel[r.type]}</span>
-                            <p className="truncate font-heading text-lg font-semibold">{r.label}</p>
-                          </div>
-                          <p className="meta mt-2">
+                      <Link
+                        href={r.href}
+                        className="tile tile-lift flex items-start justify-between gap-3 p-3 sm:gap-4 sm:p-4"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <span className="chip">{typeLabel[r.type]}</span>
+                          <p className="mt-1.5 truncate font-heading text-base font-semibold sm:text-lg">
+                            {r.label}
+                          </p>
+                          <p className="meta mt-1.5 truncate">
                             {r.subtitle}
                             {r.price != null && (
                               <>
@@ -103,12 +106,12 @@ export default async function SearchPage({
                             )}
                           </p>
                           {r.matchExcerpt && (
-                            <p className="mt-2 line-clamp-2 text-sm leading-6 text-muted-foreground">
+                            <p className="mt-2 line-clamp-2 text-xs leading-5 text-muted-foreground sm:text-sm sm:leading-6">
                               {highlightExcerpt(r.matchExcerpt, term)}
                             </p>
                           )}
                         </div>
-                        <Rating value={r.rating ?? 0} />
+                        <Rating value={r.rating ?? 0} size="compact" className="mt-0.5" />
                       </Link>
                     </li>
                   ))}

@@ -119,7 +119,11 @@ export function PlaceReel({
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="City">
+      <div
+        className="-mx-4 flex justify-start gap-2 overflow-x-auto overscroll-x-contain px-4 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:flex-wrap sm:justify-center sm:overflow-visible sm:px-0"
+        role="group"
+        aria-label="City"
+      >
         {cities.map((c) => {
           const active = cityId === c.id;
           return (
@@ -137,7 +141,7 @@ export function PlaceReel({
                 lastId.current = null;
               }}
               className={cn(
-                "inline-flex h-11 min-w-11 items-center justify-center rounded-full px-4 text-sm font-semibold transition-all",
+                "inline-flex h-11 min-w-11 shrink-0 items-center justify-center rounded-full px-4 text-sm font-semibold transition-all",
                 active
                   ? "bg-primary text-primary-foreground shadow-[var(--glow-primary)]"
                   : "bg-secondary text-secondary-foreground hover:bg-accent",

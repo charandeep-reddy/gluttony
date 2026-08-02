@@ -29,9 +29,9 @@ export function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur-xl">
-      <div className="shell flex h-14 items-center justify-between gap-4 py-0 sm:h-16">
-        <BrandMark />
-        <div className="flex items-center gap-1">
+      <div className="shell flex h-14 items-center justify-between gap-2 py-0 sm:h-16 sm:gap-4">
+        <BrandMark className="min-w-0" />
+        <div className="flex shrink-0 items-center gap-1">
           <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
             {NAV.map(({ href, label, icon: Icon, ...rest }) => {
               const active = isActive(pathname, href);
@@ -63,13 +63,6 @@ export function SiteHeader() {
             aria-label="Profile"
           >
             <UserRound className="size-4" />
-          </Link>
-          <Link
-            href="/search"
-            className="inline-flex size-10 items-center justify-center rounded-full bg-secondary text-muted-foreground hover:text-foreground md:hidden"
-            aria-label="Search"
-          >
-            <Search className="size-4" />
           </Link>
         </div>
       </div>
@@ -127,7 +120,7 @@ function BrandHomeDot({ className }: { className?: string }) {
 
 export function SiteFooter() {
   return (
-    <footer className="mt-auto border-t border-border/50 pb-20 md:pb-0">
+    <footer className="mt-auto border-t border-border/50 md:pb-0">
       <div className="shell flex flex-col items-start justify-between gap-2 py-6 text-sm text-muted-foreground sm:flex-row sm:items-center">
         <p>What I ate, where I ate it.</p>
         <p className="text-xs">Eat · note · return</p>

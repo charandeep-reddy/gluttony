@@ -44,9 +44,9 @@ export default async function PlaceItemsPage({ params }: PageProps) {
       {rows.length === 0 ? (
         <EmptyState title="No dishes entered yet" description="Log dishes when you record a visit." />
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
           {rows.map(({ item, visitId, visitDate }) => (
-            <li key={item.id}>
+            <li key={item.id} className="min-w-0">
               <Link
                 href={itemHref(city.slug, place.slug, visitId, item.id)}
                 className="tile tile-lift group flex h-full flex-col overflow-hidden"
@@ -65,12 +65,12 @@ export default async function PlaceItemsPage({ params }: PageProps) {
                     className="rounded-none rounded-t-2xl"
                   />
                 )}
-                <div className="flex flex-1 flex-col gap-2 p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="font-heading text-lg font-semibold group-hover:text-primary">
+                <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-3 sm:gap-2 sm:p-4">
+                  <div className="flex min-w-0 items-start justify-between gap-1.5">
+                    <p className="line-clamp-2 min-w-0 font-heading text-base font-semibold leading-snug group-hover:text-primary sm:text-lg">
                       {item.name}
                     </p>
-                    <Rating value={item.rating} showValue={false} />
+                    <Rating value={item.rating} size="compact" />
                   </div>
                   <p className="meta">
                     {visitDate.toLocaleDateString("en-IN", {
@@ -81,7 +81,7 @@ export default async function PlaceItemsPage({ params }: PageProps) {
                   </p>
                   {item.price != null && <span className="chip w-fit">₹{item.price}</span>}
                   {item.review && (
-                    <p className="line-clamp-2 text-sm leading-6 text-muted-foreground">
+                    <p className="line-clamp-2 text-xs leading-5 text-muted-foreground sm:text-sm sm:leading-6">
                       {item.review}
                     </p>
                   )}

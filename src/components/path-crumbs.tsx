@@ -24,9 +24,11 @@ export function PathCrumbs({
             </span>
           )}
           {item.href ? (
-            <Link href={item.href}>{item.label}</Link>
+            <Link href={item.href} className="max-w-[10rem] truncate sm:max-w-none">
+              {item.label}
+            </Link>
           ) : (
-            <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">
+            <span className="max-w-[12rem] truncate rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary sm:max-w-xs">
               {item.label}
             </span>
           )}

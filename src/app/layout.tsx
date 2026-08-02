@@ -73,8 +73,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <SerwistProvider>
           <ThemeSync />
           <SiteHeader />
-          <div className="flex-1 pb-4 md:pb-0">{children}</div>
-          <SiteFooter />
+          <div className="flex min-h-0 flex-1 flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
+            <div className="flex-1">{children}</div>
+            <SiteFooter />
+          </div>
           <MobileNav />
         </SerwistProvider>
       </body>

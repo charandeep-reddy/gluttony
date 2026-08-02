@@ -76,15 +76,15 @@ export function SearchForm() {
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="meta mr-1">Rating</span>
+      <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+        <span className="meta sr-only sm:not-sr-only sm:mr-1">Rating</span>
         {["", "1", "2", "3", "4", "5"].map((v) => (
           <button
             key={v || "any"}
             type="button"
             onClick={() => toggleRating(v)}
             className={cn(
-              "inline-flex h-9 min-w-11 items-center justify-center rounded-full px-3 text-xs font-semibold transition-colors",
+              "inline-flex h-10 min-w-11 shrink-0 items-center justify-center rounded-full px-3.5 text-xs font-semibold transition-colors",
               rating === v
                 ? "bg-primary text-primary-foreground"
                 : "bg-secondary text-secondary-foreground hover:bg-accent",

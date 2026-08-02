@@ -36,17 +36,17 @@ export default async function PlacesPage() {
           {[...byCity.entries()].map(([cityName, cityPlaces]) => (
             <section key={cityName}>
               <div className="section-head">
-                <Link href={`/${cityPlaces[0]!.citySlug}`} className="group">
-                  <h2 className="text-2xl group-hover:text-primary sm:text-3xl">{cityName}</h2>
+                <Link href={`/${cityPlaces[0]!.citySlug}`} className="group min-w-0">
+                  <h2 className="truncate text-2xl group-hover:text-primary sm:text-3xl">{cityName}</h2>
                 </Link>
-                <span className="chip">{cityPlaces.length}</span>
+                <span className="chip shrink-0">{cityPlaces.length}</span>
               </div>
               {cityPlaces[0]!.cityState && (
                 <p className="meta -mt-2 mb-4">{cityPlaces[0]!.cityState}</p>
               )}
-              <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
                 {cityPlaces.map(({ place, visitCount, rating }) => (
-                  <li key={place.id}>
+                  <li key={place.id} className="min-w-0">
                     <Link
                       href={placeHref(cityPlaces[0]!.citySlug, place.slug)}
                       className="tile tile-lift group flex h-full flex-col overflow-hidden"
@@ -61,13 +61,13 @@ export default async function PlacesPage() {
                       ) : (
                         <MediaFallback label={place.name} className="rounded-none rounded-t-2xl" />
                       )}
-                      <div className="flex flex-1 flex-col gap-2 p-4">
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="font-heading text-lg font-semibold group-hover:text-primary">
+                      <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-3 sm:gap-2 sm:p-4">
+                        <div className="flex min-w-0 items-start justify-between gap-1.5">
+                          <p className="line-clamp-2 min-w-0 font-heading text-base font-semibold leading-snug group-hover:text-primary sm:text-lg">
                             {place.name}
                           </p>
                           {rating.overall != null && (
-                            <Rating value={rating.overall} showValue={false} />
+                            <Rating value={rating.overall} size="compact" />
                           )}
                         </div>
                         <p className="line-clamp-1 text-sm text-muted-foreground">{place.address}</p>

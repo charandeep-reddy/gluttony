@@ -83,7 +83,7 @@ export default async function RoomPage({ params }: PageProps) {
           {isHost && <span className="chip-accent">You’re host</span>}
           {showVoters && <span className="chip">voters visible</span>}
         </div>
-        <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">{board.room.title}</h1>
+        <h1 className="break-words text-3xl font-bold tracking-tight sm:text-5xl">{board.room.title}</h1>
         <p className="lede mt-3 max-w-md">
           Pick one place. Live percentages for everyone at the table.
         </p>
