@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { asc } from "drizzle-orm";
-import { requireUser } from "@/lib/auth";
 import { db } from "@/db/client";
 import { cities } from "@/db/schema";
 import { createPlace } from "@/app/admin/actions";
@@ -11,7 +10,6 @@ import { SubmitForm } from "@/components/admin/submit-form";
 export const metadata = { title: "New place — Admin" };
 
 export default async function NewPlacePage() {
-  await requireUser();
   const cityRows = await db.select().from(cities).orderBy(asc(cities.name));
 
   return (

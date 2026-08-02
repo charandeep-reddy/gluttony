@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { asc, eq } from "drizzle-orm";
-import { requireUser } from "@/lib/auth";
 import { db } from "@/db/client";
 import { cities, places } from "@/db/schema";
 import { VisitForm } from "./form";
@@ -8,8 +7,6 @@ import { VisitForm } from "./form";
 export const metadata = { title: "Log visit — Admin" };
 
 export default async function NewVisitPage() {
-  await requireUser();
-
   const [cityRows, placeRows] = await Promise.all([
     db.select().from(cities).orderBy(asc(cities.name)),
     db

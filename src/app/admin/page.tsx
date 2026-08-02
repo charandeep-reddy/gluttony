@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { asc, desc, eq } from "drizzle-orm";
-import { canDelete, requireUser } from "@/lib/auth";
+import { canDelete } from "@/lib/auth";
 import { db } from "@/db/client";
 import { cities, items, places, visits } from "@/db/schema";
 import { visitHref } from "@/lib/links";
@@ -14,9 +14,10 @@ type PageProps = {
 };
 
 export default async function AdminPage({ searchParams }: PageProps) {
-  const user = await requireUser();
-  const allowDelete = await canDelete(user);
-  const { created, deleted } = await searchParams;
+  const [allowDelete, { created, deleted }] = await Promise.all([
+    canDelete(),
+    searchParams,
+  ]);
 
   const [cityRows, placeRows, recentVisits, recentItems] = await Promise.all([
     db.select().from(cities).orderBy(asc(cities.name)),

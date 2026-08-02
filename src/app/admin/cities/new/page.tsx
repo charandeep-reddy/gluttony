@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/auth";
 import { createCity } from "@/app/admin/actions";
 import { Field, FieldInput } from "@/components/admin/fields";
 import { SubmitForm } from "@/components/admin/submit-form";
@@ -7,8 +6,6 @@ import { SubmitForm } from "@/components/admin/submit-form";
 export const metadata = { title: "New city — Admin" };
 
 export default async function NewCityPage() {
-  await requireUser();
-
   return (
     <main className="shell">
       <header className="border-b-2 border-foreground pb-6">

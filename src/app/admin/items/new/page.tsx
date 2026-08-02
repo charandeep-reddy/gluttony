@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
-import { requireUser } from "@/lib/auth";
 import { db } from "@/db/client";
 import { cities, places, visits } from "@/db/schema";
 import { createItem } from "@/app/admin/actions";
@@ -17,8 +16,6 @@ import { SubmitForm } from "@/components/admin/submit-form";
 export const metadata = { title: "New dish — Admin" };
 
 export default async function NewItemPage() {
-  await requireUser();
-
   const visitRows = await db
     .select({ visit: visits, place: places, city: cities })
     .from(visits)
