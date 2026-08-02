@@ -1,0 +1,243 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { and, asc, eq, inArray, ne } from "drizzle-orm";
+import { db } from "@/db/client";
+import { inviteGroupMembers, inviteGroups, profiles } from "@/db/schema";
+import {
+  isValidUsername,
+  normalizeUsername,
+  requireProfile,
+} from "@/lib/auth";
+
+export type ProfileActionState = {
+  error?: string;
+  ok?: boolean;
+};
+
+export type InviteGroupSummary = {
+  id: number;
+  name: string;
+  members: { username: string; displayName: string }[];
+};
+
+function parseInviteUsernames(raw: string): string[] {
+  return [
+    ...new Set(
+      raw
+        .split(/[\s,]+/)
+        .map(normalizeUsername)
+        .filter(Boolean),
+    ),
+  ];
+}
+
+export async function listMyGroups(userId: string): Promise<InviteGroupSummary[]> {
+  const groups = await db
+    .select()
+    .from(inviteGroups)
+    .where(eq(inviteGroups.ownerUserId, userId))
+    .orderBy(asc(inviteGroups.name));
+
+  if (groups.length === 0) return [];
+
+  const groupIds = groups.map((g) => g.id);
+  const rows = await db
+    .select({
+      groupId: inviteGroupMembers.groupId,
+      username: profiles.username,
+      displayName: profiles.displayName,
+    })
+    .from(inviteGroupMembers)
+    .innerJoin(profiles, eq(inviteGroupMembers.memberUserId, profiles.userId))
+    .where(inArray(inviteGroupMembers.groupId, groupIds))
+    .orderBy(asc(profiles.username));
+
+  const byGroup = new Map<number, { username: string; displayName: string }[]>();
+  for (const row of rows) {
+    const list = byGroup.get(row.groupId) ?? [];
+    list.push({ username: row.username, displayName: row.displayName });
+    byGroup.set(row.groupId, list);
+  }
+
+  return groups.map((g) => ({
+    id: g.id,
+    name: g.name,
+    members: byGroup.get(g.id) ?? [],
+  }));
+}
+
+export async function updateProfile(
+  _prev: ProfileActionState,
+  formData: FormData,
+): Promise<ProfileActionState> {
+  const { user, profile } = await requireProfile();
+  const username = normalizeUsername(String(formData.get("username") ?? ""));
+  const displayName =
+    String(formData.get("displayName") ?? "").trim() || username;
+
+  if (!isValidUsername(username)) {
+    return { error: "Username must be 3–20 chars: a–z, 0–9, underscore." };
+  }
+  if (displayName.length > 40) {
+    return { error: "Display name must be 40 characters or fewer." };
+  }
+
+  if (username !== profile.username) {
+    const [taken] = await db
+      .select({ userId: profiles.userId })
+      .from(profiles)
+      .where(and(eq(profiles.username, username), ne(profiles.userId, user.id)))
+      .limit(1);
+    if (taken) return { error: "That username is taken." };
+  }
+
+  try {
+    await db
+      .update(profiles)
+      .set({ username, displayName })
+      .where(eq(profiles.userId, user.id));
+  } catch {
+    return { error: "That username is taken." };
+  }
+
+  revalidatePath("/profile");
+  revalidatePath("/rooms");
+  return { ok: true };
+}
+
+async function resolveMemberUserIds(
+  usernames: string[],
+  ownerUserId: string,
+  ownerUsername: string,
+): Promise<{ userIds: string[]; error?: string }> {
+  const filtered = usernames.filter((u) => u !== ownerUsername);
+  if (filtered.length === 0) {
+    return { userIds: [], error: "Add at least one username." };
+  }
+
+  const found = await db
+    .select({ userId: profiles.userId, username: profiles.username })
+    .from(profiles)
+    .where(inArray(profiles.username, filtered));
+
+  if (found.length === 0) {
+    return { userIds: [], error: "No matching usernames found." };
+  }
+
+  return {
+    userIds: found
+      .map((r) => r.userId)
+      .filter((id) => id !== ownerUserId),
+  };
+}
+
+export async function createGroup(
+  _prev: ProfileActionState,
+  formData: FormData,
+): Promise<ProfileActionState> {
+  const { user, profile } = await requireProfile();
+  const name = String(formData.get("name") ?? "").trim();
+  const usernames = parseInviteUsernames(String(formData.get("members") ?? ""));
+
+  if (!name || name.length > 40) {
+    return { error: "Group name must be 1–40 characters." };
+  }
+
+  const { userIds, error } = await resolveMemberUserIds(
+    usernames,
+    user.id,
+    profile.username,
+  );
+  if (error) return { error };
+
+  try {
+    const [group] = await db
+      .insert(inviteGroups)
+      .values({ ownerUserId: user.id, name })
+      .returning();
+
+    await db.insert(inviteGroupMembers).values(
+      userIds.map((memberUserId) => ({
+        groupId: group.id,
+        memberUserId,
+      })),
+    );
+  } catch {
+    return { error: "You already have a group with that name." };
+  }
+
+  revalidatePath("/profile");
+  revalidatePath("/rooms/new");
+  return { ok: true };
+}
+
+export async function updateGroup(
+  _prev: ProfileActionState,
+  formData: FormData,
+): Promise<ProfileActionState> {
+  const { user, profile } = await requireProfile();
+  const groupId = Number(formData.get("groupId"));
+  const name = String(formData.get("name") ?? "").trim();
+  const usernames = parseInviteUsernames(String(formData.get("members") ?? ""));
+
+  if (!Number.isInteger(groupId) || groupId <= 0) {
+    return { error: "Invalid group." };
+  }
+  if (!name || name.length > 40) {
+    return { error: "Group name must be 1–40 characters." };
+  }
+
+  const [group] = await db
+    .select()
+    .from(inviteGroups)
+    .where(and(eq(inviteGroups.id, groupId), eq(inviteGroups.ownerUserId, user.id)))
+    .limit(1);
+  if (!group) return { error: "Group not found." };
+
+  const { userIds, error } = await resolveMemberUserIds(
+    usernames,
+    user.id,
+    profile.username,
+  );
+  if (error) return { error };
+
+  try {
+    await db
+      .update(inviteGroups)
+      .set({ name })
+      .where(eq(inviteGroups.id, groupId));
+
+    await db
+      .delete(inviteGroupMembers)
+      .where(eq(inviteGroupMembers.groupId, groupId));
+
+    await db.insert(inviteGroupMembers).values(
+      userIds.map((memberUserId) => ({
+        groupId,
+        memberUserId,
+      })),
+    );
+  } catch {
+    return { error: "You already have a group with that name." };
+  }
+
+  revalidatePath("/profile");
+  revalidatePath("/rooms/new");
+  return { ok: true };
+}
+
+export async function deleteGroup(formData: FormData) {
+  const { user } = await requireProfile();
+  const groupId = Number(formData.get("groupId"));
+  if (!Number.isInteger(groupId) || groupId <= 0) {
+    throw new Error("Invalid group.");
+  }
+
+  await db
+    .delete(inviteGroups)
+    .where(and(eq(inviteGroups.id, groupId), eq(inviteGroups.ownerUserId, user.id)));
+
+  revalidatePath("/profile");
+  revalidatePath("/rooms/new");
+}

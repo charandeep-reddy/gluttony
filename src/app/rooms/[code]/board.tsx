@@ -11,11 +11,14 @@ import {
   castVote,
   closeRoom,
   inviteByUsername,
+  inviteGroup,
   type RoomActionState,
 } from "../actions";
 import { DeleteRoomButton } from "../delete-room-button";
 import { UsernamePicker } from "@/components/username-picker";
 import { cn } from "@/lib/utils";
+
+type GroupOpt = { id: number; name: string; memberCount: number };
 
 type VoterEntry = {
   voterKey: string;
@@ -136,6 +139,7 @@ export function RoomBoard({
   voterKey: initialVoterKey,
   options: initialOptions,
   members,
+  groups = [],
   displayNameHint,
   title,
 }: {
@@ -149,6 +153,7 @@ export function RoomBoard({
   voterKey: string | null;
   options: OptionRow[];
   members: MemberRow[];
+  groups?: GroupOpt[];
   displayNameHint: string;
   title: string;
 }) {
@@ -509,6 +514,30 @@ export function RoomBoard({
     });
   };
 
+  const inviteWholeGroup = (groupId: number, groupName: string) => {
+    startInvite(async () => {
+      const fd = new FormData();
+      fd.set("code", code);
+      fd.set("groupId", String(groupId));
+      const res = await inviteGroup({}, fd);
+      if (res.error) {
+        setInviteMsg(res.error);
+        return;
+      }
+      const count = res.invitedCount ?? res.members?.length ?? 0;
+      setInviteMsg(`Invited ${groupName} (${count})`);
+      if (res.members?.length) {
+        setMemberList((prev) => {
+          const next = [...prev];
+          for (const m of res.members!) {
+            if (!next.some((x) => x.username === m.username)) next.push(m);
+          }
+          return next;
+        });
+      }
+    });
+  };
+
   return (
     <div className="space-y-8 pt-6">
       <div className="flex flex-wrap items-center gap-2.5">
@@ -540,15 +569,51 @@ export function RoomBoard({
       )}
 
       {isHost && open && (
-        <div className="tile space-y-3 p-4 sm:p-5">
-          <p className="meta">Invite by username</p>
-          <UsernamePicker
-            mode="single"
-            exclude={memberList.map((m) => m.username)}
-            onPick={invite}
-            disabled={invitePending}
-            placeholder="Search username…"
-          />
+        <div className="tile space-y-4 p-4 sm:p-5">
+          <div className="space-y-3">
+            <p className="meta">Invite by username</p>
+            <UsernamePicker
+              mode="single"
+              exclude={memberList.map((m) => m.username)}
+              onPick={invite}
+              disabled={invitePending}
+              placeholder="Search username…"
+            />
+          </div>
+          <div className="space-y-3">
+            <p className="meta">Invite a group</p>
+            {groups.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No groups yet.{" "}
+                <Link
+                  href="/profile"
+                  className="font-medium text-primary underline-offset-2 hover:underline"
+                >
+                  Create one on your profile
+                </Link>
+                .
+              </p>
+            ) : (
+              <ul className="flex flex-wrap gap-2">
+                {groups.map((g) => (
+                  <li key={g.id}>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={invitePending}
+                      onClick={() => inviteWholeGroup(g.id, g.name)}
+                    >
+                      {g.name}
+                      <span className="meta ml-1.5 normal-case tracking-normal">
+                        ({g.memberCount})
+                      </span>
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
       )}
 

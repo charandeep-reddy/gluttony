@@ -1,12 +1,16 @@
 import { requireProfile } from "@/lib/auth";
-import { placesForPicker } from "../actions";
+import { listMyGroups, placesForPicker } from "../actions";
 import { NewRoomForm } from "./form";
 import { PathCrumbs } from "@/components/path-crumbs";
 
 export const metadata = { title: "New room — Gluttony" };
 
 export default async function NewRoomPage() {
-  const [{ profile }, placeRows] = await Promise.all([requireProfile(), placesForPicker()]);
+  const [{ user, profile }, placeRows] = await Promise.all([
+    requireProfile(),
+    placesForPicker(),
+  ]);
+  const groups = await listMyGroups(user.id);
 
   return (
     <main className="shell max-w-3xl">
@@ -19,11 +23,16 @@ export default async function NewRoomPage() {
         />
         <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">New room</h1>
         <p className="lede mt-3 max-w-md">
-          Name the night, pick places from the journal, invite usernames.
+          Name the night, pick places from the journal, invite usernames or groups.
         </p>
       </header>
       <NewRoomForm
         selfUsername={profile.username}
+        groups={groups.map((g) => ({
+          id: g.id,
+          name: g.name,
+          memberCount: g.members.length,
+        }))}
         places={placeRows.map(({ place, cityName }) => ({
           id: place.id,
           name: place.name,

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getUser, getProfile, getGuestVoterKey } from "@/lib/auth";
-import { getRoomBoard, joinRoomAsMember } from "../actions";
+import { getRoomBoard, joinRoomAsMember, listMyGroups } from "../actions";
 import { RoomBoard } from "./board";
 
 type PageProps = { params: Promise<{ code: string }> };
@@ -29,6 +29,14 @@ export default async function RoomPage({ params }: PageProps) {
   const isHost = user?.id === board.room.hostUserId;
   const voterKey = user?.id ?? guestKey;
   const showVoters = board.room.showVoters;
+  const groups =
+    isHost && user
+      ? (await listMyGroups(user.id)).map((g) => ({
+          id: g.id,
+          name: g.name,
+          memberCount: g.members.length,
+        }))
+      : [];
 
   const mySelected = new Set<number>();
   if (voterKey) {
@@ -106,6 +114,7 @@ export default async function RoomPage({ params }: PageProps) {
           displayName: m.profile?.displayName ?? "Member",
           role: m.member.role,
         }))}
+        groups={groups}
         displayNameHint={profile?.displayName ?? ""}
         title={board.room.title}
       />

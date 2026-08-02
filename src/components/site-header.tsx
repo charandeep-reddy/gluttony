@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Search, MapPin, Dices, Users, LayoutGrid } from "lucide-react";
+import { Search, MapPin, Dices, Users, LayoutGrid, UserRound } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
 import { AnimatedThemeToggler } from "@/components/ui/animated-theme-toggler";
 import { cn } from "@/lib/utils";
@@ -25,6 +25,7 @@ const togglerClass =
 
 export function SiteHeader() {
   const pathname = usePathname();
+  const profileActive = isActive(pathname, "/profile");
 
   return (
     <header className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur-xl">
@@ -53,6 +54,16 @@ export function SiteHeader() {
             })}
           </nav>
           <AnimatedThemeToggler className={togglerClass} duration={450} />
+          <Link
+            href="/profile"
+            className={cn(
+              togglerClass,
+              profileActive && "bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary",
+            )}
+            aria-label="Profile"
+          >
+            <UserRound className="size-4" />
+          </Link>
           <Link
             href="/search"
             className="inline-flex size-10 items-center justify-center rounded-full bg-secondary text-muted-foreground hover:text-foreground md:hidden"
@@ -90,6 +101,7 @@ export function MobileNav() {
               : href === "/places"
                 ? pathname.startsWith("/places") ||
                   pathname.startsWith("/admin") ||
+                  pathname.startsWith("/profile") ||
                   /^\/[^/]+$/.test(pathname)
                 : isActive(pathname, href);
           return (

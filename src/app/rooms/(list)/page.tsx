@@ -21,7 +21,11 @@ export default async function RoomsPage() {
     <main className="shell">
       <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="meta mb-2">@{profile.username}</p>
+          <p className="meta mb-2">
+            <Link href="/profile" className="hover:text-primary">
+              @{profile.username}
+            </Link>
+          </p>
           <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Rooms</h1>
           <p className="lede mt-3 max-w-md">
             Invite the crew when nobody can decide.

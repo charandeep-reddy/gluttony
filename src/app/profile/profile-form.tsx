@@ -1,0 +1,57 @@
+"use client";
+
+import { useActionState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import { Field, FieldInput, FormError } from "@/components/admin/fields";
+import { updateProfile, type ProfileActionState } from "./actions";
+
+const initial: ProfileActionState = {};
+
+export function ProfileForm({
+  username,
+  displayName,
+}: {
+  username: string;
+  displayName: string;
+}) {
+  const router = useRouter();
+  const [state, action, pending] = useActionState(updateProfile, initial);
+
+  useEffect(() => {
+    if (state.ok) router.refresh();
+  }, [state.ok, router]);
+
+  return (
+    <form action={action} className="space-y-5">
+      <Field label="Username">
+        <FieldInput
+          name="username"
+          required
+          minLength={3}
+          maxLength={20}
+          pattern="[a-z0-9_]{3,20}"
+          className="font-mono lowercase"
+          defaultValue={username}
+          key={`username-${username}`}
+        />
+      </Field>
+      <Field label="Display name">
+        <FieldInput
+          name="displayName"
+          maxLength={40}
+          defaultValue={displayName}
+          key={`display-${displayName}`}
+          placeholder="How you show up in rooms"
+        />
+      </Field>
+      <FormError message={state.error} />
+      {state.ok && !state.error && (
+        <p className="text-sm text-muted-foreground">Saved.</p>
+      )}
+      <Button type="submit" disabled={pending}>
+        {pending ? "Saving…" : "Save profile"}
+      </Button>
+    </form>
+  );
+}

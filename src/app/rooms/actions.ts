@@ -6,6 +6,8 @@ import { db } from "@/db/client";
 import { getPlacesForPicker } from "@/db/queries";
 import {
   cities,
+  inviteGroupMembers,
+  inviteGroups,
   places,
   pollMembers,
   pollOptions,
@@ -20,13 +22,40 @@ import {
   requireUser,
   resolveVoter,
 } from "@/lib/auth";
+import { listMyGroups } from "@/app/profile/actions";
 
 export type RoomActionState = {
   error?: string;
   ok?: boolean;
   voterKey?: string;
   member?: { username: string; displayName: string; role: string };
+  members?: { username: string; displayName: string; role: string }[];
+  invitedCount?: number;
 };
+
+async function memberUserIdsFromOwnedGroups(
+  ownerUserId: string,
+  groupIds: number[],
+): Promise<string[]> {
+  const uniqueIds = [...new Set(groupIds.filter((n) => Number.isInteger(n) && n > 0))];
+  if (uniqueIds.length === 0) return [];
+
+  const owned = await db
+    .select({ id: inviteGroups.id })
+    .from(inviteGroups)
+    .where(
+      and(eq(inviteGroups.ownerUserId, ownerUserId), inArray(inviteGroups.id, uniqueIds)),
+    );
+  if (owned.length === 0) return [];
+
+  const ownedIds = owned.map((g) => g.id);
+  const rows = await db
+    .select({ memberUserId: inviteGroupMembers.memberUserId })
+    .from(inviteGroupMembers)
+    .where(inArray(inviteGroupMembers.groupId, ownedIds));
+
+  return [...new Set(rows.map((r) => r.memberUserId))];
+}
 
 
 function roomCode(): string {
@@ -50,6 +79,10 @@ export async function createRoom(
     .split(/[\s,]+/)
     .map(normalizeUsername)
     .filter(Boolean);
+  const groupIds = formData
+    .getAll("groupIds")
+    .map((v) => Number(v))
+    .filter((n) => Number.isInteger(n) && n > 0);
   const showVoters = formData.get("showVoters") === "1";
 
   if (!title) return { error: "Give the room a title." };
@@ -101,6 +134,8 @@ export async function createRoom(
       })),
     );
 
+    const inviteUserIds = new Set<string>();
+
     const inviteUsernames = [...new Set(inviteNames)].filter(
       (username) => username !== profile.username,
     );
@@ -109,18 +144,27 @@ export async function createRoom(
         .select()
         .from(profiles)
         .where(inArray(profiles.username, inviteUsernames));
-      if (invitees.length > 0) {
-        await db
-          .insert(pollMembers)
-          .values(
-            invitees.map((invitee) => ({
-              roomId: room.id,
-              userId: invitee.userId,
-              role: "member" as const,
-            })),
-          )
-          .onConflictDoNothing();
+      for (const invitee of invitees) {
+        if (invitee.userId !== user.id) inviteUserIds.add(invitee.userId);
       }
+    }
+
+    const fromGroups = await memberUserIdsFromOwnedGroups(user.id, groupIds);
+    for (const id of fromGroups) {
+      if (id !== user.id) inviteUserIds.add(id);
+    }
+
+    if (inviteUserIds.size > 0) {
+      await db
+        .insert(pollMembers)
+        .values(
+          [...inviteUserIds].map((userId) => ({
+            roomId: room.id,
+            userId,
+            role: "member" as const,
+          })),
+        )
+        .onConflictDoNothing();
     }
 
     redirect(`/rooms/${room.code}`);
@@ -171,6 +215,60 @@ export async function inviteByUsername(
     },
   };
 }
+
+export async function inviteGroup(
+  _prev: RoomActionState,
+  formData: FormData,
+): Promise<RoomActionState> {
+  const { user } = await requireProfile();
+  const code = String(formData.get("code") ?? "").trim();
+  const groupId = Number(formData.get("groupId"));
+
+  if (!code || !Number.isInteger(groupId) || groupId <= 0) {
+    return { error: "Pick a group." };
+  }
+
+  const [room] = await db.select().from(pollRooms).where(eq(pollRooms.code, code)).limit(1);
+  if (!room) return { error: "Room not found." };
+  if (room.hostUserId !== user.id) return { error: "Only the host can invite." };
+  if (room.status !== "open") return { error: "Room is closed." };
+
+  const memberIds = await memberUserIdsFromOwnedGroups(user.id, [groupId]);
+  const inviteIds = memberIds.filter((id) => id !== user.id);
+  if (inviteIds.length === 0) return { error: "That group has no members to invite." };
+
+  await db
+    .insert(pollMembers)
+    .values(
+      inviteIds.map((userId) => ({
+        roomId: room.id,
+        userId,
+        role: "member" as const,
+      })),
+    )
+    .onConflictDoNothing();
+
+  const invited = await db
+    .select({
+      username: profiles.username,
+      displayName: profiles.displayName,
+    })
+    .from(profiles)
+    .where(inArray(profiles.userId, inviteIds))
+    .orderBy(asc(profiles.username));
+
+  return {
+    ok: true,
+    invitedCount: invited.length,
+    members: invited.map((m) => ({
+      username: m.username,
+      displayName: m.displayName,
+      role: "member",
+    })),
+  };
+}
+
+export { listMyGroups };
 
 export async function castVote(
   _prev: RoomActionState,

@@ -150,3 +150,40 @@ export const pollVotes = pgTable(
     index("poll_votes_option_id_idx").on(table.optionId),
   ],
 );
+
+export const inviteGroups = pgTable(
+  "invite_groups",
+  {
+    id: serial("id").primaryKey(),
+    ownerUserId: text("owner_user_id")
+      .references(() => profiles.userId, { onDelete: "cascade" })
+      .notNull(),
+    name: text("name").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("invite_groups_owner_name_unique").on(table.ownerUserId, table.name),
+    index("invite_groups_owner_user_id_idx").on(table.ownerUserId),
+  ],
+);
+
+export const inviteGroupMembers = pgTable(
+  "invite_group_members",
+  {
+    id: serial("id").primaryKey(),
+    groupId: integer("group_id")
+      .references(() => inviteGroups.id, { onDelete: "cascade" })
+      .notNull(),
+    memberUserId: text("member_user_id")
+      .references(() => profiles.userId, { onDelete: "cascade" })
+      .notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("invite_group_members_group_member_unique").on(
+      table.groupId,
+      table.memberUserId,
+    ),
+    index("invite_group_members_member_user_id_idx").on(table.memberUserId),
+  ],
+);

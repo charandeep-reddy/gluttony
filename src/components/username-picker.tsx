@@ -20,6 +20,8 @@ type UsernamePickerProps = {
   name?: string;
   /** Usernames to hide from results (self, existing members). */
   exclude?: string[];
+  /** Pre-selected usernames (multi mode). */
+  defaultSelected?: string[];
   /** multi = chips for form submit; single = pick triggers onPick. */
   mode?: "multi" | "single";
   onPick?: (username: string) => void;
@@ -31,6 +33,7 @@ type UsernamePickerProps = {
 export function UsernamePicker({
   name,
   exclude = [],
+  defaultSelected = [],
   mode = "multi",
   onPick,
   placeholder = "Search by username",
@@ -42,7 +45,9 @@ export function UsernamePicker({
   const inputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<string[]>([]);
+  const [selected, setSelected] = useState<string[]>(() =>
+    [...new Set(defaultSelected.map((u) => u.toLowerCase()).filter(Boolean))],
+  );
   const [hits, setHits] = useState<ProfileHit[]>([]);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);

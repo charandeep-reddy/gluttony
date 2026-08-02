@@ -1,0 +1,33 @@
+import { requireProfile } from "@/lib/auth";
+import { PathCrumbs } from "@/components/path-crumbs";
+import { listMyGroups } from "./actions";
+import { ProfileForm } from "./profile-form";
+import { GroupsSection } from "./groups";
+
+export const metadata = { title: "Profile — Gluttony" };
+
+export default async function ProfilePage() {
+  const { user, profile } = await requireProfile();
+  const groups = await listMyGroups(user.id);
+
+  return (
+    <main className="shell max-w-3xl">
+      <header className="mb-8">
+        <PathCrumbs items={[{ label: "Profile" }]} />
+        <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Profile</h1>
+        <p className="lede mt-3 max-w-md">
+          Update how you show up, and keep invite groups ready for rooms.
+        </p>
+      </header>
+
+      <div className="space-y-12">
+        <section className="space-y-5">
+          <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">Identity</h2>
+          <ProfileForm username={profile.username} displayName={profile.displayName} />
+        </section>
+
+        <GroupsSection groups={groups} selfUsername={profile.username} />
+      </div>
+    </main>
+  );
+}

@@ -34,9 +34,10 @@ export async function updateSession(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const isAdmin = path === "/admin" || path.startsWith("/admin/");
   const isRoomsList = path === "/rooms" || path === "/rooms/new" || path.startsWith("/rooms/new/");
+  const isProfile = path === "/profile" || path.startsWith("/profile/");
   const isOnboarding = path.startsWith("/onboarding");
 
-  if ((isAdmin || isRoomsList || isOnboarding) && !user) {
+  if ((isAdmin || isRoomsList || isProfile || isOnboarding) && !user) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.searchParams.set("next", path);
