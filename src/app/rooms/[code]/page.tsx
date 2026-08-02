@@ -1,0 +1,88 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getUser, getProfile, getGuestVoterKey } from "@/lib/auth";
+import { getRoomBoard, joinRoomAsMember } from "../actions";
+import { RoomBoard } from "./board";
+
+type PageProps = { params: Promise<{ code: string }> };
+
+export async function generateMetadata({ params }: PageProps) {
+  const { code } = await params;
+  const board = await getRoomBoard(code);
+  return { title: board ? `${board.room.title} — Room` : "Room not found" };
+}
+
+export default async function RoomPage({ params }: PageProps) {
+  const { code } = await params;
+  const board = await getRoomBoard(code);
+  if (!board) notFound();
+
+  const user = await getUser();
+  if (user) {
+    await joinRoomAsMember(code);
+  }
+
+  const profile = user ? await getProfile(user.id) : null;
+  const isHost = user?.id === board.room.hostUserId;
+  const voterKey = user?.id ?? (await getGuestVoterKey());
+
+  const myVotes: Record<number, number> = {};
+  if (voterKey) {
+    for (const v of board.votes) {
+      if (v.voterKey === voterKey) myVotes[v.optionId] = v.value;
+    }
+  }
+
+  const sorted = [...board.options].sort(
+    (a, b) => Number(b.score) - Number(a.score) || a.option.sortOrder - b.option.sortOrder,
+  );
+  const topScore = sorted.length ? Number(sorted[0]!.score) : 0;
+  const winnerId =
+    board.room.status === "closed" && topScore !== 0
+      ? (sorted.find((o) => Number(o.score) === topScore)?.option.id ?? null)
+      : null;
+
+  return (
+    <main className="shell">
+      <header className="border-b-2 border-foreground pb-6">
+        <nav className="crumb mb-3">
+          <Link href="/rooms">Rooms</Link>
+          <span className="mx-2 text-border">/</span>
+          <span className="text-foreground">{board.room.code}</span>
+        </nav>
+        <p className="meta mb-2">
+          {board.room.status}
+          {board.hostProfile ? ` · host @${board.hostProfile.username}` : ""}
+        </p>
+        <h1 className="text-4xl sm:text-5xl">{board.room.title}</h1>
+        <p className="lede mt-4 max-w-md">
+          Upvote or downvote each place. Scores update live for everyone in the room.
+        </p>
+      </header>
+
+      <RoomBoard
+        code={board.room.code}
+        status={board.room.status}
+        isHost={isHost}
+        isSignedIn={!!user}
+        guestNeedsName={!user}
+        options={board.options.map((o) => ({
+          optionId: o.option.id,
+          placeName: o.place.name,
+          placeImage: o.place.image,
+          cityName: o.city.name,
+          address: o.place.address,
+          score: Number(o.score),
+          myVote: myVotes[o.option.id] ?? 0,
+          isWinner: winnerId === o.option.id,
+        }))}
+        members={board.members.map((m) => ({
+          username: m.profile?.username ?? "member",
+          displayName: m.profile?.displayName ?? "Member",
+          role: m.member.role,
+        }))}
+        displayNameHint={profile?.displayName ?? ""}
+      />
+    </main>
+  );
+}

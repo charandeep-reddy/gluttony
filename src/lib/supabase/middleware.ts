@@ -27,15 +27,16 @@ export async function updateSession(request: NextRequest) {
     },
   );
 
-  // Do not run code between createServerClient and getUser().
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
   const path = request.nextUrl.pathname;
   const isAdmin = path === "/admin" || path.startsWith("/admin/");
+  const isRoomsList = path === "/rooms" || path === "/rooms/new" || path.startsWith("/rooms/new/");
+  const isOnboarding = path.startsWith("/onboarding");
 
-  if (isAdmin && !user) {
+  if ((isAdmin || isRoomsList || isOnboarding) && !user) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.searchParams.set("next", path);
@@ -44,7 +45,8 @@ export async function updateSession(request: NextRequest) {
 
   if (path === "/login" && user) {
     const url = request.nextUrl.clone();
-    url.pathname = "/admin";
+    const next = request.nextUrl.searchParams.get("next");
+    url.pathname = next?.startsWith("/") ? next : "/rooms";
     url.search = "";
     return NextResponse.redirect(url);
   }

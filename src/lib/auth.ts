@@ -1,6 +1,20 @@
+import { eq } from "drizzle-orm";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
+import { db } from "@/db/client";
+import { profiles } from "@/db/schema";
 import { createClient } from "@/lib/supabase/server";
+
+const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
+
+export function normalizeUsername(raw: string): string {
+  return raw.trim().toLowerCase();
+}
+
+export function isValidUsername(username: string): boolean {
+  return USERNAME_RE.test(username);
+}
 
 function adminEmails(): string[] {
   return (process.env.ADMIN_EMAILS ?? "")
@@ -28,6 +42,18 @@ export async function requireUser(): Promise<User> {
   return user;
 }
 
+export async function getProfile(userId: string) {
+  const [row] = await db.select().from(profiles).where(eq(profiles.userId, userId)).limit(1);
+  return row ?? null;
+}
+
+export async function requireProfile() {
+  const user = await requireUser();
+  const profile = await getProfile(user.id);
+  if (!profile) redirect("/onboarding/username");
+  return { user, profile };
+}
+
 export async function canDelete(user?: User | null): Promise<boolean> {
   const u = user === undefined ? await getUser() : user;
   return isAdminEmail(u?.email);
@@ -39,4 +65,45 @@ export async function requireAdminEmail(): Promise<User> {
     throw new Error("Only admin emails can delete.");
   }
   return user;
+}
+
+const GUEST_COOKIE = "poll_voter";
+
+export async function getGuestVoterKey(): Promise<string | null> {
+  const jar = await cookies();
+  const existing = jar.get(GUEST_COOKIE)?.value;
+  if (existing && existing.length >= 8) return existing;
+  return null;
+}
+
+export async function getOrCreateGuestVoterKey(): Promise<string> {
+  const existing = await getGuestVoterKey();
+  if (existing) return existing;
+  const key = crypto.randomUUID();
+  const jar = await cookies();
+  jar.set(GUEST_COOKIE, key, {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 365,
+  });
+  return key;
+}
+
+export async function resolveVoter(): Promise<{
+  voterKey: string;
+  displayName: string;
+  userId: string | null;
+}> {
+  const user = await getUser();
+  if (user) {
+    const profile = await getProfile(user.id);
+    return {
+      voterKey: user.id,
+      displayName: profile?.displayName ?? profile?.username ?? user.email ?? "Member",
+      userId: user.id,
+    };
+  }
+  const voterKey = await getOrCreateGuestVoterKey();
+  return { voterKey, displayName: "Guest", userId: null };
 }

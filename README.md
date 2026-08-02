@@ -1,10 +1,10 @@
 # Gluttony
 
-Personal food journal — places, visits, dishes.
+Personal food journal — places, visits, dishes — plus collaborative poll rooms.
 
 ## Setup
 
-1. Copy env vars (see `.env`):
+1. Env (see `.env.example`):
 
 ```bash
 DATABASE_URL=postgresql://...
@@ -13,42 +13,28 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 ADMIN_EMAILS=you@example.com
 ```
 
-`ADMIN_EMAILS` is a comma-separated list. Any signed-in Supabase user can post; only listed emails can delete.
+`ADMIN_EMAILS`: only those emails can delete journal entries. Any signed-in user can post and host rooms.
 
-2. Create an Auth user in the Supabase dashboard (Authentication → Users → Add user).
+2. Supabase Auth: enable **Email** signup (Authentication → Providers).
 
-3. Create a public Storage bucket named `images`:
-   - Public bucket
-   - Policy: `SELECT` for everyone (or public read)
-   - Policy: `INSERT` for `authenticated`
+3. Storage bucket `images` (public read, authenticated insert) — see earlier SQL in git history / dashboard.
 
-Example policies:
+4. Realtime: migration `0006_poll_rooms.sql` adds `poll_votes` / `poll_options` to `supabase_realtime`. Confirm in Dashboard → Database → Publications.
 
-```sql
-insert into storage.buckets (id, name, public)
-values ('images', 'images', true)
-on conflict (id) do update set public = true;
-
-create policy "Public read images"
-on storage.objects for select
-using (bucket_id = 'images');
-
-create policy "Authenticated upload images"
-on storage.objects for insert
-to authenticated
-with check (bucket_id = 'images');
-```
-
-4. Run the app:
+5. Apply migrations / run seed as needed, then:
 
 ```bash
 npm install
 npm run dev
 ```
 
-## Admin
+## Features
 
-- Login: `/login`
-- Desk: `/admin`
-- Log visit: `/admin/visit/new`
-- Create city / place / dish under `/admin/.../new`
+- Journal: cities, places, visits, dishes (`/admin` desk)
+- Random picker: `/pick`
+- Poll rooms: `/rooms` — create room, invite by **username**, share link, upvote/downvote places, live scores
+
+## Accounts
+
+- `/login` — sign in or sign up
+- `/onboarding/username` — claim a unique username for invites
