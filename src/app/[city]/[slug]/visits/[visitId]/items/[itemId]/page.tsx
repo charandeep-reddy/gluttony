@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -8,6 +7,7 @@ import {
   getVisitById,
 } from "@/db/queries";
 import { placeHref, visitHref } from "@/lib/links";
+import { MediaImage } from "@/components/media-image";
 import { Rating } from "@/components/rating";
 
 type PageProps = {
@@ -89,13 +89,7 @@ export default async function ItemPage({ params }: PageProps) {
 
       {item.image && (
         <div className="border-b border-border py-6">
-          <Image
-            src={item.image}
-            alt={item.name}
-            width={800}
-            height={500}
-            className="aspect-[16/10] w-full border border-border object-cover"
-          />
+          <MediaImage src={item.image} alt={item.name} />
         </div>
       )}
 

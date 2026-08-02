@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCityBySlug, getPlaceByCityIdSlug, getItemsByVisit, getVisitById } from "@/db/queries";
 import { itemHref, placeHref } from "@/lib/links";
+import { MediaImage } from "@/components/media-image";
 import { Rating } from "@/components/rating";
 
 type PageProps = { params: Promise<{ city: string; slug: string; visitId: string }> };
@@ -78,7 +79,8 @@ export default async function VisitPage({ params }: PageProps) {
                   href={itemHref(city.slug, place.slug, visit.id, item.id)}
                   className="row group"
                 >
-                  <div className="min-w-0">
+                  {item.image && <MediaImage src={item.image} alt={item.name} variant="thumb" />}
+                  <div className="min-w-0 flex-1">
                     <p className="truncate text-base group-hover:text-primary sm:text-lg">{item.name}</p>
                     <p className="meta mt-1">
                       {item.price != null ? (

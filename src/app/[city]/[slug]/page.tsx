@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCityBySlug, getPlaceByCityIdSlug, getPlaceRating, getVisitsByPlace } from "@/db/queries";
 import { placeItemsHref, visitHref } from "@/lib/links";
+import { MediaImage } from "@/components/media-image";
 import { Rating } from "@/components/rating";
 
 type PageProps = { params: Promise<{ city: string; slug: string }> };
@@ -71,6 +72,12 @@ export default async function PlacePage({ params }: PageProps) {
           </Link>
         </div>
       </header>
+
+      {place.image && (
+        <div className="border-b border-border py-6">
+          <MediaImage src={place.image} alt={place.name} />
+        </div>
+      )}
 
       <section className="pt-8">
         <div className="mb-3 flex items-baseline justify-between">

@@ -4,6 +4,7 @@ import { db } from "@/db/client";
 import { cities, places, visits } from "@/db/schema";
 import { getPlaceRatings } from "@/db/queries";
 import { placeHref } from "@/lib/links";
+import { MediaImage } from "@/components/media-image";
 import { Rating } from "@/components/rating";
 
 export const revalidate = 60;
@@ -65,7 +66,10 @@ export default async function PlacesPage() {
                         href={placeHref(cityPlaces[0].citySlug, place.slug)}
                         className="row group"
                       >
-                        <div className="min-w-0">
+                        {place.image && (
+                          <MediaImage src={place.image} alt={place.name} variant="thumb" />
+                        )}
+                        <div className="min-w-0 flex-1">
                           <p className="truncate text-base group-hover:text-primary sm:text-lg">
                             {place.name}
                           </p>

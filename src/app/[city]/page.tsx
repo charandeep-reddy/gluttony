@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCityBySlug, getPlaceRatings, getPlacesByCity } from "@/db/queries";
 import { placeHref } from "@/lib/links";
+import { MediaImage } from "@/components/media-image";
 import { Rating } from "@/components/rating";
 
 type PageProps = { params: Promise<{ city: string }> };
@@ -48,7 +49,10 @@ export default async function CityPage({ params }: PageProps) {
             return (
               <li key={place.id}>
                 <Link href={placeHref(city.slug, place.slug)} className="row group">
-                  <div className="flex min-w-0 gap-3 sm:gap-4">
+                  {place.image && (
+                    <MediaImage src={place.image} alt={place.name} variant="thumb" />
+                  )}
+                  <div className="flex min-w-0 flex-1 gap-3 sm:gap-4">
                     <span className="meta w-6 shrink-0 pt-1 tabular-nums">
                       {String(i + 1).padStart(2, "0")}
                     </span>
