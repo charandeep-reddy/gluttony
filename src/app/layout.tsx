@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans, Newsreader } from "next/font/google";
+import { Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import "./globals.css";
 
@@ -36,7 +37,11 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             <Link href="/" className="font-heading text-[1.65rem] leading-none tracking-tight">
               Gluttony
             </Link>
-            <nav className="flex items-center gap-5 font-mono text-[11px] uppercase tracking-[0.16em]">
+            <nav className="flex items-center gap-4 font-mono text-[11px] uppercase tracking-[0.16em] sm:gap-5">
+              <Link href="/search" className="flex items-center gap-1 hover:text-primary">
+                <Search className="h-3 w-3" />
+                Search
+              </Link>
               <Link href="/places" prefetch={false} className="hover:text-primary">
                 Places
               </Link>
