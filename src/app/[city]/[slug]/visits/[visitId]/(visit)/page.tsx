@@ -85,7 +85,7 @@ export default async function VisitPage({ params }: PageProps) {
         {visitItems.length === 0 ? (
           <EmptyState title="No dishes on this visit" description="Add what you ordered from the desk." />
         ) : (
-          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+          <ul className="grid grid-cols-2 gap-3 sm:gap-4">
             {visitItems.map((item) => (
               <li key={item.id} className="min-w-0">
                 <Link
@@ -108,12 +108,12 @@ export default async function VisitPage({ params }: PageProps) {
                   )}
                   <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-3 sm:gap-2 sm:p-4">
                     <div className="flex min-w-0 items-start justify-between gap-1.5">
-                      <p className="line-clamp-2 min-w-0 font-heading text-base font-semibold leading-snug group-hover:text-primary sm:text-lg">
+                      <p className="line-clamp-2 min-w-0 font-heading text-sm font-semibold leading-snug group-hover:text-primary sm:line-clamp-1 sm:text-lg sm:leading-normal">
                         {item.name}
                       </p>
                       <Rating value={item.rating} size="compact" />
                     </div>
-                    {item.price != null && <span className="chip w-fit">₹{item.price}</span>}
+                    {item.price != null && <span className="chip w-fit text-[10px] sm:text-xs">₹{item.price}</span>}
                     {item.review && (
                       <p className="line-clamp-2 text-xs leading-5 text-muted-foreground sm:text-sm sm:leading-6">
                         {item.review}

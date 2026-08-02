@@ -51,7 +51,7 @@ export default async function CityPage({ params }: PageProps) {
           action={{ href: "/admin/places/new", label: "Add a place" }}
         />
       ) : (
-        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+        <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
           {rows.map(({ place, visitCount, rating }) => (
             <li key={place.id} className="min-w-0">
               <Link href={placeHref(city.slug, place.slug)} className="tile tile-lift group flex h-full flex-col overflow-hidden">
@@ -67,20 +67,14 @@ export default async function CityPage({ params }: PageProps) {
                 )}
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-3 sm:gap-2 sm:p-4">
                   <div className="flex min-w-0 items-start justify-between gap-1.5">
-                    <p className="line-clamp-2 min-w-0 font-heading text-base font-semibold leading-snug group-hover:text-primary sm:text-lg sm:leading-tight">
+                    <p className="line-clamp-2 min-w-0 font-heading text-sm font-semibold leading-snug group-hover:text-primary sm:line-clamp-1 sm:text-lg sm:leading-tight">
                       {place.name}
                     </p>
                     {rating.overall != null && <Rating value={rating.overall} size="compact" />}
                   </div>
-                  <p className="line-clamp-1 text-sm text-muted-foreground">{place.address}</p>
-                  <p className="meta mt-auto pt-1">
+                  <p className="line-clamp-1 text-xs text-muted-foreground sm:text-sm">{place.address}</p>
+                  <p className="meta mt-auto pt-0.5">
                     {Number(visitCount)} {Number(visitCount) === 1 ? "visit" : "visits"}
-                    {rating.overall != null && (
-                      <>
-                        {" · "}
-                        <span className="tabular-nums">{rating.overall}</span>
-                      </>
-                    )}
                   </p>
                 </div>
               </Link>
