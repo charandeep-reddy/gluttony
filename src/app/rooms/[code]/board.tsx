@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import { Copy, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MediaImage } from "@/components/media-image";
@@ -52,7 +53,15 @@ type VoteChangePayload = {
   }>;
 };
 
+type BroadcastVote = {
+  optionId: number | null;
+  voterKey: string;
+  displayName: string;
+  action: "set" | "clear";
+};
+
 const GUEST_KEY_STORAGE = "poll_voter_client";
+const VOTE_DEBOUNCE_MS = 60;
 
 function readGuestKey(): string {
   try {
@@ -76,8 +85,46 @@ function withVoter(voters: VoterEntry[], entry: VoterEntry) {
   return next;
 }
 
+function applyRemoteVote(prev: OptionRow[], payload: BroadcastVote): OptionRow[] {
+  const entry: VoterEntry = {
+    voterKey: payload.voterKey,
+    displayName: payload.displayName.trim() || "Voter",
+  };
+
+  if (payload.action === "clear") {
+    return prev.map((opt) => {
+      if (!opt.voters.some((v) => v.voterKey === entry.voterKey)) return opt;
+      return {
+        ...opt,
+        voters: withoutVoter(opt.voters, entry.voterKey),
+        votes: Math.max(0, opt.votes - 1),
+      };
+    });
+  }
+
+  if (payload.optionId == null) return prev;
+
+  return prev.map((opt) => {
+    if (opt.optionId === payload.optionId) {
+      if (opt.voters.some((v) => v.voterKey === entry.voterKey)) return opt;
+      return {
+        ...opt,
+        voters: withVoter(opt.voters, entry),
+        votes: opt.votes + 1,
+      };
+    }
+    if (!opt.voters.some((v) => v.voterKey === entry.voterKey)) return opt;
+    return {
+      ...opt,
+      voters: withoutVoter(opt.voters, entry.voterKey),
+      votes: Math.max(0, opt.votes - 1),
+    };
+  });
+}
+
 export function RoomBoard({
   code,
+  roomId,
   status,
   isHost,
   isSignedIn,
@@ -89,6 +136,7 @@ export function RoomBoard({
   displayNameHint,
 }: {
   code: string;
+  roomId: number;
   status: string;
   isHost: boolean;
   isSignedIn: boolean;
@@ -107,9 +155,22 @@ export function RoomBoard({
   const [copied, setCopied] = useState(false);
   const [invitePending, startInvite] = useTransition();
   const [voterKey, setVoterKey] = useState(initialVoterKey ?? "");
-  const votingRef = useRef(false);
+
   const voterKeyRef = useRef(voterKey);
   const optionIdsRef = useRef(new Set(initialOptions.map((o) => o.optionId)));
+  const optionsRef = useRef(initialOptions);
+  const channelRef = useRef<RealtimeChannel | null>(null);
+  const voteSeqRef = useRef(0);
+  const pendingIntentRef = useRef<{
+    seq: number;
+    optionId: number | null;
+    clear: boolean;
+    key: string;
+    name: string;
+    snapshot: OptionRow[];
+  } | null>(null);
+  const flushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const writingRef = useRef(false);
   const open = status === "open";
 
   useEffect(() => {
@@ -133,7 +194,9 @@ export function RoomBoard({
 
   useEffect(() => {
     optionIdsRef.current = new Set(initialOptions.map((o) => o.optionId));
-    if (votingRef.current) return;
+    // Don't clobber an in-flight optimistic vote.
+    if (pendingIntentRef.current) return;
+    optionsRef.current = initialOptions;
     setOptions(initialOptions);
   }, [initialOptions]);
 
@@ -144,6 +207,14 @@ export function RoomBoard({
   useEffect(() => {
     const supabase = createClient();
 
+    const patchOptions = (fn: (prev: OptionRow[]) => OptionRow[]) => {
+      setOptions((prev) => {
+        const next = fn(prev);
+        optionsRef.current = next;
+        return next;
+      });
+    };
+
     const onVoteChange = (payload: VoteChangePayload) => {
       const mine = voterKeyRef.current;
       if (payload.eventType === "INSERT") {
@@ -151,27 +222,12 @@ export function RoomBoard({
         if (!row?.option_id || !row.voter_key) return;
         if (mine && row.voter_key === mine) return;
         if (!optionIdsRef.current.has(row.option_id)) return;
-        const entry: VoterEntry = {
-          voterKey: row.voter_key,
-          displayName: row.display_name?.trim() || "Voter",
-        };
-        setOptions((prev) =>
-          prev.map((opt) => {
-            if (opt.optionId !== row.option_id) {
-              // Single-choice: drop this voter from any other option if present.
-              if (!opt.voters.some((v) => v.voterKey === entry.voterKey)) return opt;
-              return {
-                ...opt,
-                voters: withoutVoter(opt.voters, entry.voterKey),
-                votes: Math.max(0, opt.votes - 1),
-              };
-            }
-            if (opt.voters.some((v) => v.voterKey === entry.voterKey)) return opt;
-            return {
-              ...opt,
-              voters: withVoter(opt.voters, entry),
-              votes: opt.votes + 1,
-            };
+        patchOptions((prev) =>
+          applyRemoteVote(prev, {
+            optionId: row.option_id!,
+            voterKey: row.voter_key!,
+            displayName: row.display_name?.trim() || "Voter",
+            action: "set",
           }),
         );
         return;
@@ -181,7 +237,9 @@ export function RoomBoard({
         if (!row?.option_id || !row.voter_key) return;
         if (mine && row.voter_key === mine) return;
         if (!optionIdsRef.current.has(row.option_id)) return;
-        setOptions((prev) =>
+        // Option-scoped: a move emits DELETE then INSERT; broadcast may already
+        // have relocated the voter, so only touch this option_id.
+        patchOptions((prev) =>
           prev.map((opt) => {
             if (opt.optionId !== row.option_id) return opt;
             if (!opt.voters.some((v) => v.voterKey === row.voter_key)) return opt;
@@ -204,47 +262,61 @@ export function RoomBoard({
           next.voter_key &&
           prevRow.option_id !== next.option_id
         ) {
-          const entry: VoterEntry = {
-            voterKey: next.voter_key,
-            displayName: next.display_name?.trim() || "Voter",
-          };
-          setOptions((prev) =>
-            prev.map((opt) => {
-              if (opt.optionId === prevRow.option_id) {
-                return {
-                  ...opt,
-                  voters: withoutVoter(opt.voters, entry.voterKey),
-                  votes: Math.max(0, opt.votes - 1),
-                };
-              }
-              if (opt.optionId === next.option_id) {
-                if (opt.voters.some((v) => v.voterKey === entry.voterKey)) return opt;
-                return {
-                  ...opt,
-                  voters: withVoter(opt.voters, entry),
-                  votes: opt.votes + 1,
-                };
-              }
-              return opt;
+          patchOptions((prev) =>
+            applyRemoteVote(prev, {
+              optionId: next.option_id!,
+              voterKey: next.voter_key!,
+              displayName: next.display_name?.trim() || "Voter",
+              action: "set",
             }),
           );
         }
       }
     };
 
-    const channel = supabase
-      .channel(`room-${code}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "poll_votes" },
-        onVoteChange,
-      )
-      .subscribe();
+    const onBroadcast = (msg: { payload?: BroadcastVote }) => {
+      const payload = msg.payload;
+      if (!payload?.voterKey) return;
+      if (voterKeyRef.current && payload.voterKey === voterKeyRef.current) return;
+      if (payload.action === "set" && payload.optionId != null) {
+        if (!optionIdsRef.current.has(payload.optionId)) return;
+      }
+      patchOptions((prev) => applyRemoteVote(prev, payload));
+    };
+
+    const channel = supabase.channel(`room-${code}`);
+    // supabase-js overload resolution fails for "broadcast" with a typed callback.
+    (channel as RealtimeChannel).on(
+      "broadcast" as "broadcast",
+      { event: "vote" },
+      ((msg: { payload?: BroadcastVote }) => {
+        onBroadcast(msg);
+      }) as (payload: {
+        type: "broadcast";
+        event: string;
+        [key: string]: unknown;
+      }) => void,
+    );
+    channel.on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "poll_votes" },
+      onVoteChange,
+    );
+    channel.subscribe();
+
+    channelRef.current = channel;
 
     return () => {
+      channelRef.current = null;
       void supabase.removeChannel(channel);
     };
   }, [code]);
+
+  useEffect(() => {
+    return () => {
+      if (flushTimerRef.current) clearTimeout(flushTimerRef.current);
+    };
+  }, []);
 
   const totalVotes = useMemo(
     () => options.reduce((sum, o) => sum + o.votes, 0),
@@ -269,8 +341,73 @@ export function RoomBoard({
     return Math.round((votes / totalVotes) * 100);
   };
 
+  const flushVote = () => {
+    if (writingRef.current) return;
+    const intent = pendingIntentRef.current;
+    if (!intent) return;
+
+    const { seq, optionId, clear, key, name, snapshot } = intent;
+    writingRef.current = true;
+
+    void (async () => {
+      try {
+        const fd = new FormData();
+        fd.set("roomId", String(roomId));
+        fd.set("voterKey", key);
+        fd.set("displayName", name);
+        if (clear) {
+          fd.set("clear", "1");
+          fd.set("optionId", "0");
+        } else {
+          fd.set("optionId", String(optionId));
+        }
+
+        const res: RoomActionState = await castVote({}, fd);
+
+        // Stale response — a newer tap already owns the UI.
+        if (pendingIntentRef.current?.seq !== seq) return;
+
+        if (res.error) {
+          optionsRef.current = snapshot;
+          setOptions(snapshot);
+          setInviteMsg(res.error);
+          pendingIntentRef.current = null;
+          return;
+        }
+
+        if (res.voterKey) setVoterKey(res.voterKey);
+        pendingIntentRef.current = null;
+
+        void channelRef.current?.send({
+          type: "broadcast",
+          event: "vote",
+          payload: {
+            optionId: clear ? null : optionId,
+            voterKey: res.voterKey ?? key,
+            displayName: name,
+            action: clear ? "clear" : "set",
+          } satisfies BroadcastVote,
+        });
+      } finally {
+        writingRef.current = false;
+        // Coalesced taps while we were writing — sync the latest intent.
+        if (pendingIntentRef.current && pendingIntentRef.current.seq !== seq) {
+          scheduleFlush();
+        }
+      }
+    })();
+  };
+
+  const scheduleFlush = () => {
+    if (flushTimerRef.current) clearTimeout(flushTimerRef.current);
+    flushTimerRef.current = setTimeout(() => {
+      flushTimerRef.current = null;
+      flushVote();
+    }, VOTE_DEBOUNCE_MS);
+  };
+
   const vote = (optionId: number) => {
-    if (!open || votingRef.current) return;
+    if (!open) return;
     if (guestNeedsName && !displayName.trim()) {
       setInviteMsg("Enter a display name to vote as a guest.");
       return;
@@ -284,61 +421,66 @@ export function RoomBoard({
       : displayNameHint.trim() || "You";
     const myEntry: VoterEntry = { voterKey: key, displayName: myName };
 
-    let snapshot: OptionRow[] | null = null;
-    setOptions((prev) => {
-      snapshot = prev;
-      const wasSelected = prev.find((o) => o.optionId === optionId)?.selected ?? false;
-      return prev.map((opt) => {
-        if (wasSelected) {
-          if (opt.optionId !== optionId) return opt;
-          return {
-            ...opt,
-            selected: false,
-            votes: Math.max(0, opt.votes - 1),
-            voters: withoutVoter(opt.voters, key),
-          };
-        }
-        if (opt.optionId === optionId) {
-          return {
-            ...opt,
-            selected: true,
-            votes: opt.votes + 1,
-            voters: withVoter(withoutVoter(opt.voters, key), myEntry),
-          };
-        }
-        if (opt.selected || opt.voters.some((v) => v.voterKey === key)) {
-          return {
-            ...opt,
-            selected: false,
-            votes: Math.max(0, opt.votes - 1),
-            voters: withoutVoter(opt.voters, key),
-          };
-        }
-        return opt;
-      });
-    });
-    setInviteMsg(null);
-    votingRef.current = true;
+    const seq = ++voteSeqRef.current;
+    const prev = optionsRef.current;
+    const snapshot = pendingIntentRef.current?.snapshot ?? prev;
+    const wasSelected = prev.find((o) => o.optionId === optionId)?.selected ?? false;
+    const clear = wasSelected;
 
-    void (async () => {
-      try {
-        const fd = new FormData();
-        fd.set("optionId", String(optionId));
-        if (guestNeedsName) {
-          fd.set("displayName", displayName.trim());
-          if (key) fd.set("voterKey", key);
-        }
-        const res: RoomActionState = await castVote({}, fd);
-        if (res.error) {
-          if (snapshot) setOptions(snapshot);
-          setInviteMsg(res.error);
-        } else if (res.voterKey) {
-          setVoterKey(res.voterKey);
-        }
-      } finally {
-        votingRef.current = false;
+    const next = prev.map((opt) => {
+      if (wasSelected) {
+        if (opt.optionId !== optionId) return opt;
+        return {
+          ...opt,
+          selected: false,
+          votes: Math.max(0, opt.votes - 1),
+          voters: withoutVoter(opt.voters, key),
+        };
       }
-    })();
+      if (opt.optionId === optionId) {
+        return {
+          ...opt,
+          selected: true,
+          votes: opt.votes + 1,
+          voters: withVoter(withoutVoter(opt.voters, key), myEntry),
+        };
+      }
+      if (opt.selected || opt.voters.some((v) => v.voterKey === key)) {
+        return {
+          ...opt,
+          selected: false,
+          votes: Math.max(0, opt.votes - 1),
+          voters: withoutVoter(opt.voters, key),
+        };
+      }
+      return opt;
+    });
+    optionsRef.current = next;
+    setOptions(next);
+
+    setInviteMsg(null);
+    pendingIntentRef.current = {
+      seq,
+      optionId: clear ? null : optionId,
+      clear,
+      key,
+      name: myName,
+      snapshot,
+    };
+
+    // Tell peers immediately (before server round-trip).
+    void channelRef.current?.send({
+      type: "broadcast",
+      event: "vote",
+      payload: {
+        optionId: clear ? null : optionId,
+        voterKey: key,
+        displayName: myName,
+        action: clear ? "clear" : "set",
+      } satisfies BroadcastVote,
+    });
+
+    scheduleFlush();
   };
 
   const copyLink = async () => {
@@ -446,7 +588,7 @@ export function RoomBoard({
                   disabled={!open}
                   onClick={() => vote(opt.optionId)}
                   className={cn(
-                    "row w-full items-center gap-3 px-3 text-left sm:px-4 disabled:opacity-60",
+                    "row w-full items-center gap-3 px-3 text-left transition-transform active:scale-[0.99] sm:px-4 disabled:opacity-60",
                     opt.selected && "bg-secondary/40",
                   )}
                 >

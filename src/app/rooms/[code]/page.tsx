@@ -74,6 +74,7 @@ export default async function RoomPage({ params }: PageProps) {
 
       <RoomBoard
         code={board.room.code}
+        roomId={board.room.id}
         status={board.room.status}
         isHost={isHost}
         isSignedIn={!!user}

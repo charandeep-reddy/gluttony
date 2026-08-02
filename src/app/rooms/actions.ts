@@ -176,60 +176,60 @@ export async function castVote(
   _prev: RoomActionState,
   formData: FormData,
 ): Promise<RoomActionState> {
+  const roomId = Number(formData.get("roomId"));
   const optionId = Number(formData.get("optionId"));
+  const clear = formData.get("clear") === "1";
   const guestName = String(formData.get("displayName") ?? "").trim();
   const preferredGuestKey = String(formData.get("voterKey") ?? "").trim();
 
-  if (!Number.isInteger(optionId)) return { error: "Invalid option." };
+  if (!Number.isInteger(roomId) || roomId <= 0) return { error: "Invalid room." };
+  if (!clear && (!Number.isInteger(optionId) || optionId <= 0)) {
+    return { error: "Invalid option." };
+  }
 
-  const [option] = await db
-    .select({
-      option: pollOptions,
-      room: pollRooms,
-    })
-    .from(pollOptions)
-    .innerJoin(pollRooms, eq(pollOptions.roomId, pollRooms.id))
-    .where(eq(pollOptions.id, optionId))
+  const [room] = await db
+    .select({ id: pollRooms.id, status: pollRooms.status })
+    .from(pollRooms)
+    .where(eq(pollRooms.id, roomId))
     .limit(1);
 
-  if (!option) return { error: "Option not found." };
-  if (option.room.status !== "open") return { error: "Voting is closed." };
+  if (!room) return { error: "Room not found." };
+  if (room.status !== "open") return { error: "Voting is closed." };
+
+  if (!clear) {
+    const [option] = await db
+      .select({ id: pollOptions.id })
+      .from(pollOptions)
+      .where(and(eq(pollOptions.id, optionId), eq(pollOptions.roomId, roomId)))
+      .limit(1);
+    if (!option) return { error: "Option not found." };
+  }
 
   const voter = await resolveVoter(preferredGuestKey || null);
   const displayName =
-    voter.userId != null
-      ? voter.displayName
-      : guestName || voter.displayName;
+    voter.userId != null ? voter.displayName : guestName || voter.displayName;
 
   if (!voter.userId && !guestName) {
     return { error: "Enter a display name to vote as a guest." };
   }
 
-  // Toggle off if this option was already their pick.
-  const removed = await db
-    .delete(pollVotes)
-    .where(and(eq(pollVotes.optionId, optionId), eq(pollVotes.voterKey, voter.voterKey)))
-    .returning({ id: pollVotes.id });
-
-  if (removed.length > 0) {
-    return { ok: true, voterKey: voter.voterKey };
-  }
-
-  // Move: clear any other vote in this room, then cast.
+  // One write path: clear any existing vote in this room, then insert unless clearing.
   await db.execute(sql`
     DELETE FROM poll_votes AS pv
     USING poll_options AS po
     WHERE pv.option_id = po.id
-      AND po.room_id = ${option.room.id}
+      AND po.room_id = ${roomId}
       AND pv.voter_key = ${voter.voterKey}
   `);
 
-  await db.insert(pollVotes).values({
-    optionId,
-    voterKey: voter.voterKey,
-    displayName,
-    value: 1,
-  });
+  if (!clear) {
+    await db.insert(pollVotes).values({
+      optionId,
+      voterKey: voter.voterKey,
+      displayName,
+      value: 1,
+    });
+  }
 
   return { ok: true, voterKey: voter.voterKey };
 }
