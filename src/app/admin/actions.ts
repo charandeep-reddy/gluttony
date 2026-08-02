@@ -273,17 +273,19 @@ export async function createVisitWithItems(
       .returning();
 
     const dishList = parseItems(formData);
-    for (const dish of dishList) {
-      const image = await uploadImage(dish.image, `items/${visit.id}`);
-      await db.insert(items).values({
-        visitId: visit.id,
-        name: dish.name,
-        price: dish.price,
-        review: dish.review,
-        rating: dish.rating,
-        image,
-      });
-    }
+    await Promise.all(
+      dishList.map(async (dish) => {
+        const image = await uploadImage(dish.image, `items/${visit.id}`);
+        await db.insert(items).values({
+          visitId: visit.id,
+          name: dish.name,
+          price: dish.price,
+          review: dish.review,
+          rating: dish.rating,
+          image,
+        });
+      }),
+    );
 
     redirect(visitHref(placeRow.city.slug, placeRow.place.slug, visit.id));
   } catch (e) {

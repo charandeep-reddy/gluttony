@@ -1,12 +1,17 @@
 import Link from "next/link";
-import { requireProfile } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { getProfile, requireUser } from "@/lib/auth";
 import { listMyRooms } from "./actions";
 
 export const metadata = { title: "Rooms — Gluttony" };
 
 export default async function RoomsPage() {
-  const { user, profile } = await requireProfile();
-  const rooms = await listMyRooms(user.id);
+  const user = await requireUser();
+  const [profile, rooms] = await Promise.all([
+    getProfile(user.id),
+    listMyRooms(user.id),
+  ]);
+  if (!profile) redirect("/onboarding/username");
 
   return (
     <main className="shell">
