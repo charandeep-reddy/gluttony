@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
-import { Copy, Check } from "lucide-react";
+import { Copy, Check, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MediaImage } from "@/components/media-image";
 import { createClient } from "@/lib/supabase/client";
@@ -576,57 +576,37 @@ export function RoomBoard({
         </div>
         <ul>
           {listed.map((opt) => {
-            const pct = percentFor(opt.votes);
+            const pct = showResults ? percentFor(opt.votes) : 0;
             return (
-              <li
-                key={opt.optionId}
-                className={cn(
-                  "border-l-4",
-                  opt.selected
-                    ? "border-primary bg-primary/15"
-                    : opt.isWinner
-                      ? "border-transparent bg-secondary/60"
-                      : "border-transparent",
-                )}
-              >
+              <li key={opt.optionId} className={cn(opt.isWinner && "bg-secondary/60")}>
                 <button
                   type="button"
                   disabled={!open}
                   onClick={() => vote(opt.optionId)}
-                  className={cn(
-                    "row w-full items-center gap-3 px-3 text-left transition-[transform,background-color] active:scale-[0.99] sm:px-4 disabled:opacity-60",
-                    open && !opt.selected && "hover:bg-secondary/50",
-                    opt.selected && "bg-primary/10",
-                  )}
+                  className="row w-full items-center gap-3 px-3 text-left transition-transform active:scale-[0.99] sm:px-4 disabled:opacity-60"
                 >
                   {opt.placeImage && (
                     <MediaImage src={opt.placeImage} alt={opt.placeName} variant="thumb" />
                   )}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-3">
-                      <p
-                        className={cn(
-                          "truncate text-base sm:text-lg",
-                          opt.selected && "font-medium text-primary",
-                        )}
-                      >
+                      <p className="truncate text-base sm:text-lg">
                         {opt.placeName}
                         {opt.isWinner && (
                           <span className="stamp ml-2 align-middle">Winner</span>
                         )}
                         {opt.selected && open && (
-                          <span className="stamp ml-2 align-middle">Your pick</span>
+                          <span
+                            className="ml-2 inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-emerald-700 text-emerald-700 align-middle"
+                            title="Your pick"
+                            aria-label="Your pick"
+                          >
+                            <User className="size-3" strokeWidth={2.25} />
+                          </span>
                         )}
                       </p>
                       {showResults && (
-                        <span
-                          className={cn(
-                            "score shrink-0 tabular-nums",
-                            opt.selected && "text-primary",
-                          )}
-                        >
-                          {pct}%
-                        </span>
+                        <span className="score shrink-0 tabular-nums">{pct}%</span>
                       )}
                     </div>
                     <p className="meta mt-1">
@@ -634,17 +614,15 @@ export function RoomBoard({
                       {" · "}
                       <span className="normal-case tracking-normal">{opt.address}</span>
                     </p>
-                    {showResults && (
+                    <div
+                      className="mt-3 h-1.5 w-full overflow-hidden bg-border/60"
+                      aria-hidden
+                    >
                       <div
-                        className="mt-3 h-1.5 w-full overflow-hidden bg-border/60"
-                        aria-hidden
-                      >
-                        <div
-                          className="h-full bg-primary transition-[width] duration-300 ease-out"
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-                    )}
+                        className="h-full bg-primary transition-[width] duration-300 ease-out"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
                     {showVoters && showResults && opt.voters.length > 0 && (
                       <p className="meta mt-2 normal-case tracking-normal">
                         {opt.voters.map((v) => v.displayName).join(", ")}
