@@ -10,6 +10,7 @@ import {
 } from "react";
 import { X } from "lucide-react";
 import { searchProfiles } from "@/app/rooms/actions";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export type ProfileHit = { username: string; displayName: string };
@@ -39,11 +40,13 @@ export function UsernamePicker({
   const listId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [hits, setHits] = useState<ProfileHit[]>([]);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  const [confirmHit, setConfirmHit] = useState<ProfileHit | null>(null);
   const [pending, startSearch] = useTransition();
 
   const blocked = [
@@ -74,13 +77,24 @@ export function UsernamePicker({
 
   useEffect(() => {
     const onDoc = (e: MouseEvent) => {
+      if (confirmHit) return;
       if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
     };
     document.addEventListener("mousedown", onDoc);
     return () => document.removeEventListener("mousedown", onDoc);
-  }, []);
+  }, [confirmHit]);
 
-  const add = (username: string) => {
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (confirmHit) {
+      if (!dialog.open) dialog.showModal();
+    } else if (dialog.open) {
+      dialog.close();
+    }
+  }, [confirmHit]);
+
+  const commit = (username: string) => {
     const u = username.toLowerCase();
     if (blocked.includes(u)) return;
     if (mode === "single") {
@@ -94,6 +108,25 @@ export function UsernamePicker({
     setQuery("");
     setHits([]);
     setOpen(false);
+    inputRef.current?.focus();
+  };
+
+  const requestAdd = (hit: ProfileHit) => {
+    const u = hit.username.toLowerCase();
+    if (blocked.includes(u)) return;
+    setOpen(false);
+    setConfirmHit({ username: u, displayName: hit.displayName });
+  };
+
+  const confirmAdd = () => {
+    if (!confirmHit) return;
+    const hit = confirmHit;
+    setConfirmHit(null);
+    commit(hit.username);
+  };
+
+  const cancelConfirm = () => {
+    setConfirmHit(null);
     inputRef.current?.focus();
   };
 
@@ -114,7 +147,7 @@ export function UsernamePicker({
     }
     if (e.key === "Enter" && open && hits[active]) {
       e.preventDefault();
-      add(hits[active]!.username);
+      requestAdd(hits[active]!);
       return;
     }
     if (e.key === "Escape") {
@@ -199,7 +232,7 @@ export function UsernamePicker({
               <button
                 type="button"
                 onMouseEnter={() => setActive(i)}
-                onClick={() => add(hit.username)}
+                onClick={() => requestAdd(hit)}
                 className={cn(
                   "flex w-full items-center gap-3 px-3 py-2.5 text-left",
                   i === active ? "bg-secondary" : "hover:bg-secondary/50",
@@ -225,6 +258,44 @@ export function UsernamePicker({
           No users match “{query.trim()}”
         </p>
       )}
+
+      <dialog
+        ref={dialogRef}
+        className="m-auto w-[min(100%,22rem)] border-2 border-foreground bg-background p-0 text-foreground shadow-[6px_6px_0_0_var(--foreground)] backdrop:bg-foreground/40"
+        onClose={cancelConfirm}
+        onCancel={(e) => {
+          e.preventDefault();
+          cancelConfirm();
+        }}
+      >
+        {confirmHit && (
+          <div className="space-y-5 p-5">
+            <div>
+              <p className="meta mb-2">Confirm invite</p>
+              <h2 className="text-xl sm:text-2xl">Add this member?</h2>
+              <div className="mt-4 flex items-center gap-3 border border-border bg-secondary/30 px-3 py-3">
+                <span className="flex size-10 shrink-0 items-center justify-center border border-border bg-background font-mono text-sm uppercase">
+                  {(confirmHit.displayName || confirmHit.username).slice(0, 1)}
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate font-mono text-sm">@{confirmHit.username}</span>
+                  <span className="meta mt-0.5 block truncate normal-case tracking-normal">
+                    {confirmHit.displayName}
+                  </span>
+                </span>
+              </div>
+            </div>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={cancelConfirm}>
+                Cancel
+              </Button>
+              <Button type="button" size="sm" onClick={confirmAdd} disabled={disabled}>
+                {mode === "single" ? "Invite" : "Add"}
+              </Button>
+            </div>
+          </div>
+        )}
+      </dialog>
     </div>
   );
 }
