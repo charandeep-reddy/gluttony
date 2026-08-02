@@ -126,15 +126,15 @@ export function PageSkeleton({
     return (
       <main className="shell">
         <SkeletonHeader lede={false} />
-        <Bone className="h-14 w-full rounded-2xl" />
-        <div className="mt-4 flex flex-wrap gap-2">
-          {[0, 1, 2, 3].map((i) => (
-            <Bone key={i} className="h-9 w-14 rounded-full" />
+        <Bone className="h-12 w-full rounded-2xl" />
+        <div className="mt-3 flex gap-2 overflow-hidden">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <Bone key={i} className="h-10 w-12 shrink-0 rounded-full" />
           ))}
         </div>
         <div className="mt-8 space-y-2">
           {[0, 1, 2, 3, 4].map((i) => (
-            <Bone key={i} className="h-20 w-full rounded-2xl" />
+            <Bone key={i} className="h-[4.5rem] w-full rounded-2xl" />
           ))}
         </div>
       </main>

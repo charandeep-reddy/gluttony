@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +19,10 @@ export function SearchForm() {
 
   const [local, setLocal] = useState(query);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(() => {
+    setLocal(query);
+  }, [query]);
 
   const push = useCallback(
     (q: string, r: string, min: string, max: string) => {
@@ -44,27 +48,34 @@ export function SearchForm() {
   };
 
   const clear = () => {
+    clearTimeout(timer.current);
     setLocal("");
     push("", "", "", "");
   };
 
+  const hasText = local.length > 0;
+
   return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-[var(--shadow-tile)] focus-within:border-primary/40 focus-within:ring-2 focus-within:ring-primary/20">
-        <Search className="size-5 shrink-0 text-muted-foreground" />
+    <div className="sticky top-14 z-30 -mx-4 space-y-3 border-b border-border/50 bg-background/90 px-4 py-3 backdrop-blur-xl sm:static sm:z-auto sm:mx-0 sm:space-y-4 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0 sm:backdrop-blur-none">
+      <div className="flex items-center gap-2 rounded-2xl border border-border bg-card px-3 shadow-[var(--shadow-tile)] focus-within:border-primary/40 focus-within:ring-2 focus-within:ring-primary/20 sm:gap-3 sm:px-4">
+        <Search className="size-5 shrink-0 text-muted-foreground" aria-hidden />
         <input
-          key={pathname + query}
-          type="text"
-          autoFocus
-          placeholder="Search places, dishes, cities, reviews…"
+          type="search"
+          enterKeyHint="search"
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
+          placeholder="Places, dishes, cities…"
           value={local}
           onChange={(e) => {
-            setLocal(e.target.value);
-            debounce(e.target.value, rating, minPr, maxPr);
+            const next = e.target.value;
+            setLocal(next);
+            debounce(next, rating, minPr, maxPr);
           }}
-          className="min-h-11 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground sm:text-lg"
+          className="min-h-12 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+          aria-label="Search"
         />
-        {query && (
+        {hasText && (
           <button
             type="button"
             onClick={clear}
@@ -76,8 +87,11 @@ export function SearchForm() {
         )}
       </div>
 
-      <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
-        <span className="meta sr-only sm:not-sr-only sm:mr-1">Rating</span>
+      <div
+        className="flex items-center gap-2 overflow-x-auto overscroll-x-contain pb-0.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+        role="group"
+        aria-label="Minimum rating"
+      >
         {["", "1", "2", "3", "4", "5"].map((v) => (
           <button
             key={v || "any"}
@@ -90,7 +104,7 @@ export function SearchForm() {
                 : "bg-secondary text-secondary-foreground hover:bg-accent",
             )}
           >
-            {v ? `${v}+` : "any"}
+            {v ? `${v}+` : "Any"}
           </button>
         ))}
       </div>

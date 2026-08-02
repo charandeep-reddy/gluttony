@@ -47,18 +47,29 @@ export default async function SearchPage({
 
   return (
     <main className="shell">
-      <header className="mb-6">
+      <header className="mb-4 sm:mb-6">
         <p className="meta mb-2">Find anything</p>
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Search</h1>
       </header>
 
-      <Suspense>
+      <Suspense
+        fallback={
+          <div className="space-y-3">
+            <div className="h-12 animate-pulse rounded-2xl bg-secondary" />
+            <div className="flex gap-2">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className="h-10 w-12 animate-pulse rounded-full bg-secondary" />
+              ))}
+            </div>
+          </div>
+        }
+      >
         <SearchForm />
       </Suspense>
 
       {!showResults && (
         <EmptyState
-          className="mt-10"
+          className="mt-8 py-10 sm:mt-10 sm:py-14"
           title="Start typing"
           description="Look up dishes, places, cities, or words from your reviews."
         />
@@ -66,16 +77,17 @@ export default async function SearchPage({
 
       {showResults && results.length === 0 && (
         <EmptyState
-          className="mt-10"
+          className="mt-8 py-10 sm:mt-10 sm:py-14"
           title={`Nothing matched “${term}”`}
           description="Try a different spelling or remove filters."
         />
       )}
 
       {showResults && results.length > 0 && (
-        <div className="mt-8 space-y-8">
-          <p className="meta">
-            {results.length} result{results.length !== 1 && "s"} for “{term}”
+        <div className="mt-6 space-y-6 sm:mt-8 sm:space-y-8">
+          <p className="meta line-clamp-2">
+            {results.length} result{results.length !== 1 && "s"}
+            {minRating > 0 ? ` · ${minRating}+` : ""} for “{term}”
           </p>
 
           {types.map((type) => {
@@ -83,20 +95,27 @@ export default async function SearchPage({
             if (items.length === 0) return null;
             return (
               <section key={type}>
-                <p className="meta mb-3">{typeLabel[type]}s</p>
+                <div className="section-head mb-3">
+                  <h2 className="text-lg font-semibold tracking-tight sm:text-xl">
+                    {typeLabel[type]}s
+                  </h2>
+                  <span className="chip shrink-0">{items.length}</span>
+                </div>
                 <ul className="space-y-2">
                   {items.map((r, i) => (
-                    <li key={i}>
+                    <li key={`${r.type}-${r.href}-${i}`} className="min-w-0">
                       <Link
                         href={r.href}
-                        className="tile tile-lift flex items-start justify-between gap-3 p-3 sm:gap-4 sm:p-4"
+                        className="tile tile-lift flex min-w-0 items-start gap-3 p-3.5 sm:gap-4 sm:p-4"
                       >
                         <div className="min-w-0 flex-1">
-                          <span className="chip">{typeLabel[r.type]}</span>
-                          <p className="mt-1.5 truncate font-heading text-base font-semibold sm:text-lg">
-                            {r.label}
-                          </p>
-                          <p className="meta mt-1.5 truncate">
+                          <div className="flex min-w-0 items-start justify-between gap-2">
+                            <p className="line-clamp-2 min-w-0 font-heading text-base font-semibold leading-snug sm:line-clamp-1 sm:text-lg">
+                              {r.label}
+                            </p>
+                            <Rating value={r.rating ?? 0} size="compact" className="mt-0.5" />
+                          </div>
+                          <p className="meta mt-1 truncate">
                             {r.subtitle}
                             {r.price != null && (
                               <>
@@ -111,7 +130,6 @@ export default async function SearchPage({
                             </p>
                           )}
                         </div>
-                        <Rating value={r.rating ?? 0} size="compact" className="mt-0.5" />
                       </Link>
                     </li>
                   ))}
