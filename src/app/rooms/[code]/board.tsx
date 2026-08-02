@@ -326,15 +326,11 @@ export function RoomBoard({
   const hasVoted = useMemo(() => options.some((o) => o.selected), [options]);
   const showResults = hasVoted || !open;
 
-  const ranked = useMemo(() => {
-    const list = [...options];
-    if (showResults) {
-      list.sort((a, b) => b.votes - a.votes || a.optionId - b.optionId);
-    } else {
-      list.sort((a, b) => a.optionId - b.optionId);
-    }
-    return list;
-  }, [options, showResults]);
+  const listed = useMemo(() => {
+    return [...options].sort(
+      (a, b) => a.placeName.localeCompare(b.placeName) || a.optionId - b.optionId,
+    );
+  }, [options]);
 
   const percentFor = (votes: number) => {
     if (totalVotes === 0) return 0;
@@ -575,21 +571,32 @@ export function RoomBoard({
           <span className="meta">
             {showResults
               ? `${totalVotes} ${totalVotes === 1 ? "vote" : "votes"}`
-              : `${ranked.length} places`}
+              : `${listed.length} places`}
           </span>
         </div>
         <ul>
-          {ranked.map((opt) => {
+          {listed.map((opt) => {
             const pct = percentFor(opt.votes);
             return (
-              <li key={opt.optionId} className={cn(opt.isWinner && "bg-secondary/60")}>
+              <li
+                key={opt.optionId}
+                className={cn(
+                  "border-l-4",
+                  opt.selected
+                    ? "border-primary bg-primary/15"
+                    : opt.isWinner
+                      ? "border-transparent bg-secondary/60"
+                      : "border-transparent",
+                )}
+              >
                 <button
                   type="button"
                   disabled={!open}
                   onClick={() => vote(opt.optionId)}
                   className={cn(
-                    "row w-full items-center gap-3 px-3 text-left transition-transform active:scale-[0.99] sm:px-4 disabled:opacity-60",
-                    opt.selected && "bg-secondary/40",
+                    "row w-full items-center gap-3 px-3 text-left transition-[transform,background-color] active:scale-[0.99] sm:px-4 disabled:opacity-60",
+                    open && !opt.selected && "hover:bg-secondary/50",
+                    opt.selected && "bg-primary/10",
                   )}
                 >
                   {opt.placeImage && (
@@ -597,17 +604,29 @@ export function RoomBoard({
                   )}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-3">
-                      <p className="truncate text-base sm:text-lg">
+                      <p
+                        className={cn(
+                          "truncate text-base sm:text-lg",
+                          opt.selected && "font-medium text-primary",
+                        )}
+                      >
                         {opt.placeName}
                         {opt.isWinner && (
                           <span className="stamp ml-2 align-middle">Winner</span>
                         )}
                         {opt.selected && open && (
-                          <span className="meta ml-2 normal-case tracking-normal">Your pick</span>
+                          <span className="stamp ml-2 align-middle">Your pick</span>
                         )}
                       </p>
                       {showResults && (
-                        <span className="score shrink-0 tabular-nums">{pct}%</span>
+                        <span
+                          className={cn(
+                            "score shrink-0 tabular-nums",
+                            opt.selected && "text-primary",
+                          )}
+                        >
+                          {pct}%
+                        </span>
                       )}
                     </div>
                     <p className="meta mt-1">
