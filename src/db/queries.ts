@@ -1,8 +1,9 @@
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { cities, items, places, visits } from "@/db/schema";
+import { computePlaceRating, type PlaceRating } from "@/lib/rating";
 
 const REVALIDATE = 60;
 
@@ -105,6 +106,69 @@ const fetchVisitById = unstable_cache(
   { revalidate: REVALIDATE },
 );
 
+async function fetchPlaceRatingAvgs(placeIds: number[]) {
+  if (placeIds.length === 0) return new Map<number, PlaceRating>();
+
+  const [visitRows, foodRows] = await Promise.all([
+    db
+      .select({
+        placeId: visits.placeId,
+        avg: sql<number | null>`avg(case when ${visits.rating} > 0 then ${visits.rating} end)`,
+      })
+      .from(visits)
+      .where(inArray(visits.placeId, placeIds))
+      .groupBy(visits.placeId),
+    db
+      .select({
+        placeId: visits.placeId,
+        avg: sql<number | null>`avg(case when ${items.rating} > 0 then ${items.rating} end)`,
+      })
+      .from(items)
+      .innerJoin(visits, eq(items.visitId, visits.id))
+      .where(inArray(visits.placeId, placeIds))
+      .groupBy(visits.placeId),
+  ]);
+
+  const visitMap = new Map(visitRows.map((r) => [r.placeId, r.avg != null ? Number(r.avg) : null]));
+  const foodMap = new Map(foodRows.map((r) => [r.placeId, r.avg != null ? Number(r.avg) : null]));
+
+  const out = new Map<number, PlaceRating>();
+  for (const id of placeIds) {
+    const v = visitMap.get(id);
+    const f = foodMap.get(id);
+    out.set(
+      id,
+      computePlaceRating(
+        v != null && Number.isFinite(v) ? [v] : [],
+        f != null && Number.isFinite(f) ? [f] : [],
+      ),
+    );
+  }
+  return out;
+}
+
+const fetchPlaceRating = unstable_cache(
+  async (placeId: number) => {
+    const map = await fetchPlaceRatingAvgs([placeId]);
+    return map.get(placeId) ?? { overall: null, visitAvg: null, foodAvg: null };
+  },
+  ["gluttony-place-rating"],
+  { revalidate: REVALIDATE },
+);
+
+const fetchPlaceRatings = unstable_cache(
+  async (placeIdsKey: string) => {
+    const placeIds = placeIdsKey
+      .split(",")
+      .map(Number)
+      .filter((n) => Number.isInteger(n) && n > 0);
+    const map = await fetchPlaceRatingAvgs(placeIds);
+    return Object.fromEntries(map.entries()) as Record<number, PlaceRating>;
+  },
+  ["gluttony-place-ratings"],
+  { revalidate: REVALIDATE },
+);
+
 export const getCityBySlug = cache((slug: string) => fetchCityBySlug(slug));
 export const getPlaceByCityIdSlug = cache((cityId: number, slug: string) =>
   fetchPlaceByCityIdSlug(cityId, slug),
@@ -129,3 +193,14 @@ export const getVisitById = cache((visitId: number) =>
     visit ? reviveDates(visit, ["date", "createdAt"]) : null,
   ),
 );
+export const getPlaceRating = cache((placeId: number) => fetchPlaceRating(placeId));
+export const getPlaceRatings = cache((placeIds: number[]) => {
+  const ids = [...new Set(placeIds)].filter((n) => Number.isInteger(n) && n > 0).sort((a, b) => a - b);
+  if (ids.length === 0) return Promise.resolve(new Map<number, PlaceRating>());
+  const key = ids.join(",");
+  return fetchPlaceRatings(key).then((obj) => {
+    const map = new Map<number, PlaceRating>();
+    for (const [k, v] of Object.entries(obj)) map.set(Number(k), v);
+    return map;
+  });
+});

@@ -45,6 +45,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
               <Link href="/places" prefetch={false} className="hover:text-primary">
                 Places
               </Link>
+              <Link href="/admin" className="hover:text-primary">
+                Desk
+              </Link>
             </nav>
           </div>
         </header>

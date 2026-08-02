@@ -66,7 +66,7 @@ export default async function ItemPage({ params }: PageProps) {
           {item.price != null && (
             <p className="font-mono text-lg tabular-nums">₹{item.price}</p>
           )}
-          <Rating value={item.rating} />
+          <Rating value={item.rating} size="md" />
           <p className="meta">
             {visit.date.toLocaleDateString("en-IN", {
               day: "numeric",
@@ -74,6 +74,16 @@ export default async function ItemPage({ params }: PageProps) {
               year: "numeric",
             })}
           </p>
+          {place.mapsUrl && (
+            <a
+              href={place.mapsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="stamp hover:bg-primary hover:text-primary-foreground"
+            >
+              Open in Google Maps
+            </a>
+          )}
         </div>
       </header>
 

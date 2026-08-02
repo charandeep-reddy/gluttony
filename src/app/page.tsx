@@ -2,6 +2,7 @@ import Link from "next/link";
 import { db } from "@/db/client";
 import { cities, places, visits, items } from "@/db/schema";
 import { placeHref } from "@/lib/links";
+import { Rating } from "@/components/rating";
 import { asc, count, desc, eq } from "drizzle-orm";
 
 export const revalidate = 60;
@@ -96,7 +97,7 @@ export default async function Home() {
                       <p className="mt-2 line-clamp-2 text-sm leading-6 text-muted-foreground">{visit.review}</p>
                     )}
                   </div>
-                  {visit.rating > 0 && <span className="score pt-0.5">{visit.rating}/5</span>}
+                  {visit.rating > 0 && <Rating value={visit.rating} className="pt-0.5" />}
                 </Link>
               </li>
             ))}

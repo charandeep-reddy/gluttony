@@ -1,0 +1,339 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect, unstable_rethrow } from "next/navigation";
+import { and, eq } from "drizzle-orm";
+import { requireAdminEmail, requireUser } from "@/lib/auth";
+import { db } from "@/db/client";
+import { cities, items, places, visits } from "@/db/schema";
+import { slugify, visitHref } from "@/lib/links";
+import { parseMapsUrl } from "@/lib/maps";
+import { uploadImage } from "@/lib/storage";
+
+export type ActionState = { error?: string; ok?: boolean };
+
+function str(formData: FormData, key: string): string {
+  return String(formData.get(key) ?? "").trim();
+}
+
+function optStr(formData: FormData, key: string): string | null {
+  const v = str(formData, key);
+  return v || null;
+}
+
+function int(formData: FormData, key: string): number | null {
+  const raw = str(formData, key);
+  if (!raw) return null;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : null;
+}
+
+function rating(formData: FormData, key: string): number {
+  const n = int(formData, key) ?? 0;
+  return Math.min(5, Math.max(0, Math.round(n)));
+}
+
+function file(formData: FormData, key: string): File | null {
+  const f = formData.get(key);
+  if (f instanceof File && f.size > 0) return f;
+  return null;
+}
+
+function revalidateAll() {
+  revalidatePath("/", "layout");
+}
+
+async function uniquePlaceSlug(cityId: number, name: string): Promise<string> {
+  const base = slugify(name) || "place";
+  let slug = base;
+  let i = 2;
+  for (;;) {
+    const [existing] = await db
+      .select({ id: places.id })
+      .from(places)
+      .where(and(eq(places.cityId, cityId), eq(places.slug, slug)))
+      .limit(1);
+    if (!existing) return slug;
+    slug = `${base}-${i}`;
+    i += 1;
+  }
+}
+
+export async function createCity(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  await requireUser();
+
+  const name = str(formData, "name");
+  const state = optStr(formData, "state");
+  if (!name) return { error: "City name is required." };
+
+  const slug = slugify(name);
+  if (!slug) return { error: "Could not build a slug from that name." };
+
+  try {
+    await db.insert(cities).values({ name, slug, state });
+  } catch {
+    return { error: "City already exists (name or slug taken)." };
+  }
+
+  revalidateAll();
+  redirect("/admin?created=city");
+}
+
+export async function createPlace(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  await requireUser();
+
+  const cityId = int(formData, "cityId");
+  const name = str(formData, "name");
+  const address = str(formData, "address");
+  const mapsUrl = parseMapsUrl(str(formData, "mapsUrl"));
+
+  if (!cityId) return { error: "Pick a city." };
+  if (!name) return { error: "Place name is required." };
+  if (!address) return { error: "Address is required." };
+  if (!mapsUrl) return { error: "Paste a valid Google Maps link." };
+
+  const [city] = await db.select().from(cities).where(eq(cities.id, cityId)).limit(1);
+  if (!city) return { error: "City not found." };
+
+  try {
+    const slug = await uniquePlaceSlug(cityId, name);
+    const image = await uploadImage(file(formData, "image"), `places/${slug}`);
+
+    const [place] = await db
+      .insert(places)
+      .values({
+        name,
+        slug,
+        address,
+        cityId,
+        mapsUrl,
+        image,
+      })
+      .returning();
+
+    revalidateAll();
+    redirect(`/admin?created=place&id=${place.id}`);
+  } catch (e) {
+    unstable_rethrow(e);
+    return { error: e instanceof Error ? e.message : "Failed to create place." };
+  }
+}
+
+export async function createVisit(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  await requireUser();
+
+  const placeId = int(formData, "placeId");
+  const dateRaw = str(formData, "date");
+  const review = optStr(formData, "review");
+  const r = rating(formData, "rating");
+
+  if (!placeId) return { error: "Pick a place." };
+  if (!dateRaw) return { error: "Date is required." };
+
+  const date = new Date(dateRaw);
+  if (Number.isNaN(date.getTime())) return { error: "Invalid date." };
+
+  const [place] = await db.select().from(places).where(eq(places.id, placeId)).limit(1);
+  if (!place) return { error: "Place not found." };
+
+  const [visit] = await db
+    .insert(visits)
+    .values({ placeId, date, review, rating: r })
+    .returning();
+
+  revalidateAll();
+  redirect(`/admin?created=visit&id=${visit.id}`);
+}
+
+export async function createItem(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  await requireUser();
+
+  const visitId = int(formData, "visitId");
+  const name = str(formData, "name");
+  const review = optStr(formData, "review");
+  const r = rating(formData, "rating");
+  const priceRaw = optStr(formData, "price");
+  const price = priceRaw != null ? Number(priceRaw) : null;
+
+  if (!visitId) return { error: "Pick a visit." };
+  if (!name) return { error: "Dish name is required." };
+  if (priceRaw != null && (!Number.isFinite(price) || (price as number) < 0)) {
+    return { error: "Price must be a non-negative number." };
+  }
+
+  const [visit] = await db.select().from(visits).where(eq(visits.id, visitId)).limit(1);
+  if (!visit) return { error: "Visit not found." };
+
+  try {
+    const image = await uploadImage(file(formData, "image"), `items/${visitId}`);
+    const [item] = await db
+      .insert(items)
+      .values({
+        visitId,
+        name,
+        review,
+        rating: r,
+        price: price != null && Number.isFinite(price) ? Math.round(price) : null,
+        image,
+      })
+      .returning();
+
+    revalidateAll();
+    redirect(`/admin?created=item&id=${item.id}`);
+  } catch (e) {
+    unstable_rethrow(e);
+    return { error: e instanceof Error ? e.message : "Failed to create dish." };
+  }
+}
+
+type ParsedItem = {
+  name: string;
+  price: number | null;
+  review: string | null;
+  rating: number;
+  image: File | null;
+};
+
+function parseItems(formData: FormData): ParsedItem[] {
+  const count = int(formData, "itemCount") ?? 0;
+  const out: ParsedItem[] = [];
+  for (let i = 0; i < count; i++) {
+    const name = str(formData, `item_${i}_name`);
+    if (!name) continue;
+    const priceRaw = optStr(formData, `item_${i}_price`);
+    const price = priceRaw != null ? Number(priceRaw) : null;
+    out.push({
+      name,
+      price: price != null && Number.isFinite(price) ? Math.round(price) : null,
+      review: optStr(formData, `item_${i}_review`),
+      rating: rating(formData, `item_${i}_rating`),
+      image: file(formData, `item_${i}_image`),
+    });
+  }
+  return out;
+}
+
+export async function createVisitWithItems(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  await requireUser();
+
+  const mode = str(formData, "placeMode") || "existing";
+  let placeId = int(formData, "placeId");
+
+  try {
+    if (mode === "new") {
+      const cityId = int(formData, "cityId");
+      const name = str(formData, "placeName");
+      const address = str(formData, "address");
+      const mapsUrl = parseMapsUrl(str(formData, "mapsUrl"));
+
+      if (!cityId) return { error: "Pick a city for the new place." };
+      if (!name) return { error: "Place name is required." };
+      if (!address) return { error: "Address is required." };
+      if (!mapsUrl) return { error: "Paste a valid Google Maps link." };
+
+      const slug = await uniquePlaceSlug(cityId, name);
+      const image = await uploadImage(file(formData, "placeImage"), `places/${slug}`);
+      const [place] = await db
+        .insert(places)
+        .values({ name, slug, address, cityId, mapsUrl, image })
+        .returning();
+      placeId = place.id;
+    }
+
+    if (!placeId) return { error: "Pick or create a place." };
+
+    const dateRaw = str(formData, "date");
+    if (!dateRaw) return { error: "Date is required." };
+    const date = new Date(dateRaw);
+    if (Number.isNaN(date.getTime())) return { error: "Invalid date." };
+
+    const [placeRow] = await db
+      .select({ place: places, city: cities })
+      .from(places)
+      .innerJoin(cities, eq(places.cityId, cities.id))
+      .where(eq(places.id, placeId))
+      .limit(1);
+
+    if (!placeRow) return { error: "Place not found." };
+
+    const [visit] = await db
+      .insert(visits)
+      .values({
+        placeId,
+        date,
+        review: optStr(formData, "review"),
+        rating: rating(formData, "rating"),
+      })
+      .returning();
+
+    const dishList = parseItems(formData);
+    for (const dish of dishList) {
+      const image = await uploadImage(dish.image, `items/${visit.id}`);
+      await db.insert(items).values({
+        visitId: visit.id,
+        name: dish.name,
+        price: dish.price,
+        review: dish.review,
+        rating: dish.rating,
+        image,
+      });
+    }
+
+    revalidateAll();
+    redirect(visitHref(placeRow.city.slug, placeRow.place.slug, visit.id));
+  } catch (e) {
+    unstable_rethrow(e);
+    return { error: e instanceof Error ? e.message : "Failed to log visit." };
+  }
+}
+
+export async function deleteCity(formData: FormData): Promise<void> {
+  await requireAdminEmail();
+  const id = int(formData, "id");
+  if (!id) throw new Error("Missing id.");
+  await db.delete(cities).where(eq(cities.id, id));
+  revalidateAll();
+  redirect("/admin?deleted=city");
+}
+
+export async function deletePlace(formData: FormData): Promise<void> {
+  await requireAdminEmail();
+  const id = int(formData, "id");
+  if (!id) throw new Error("Missing id.");
+  await db.delete(places).where(eq(places.id, id));
+  revalidateAll();
+  redirect("/admin?deleted=place");
+}
+
+export async function deleteVisit(formData: FormData): Promise<void> {
+  await requireAdminEmail();
+  const id = int(formData, "id");
+  if (!id) throw new Error("Missing id.");
+  await db.delete(visits).where(eq(visits.id, id));
+  revalidateAll();
+  redirect("/admin?deleted=visit");
+}
+
+export async function deleteItem(formData: FormData): Promise<void> {
+  await requireAdminEmail();
+  const id = int(formData, "id");
+  if (!id) throw new Error("Missing id.");
+  await db.delete(items).where(eq(items.id, id));
+  revalidateAll();
+  redirect("/admin?deleted=item");
+}

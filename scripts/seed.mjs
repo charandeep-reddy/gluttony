@@ -20,8 +20,7 @@ const data = [
       {
         name: "Bawarchi",
         address: "RTC X Roads, Chikkadpally",
-        latitude: 17.4105,
-        longitude: 78.4846,
+        mapsUrl: "https://www.google.com/maps?q=17.4105,78.4846",
         visits: [
           {
             date: "2025-11-08",
@@ -47,8 +46,7 @@ const data = [
       {
         name: "Paradise Biryani",
         address: "Paradise Circle, Secunderabad",
-        latitude: 17.4399,
-        longitude: 78.4983,
+        mapsUrl: "https://www.google.com/maps?q=17.4399,78.4983",
         visits: [
           {
             date: "2025-09-21",
@@ -64,8 +62,7 @@ const data = [
       {
         name: "Spice Villa",
         address: "Ameerpet",
-        latitude: 17.434,
-        longitude: 78.4428,
+        mapsUrl: "https://www.google.com/maps?q=17.434,78.4428",
         visits: [
           {
             date: "2026-07-20",
@@ -86,8 +83,7 @@ const data = [
       {
         name: "Hotel Paradise",
         address: "MG Road",
-        latitude: 14.6819,
-        longitude: 77.6006,
+        mapsUrl: "https://www.google.com/maps?q=14.6819,77.6006",
         visits: [
           {
             date: "2026-05-12",
@@ -112,8 +108,7 @@ const data = [
       {
         name: "Sri Lakshmi Mess",
         address: "Railway Station Road",
-        latitude: 14.676,
-        longitude: 77.5943,
+        mapsUrl: "https://www.google.com/maps?q=14.676,77.5943",
         visits: [
           {
             date: "2026-03-18",
@@ -134,8 +129,7 @@ const data = [
       {
         name: "MTR",
         address: "Lalbagh Road, Basavanagudi",
-        latitude: 12.9516,
-        longitude: 77.5804,
+        mapsUrl: "https://www.google.com/maps?q=12.9516,77.5804",
         visits: [
           {
             date: "2026-01-25",
@@ -152,8 +146,7 @@ const data = [
       {
         name: "Vidyarthi Bhavan",
         address: "Gandhi Bazaar, Basavanagudi",
-        latitude: 12.9448,
-        longitude: 77.5747,
+        mapsUrl: "https://www.google.com/maps?q=12.9448,77.5747",
         visits: [
           {
             date: "2025-12-02",
@@ -169,8 +162,7 @@ const data = [
       {
         name: "Empire Restaurant",
         address: "MG Road",
-        latitude: 12.9716,
-        longitude: 77.5946,
+        mapsUrl: "https://www.google.com/maps?q=12.9716,77.5946",
         visits: [
           {
             date: "2026-04-30",
@@ -203,8 +195,8 @@ for (const { city, places } of data) {
   const c = cityIds[city];
   for (const place of places) {
     const [p] = await sql`
-      insert into places (name, slug, image, address, city_id, latitude, longitude)
-      values (${place.name}, ${slugify(place.name)}, null, ${place.address}, ${c.id}, ${place.latitude}, ${place.longitude})
+      insert into places (name, slug, image, address, city_id, maps_url)
+      values (${place.name}, ${slugify(place.name)}, null, ${place.address}, ${c.id}, ${place.mapsUrl})
       returning id
     `;
     for (const visit of place.visits) {

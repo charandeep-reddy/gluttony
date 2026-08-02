@@ -52,7 +52,7 @@ export default async function VisitPage({ params }: PageProps) {
               })}
             </h1>
           </div>
-          <Rating value={visit.rating} />
+          <Rating value={visit.rating} size="md" />
         </div>
 
         {visit.review && (

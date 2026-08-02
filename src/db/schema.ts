@@ -1,4 +1,4 @@
-import { index, integer, pgTable, real, serial, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { index, integer, pgTable, serial, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 export const cities = pgTable("cities", {
   id: serial("id").primaryKey(),
@@ -14,8 +14,7 @@ export const places = pgTable("places", {
   image: text("image"),
   address: text("address").notNull(),
   cityId: integer("city_id").references(() => cities.id, { onDelete: "cascade" }).notNull(),
-  latitude: real("latitude").notNull(),
-  longitude: real("longitude").notNull(),
+  mapsUrl: text("maps_url"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (table) => [
   uniqueIndex("places_city_id_slug_unique").on(table.cityId, table.slug),
