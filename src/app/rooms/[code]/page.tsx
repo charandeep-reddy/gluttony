@@ -98,6 +98,7 @@ export default async function RoomPage({ params }: PageProps) {
           role: m.member.role,
         }))}
         displayNameHint={profile?.displayName ?? ""}
+        title={board.room.title}
       />
     </main>
   );

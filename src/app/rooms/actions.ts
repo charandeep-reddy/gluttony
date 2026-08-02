@@ -245,6 +245,17 @@ export async function closeRoom(formData: FormData) {
   redirect(`/rooms/${code}`);
 }
 
+export async function deleteRoom(formData: FormData) {
+  const user = await requireUser();
+  const code = String(formData.get("code") ?? "").trim();
+  const [room] = await db.select().from(pollRooms).where(eq(pollRooms.code, code)).limit(1);
+  if (!room || room.hostUserId !== user.id) {
+    throw new Error("Only the host can delete this room.");
+  }
+  await db.delete(pollRooms).where(eq(pollRooms.id, room.id));
+  redirect("/rooms");
+}
+
 export async function joinRoomAsMember(roomId: number, userId: string) {
   await db
     .insert(pollMembers)

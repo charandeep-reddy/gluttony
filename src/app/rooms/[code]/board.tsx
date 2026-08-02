@@ -12,6 +12,7 @@ import {
   inviteByUsername,
   type RoomActionState,
 } from "../actions";
+import { DeleteRoomButton } from "../delete-room-button";
 import { UsernamePicker } from "@/components/username-picker";
 import { cn } from "@/lib/utils";
 
@@ -135,6 +136,7 @@ export function RoomBoard({
   options: initialOptions,
   members,
   displayNameHint,
+  title,
 }: {
   code: string;
   roomId: number;
@@ -147,6 +149,7 @@ export function RoomBoard({
   options: OptionRow[];
   members: MemberRow[];
   displayNameHint: string;
+  title: string;
 }) {
   const [options, setOptions] = useState(initialOptions);
   const [memberList, setMemberList] = useState(members);
@@ -531,6 +534,7 @@ export function RoomBoard({
             </Button>
           </form>
         )}
+        {isHost && <DeleteRoomButton code={code} title={title} />}
       </div>
 
       {guestNeedsName && open && (

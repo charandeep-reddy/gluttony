@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getProfile, requireUser } from "@/lib/auth";
 import { listMyRooms } from "../actions";
+import { DeleteRoomButton } from "../delete-room-button";
 
 export const metadata = { title: "Rooms — Gluttony" };
 
@@ -38,22 +39,22 @@ export default async function RoomsPage() {
       ) : (
         <ul className="pt-2">
           {rooms.map(({ room, role }) => (
-            <li key={room.id}>
-              <Link href={`/rooms/${room.code}`} className="row group">
-                <div className="min-w-0">
-                  <p className="truncate text-base group-hover:text-primary sm:text-lg">
-                    {room.title}
-                  </p>
-                  <p className="meta mt-1">
-                    {room.status}
-                    {" · "}
-                    {role}
-                    {" · "}
-                    {room.code}
-                  </p>
-                </div>
-                <span className="meta shrink-0 pt-1">Open</span>
+            <li key={room.id} className="row items-center gap-3">
+              <Link href={`/rooms/${room.code}`} className="group min-w-0 flex-1">
+                <p className="truncate text-base group-hover:text-primary sm:text-lg">
+                  {room.title}
+                </p>
+                <p className="meta mt-1">
+                  {room.status}
+                  {" · "}
+                  {role}
+                  {" · "}
+                  {room.code}
+                </p>
               </Link>
+              {role === "host" && (
+                <DeleteRoomButton code={room.code} title={room.title} size="xs" />
+              )}
             </li>
           ))}
         </ul>
