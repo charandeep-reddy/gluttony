@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { DM_Sans, JetBrains_Mono, Syne } from "next/font/google";
 import { SiteFooter, SiteHeader, MobileNav } from "@/components/site-header";
+import { ThemeSync, themeInitScript } from "@/components/theme-sync";
 import { cn } from "@/lib/utils";
 import "./globals.css";
 
@@ -31,9 +32,14 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={cn("h-full", sans.variable, mono.variable, heading.variable, "font-sans")}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
       <body className="flex min-h-full flex-col">
+        <ThemeSync />
         <SiteHeader />
         <div className="flex-1 pb-4 md:pb-0">{children}</div>
         <SiteFooter />
