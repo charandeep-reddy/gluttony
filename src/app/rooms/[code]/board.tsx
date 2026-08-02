@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronUp, Copy, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -56,10 +56,14 @@ export function RoomBoard({
   const [inviteUser, setInviteUser] = useState("");
   const [inviteMsg, setInviteMsg] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [pending, startTransition] = useTransition();
+  const [invitePending, startInvite] = useTransition();
+  const votingRef = useRef<Set<number>>(new Set());
+  const skipSyncUntil = useRef(0);
   const open = status === "open";
 
   useEffect(() => {
+    // Don't clobber an optimistic vote with a stale RSC payload right after we click.
+    if (Date.now() < skipSyncUntil.current) return;
     setOptions(initialOptions);
   }, [initialOptions]);
 
@@ -69,21 +73,32 @@ export function RoomBoard({
 
   useEffect(() => {
     const supabase = createClient();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const scheduleRefresh = () => {
+      clearTimeout(timer);
+      // Debounce: own write + Realtime can both fire; one refresh is enough.
+      timer = setTimeout(() => {
+        skipSyncUntil.current = 0;
+        refresh();
+      }, 120);
+    };
+
     const channel = supabase
       .channel(`room-${code}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "poll_votes" },
-        () => refresh(),
+        scheduleRefresh,
       )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "poll_options" },
-        () => refresh(),
+        scheduleRefresh,
       )
       .subscribe();
 
     return () => {
+      clearTimeout(timer);
       void supabase.removeChannel(channel);
     };
   }, [code, refresh]);
@@ -94,19 +109,47 @@ export function RoomBoard({
   );
 
   const vote = (optionId: number, value: 1 | -1) => {
-    if (!open) return;
-    startTransition(async () => {
-      const fd = new FormData();
-      fd.set("optionId", String(optionId));
-      fd.set("value", String(value));
-      if (guestNeedsName) fd.set("displayName", displayName);
-      const res: RoomActionState = await castVote({}, fd);
-      if (res.error) {
-        setInviteMsg(res.error);
-        return;
+    if (!open || votingRef.current.has(optionId)) return;
+    if (guestNeedsName && !displayName.trim()) {
+      setInviteMsg("Enter a display name to vote as a guest.");
+      return;
+    }
+
+    let rolledBack: OptionRow | null = null;
+    setOptions((prev) =>
+      prev.map((opt) => {
+        if (opt.optionId !== optionId) return opt;
+        rolledBack = opt;
+        const nextMy = opt.myVote === value ? 0 : value;
+        return { ...opt, myVote: nextMy, score: opt.score + (nextMy - opt.myVote) };
+      }),
+    );
+    setInviteMsg(null);
+    skipSyncUntil.current = Date.now() + 800;
+    votingRef.current.add(optionId);
+
+    void (async () => {
+      try {
+        const fd = new FormData();
+        fd.set("optionId", String(optionId));
+        fd.set("value", String(value));
+        if (guestNeedsName) fd.set("displayName", displayName.trim());
+        const res: RoomActionState = await castVote({}, fd);
+        if (res.error) {
+          if (rolledBack) {
+            const prior = rolledBack;
+            setOptions((prev) =>
+              prev.map((opt) => (opt.optionId === optionId ? prior : opt)),
+            );
+          }
+          setInviteMsg(res.error);
+          skipSyncUntil.current = 0;
+        }
+        // No router.refresh() here — UI is already updated; Realtime syncs peers.
+      } finally {
+        votingRef.current.delete(optionId);
       }
-      refresh();
-    });
+    })();
   };
 
   const copyLink = async () => {
@@ -117,7 +160,7 @@ export function RoomBoard({
   };
 
   const invite = () => {
-    startTransition(async () => {
+    startInvite(async () => {
       const fd = new FormData();
       fd.set("code", code);
       fd.set("username", inviteUser);
@@ -181,7 +224,7 @@ export function RoomBoard({
               className="min-w-[12rem] flex-1 border-b-2 border-foreground bg-transparent py-2 font-mono text-sm outline-none"
               placeholder="username"
             />
-            <Button type="button" size="sm" onClick={invite} disabled={pending || !inviteUser}>
+            <Button type="button" size="sm" onClick={invite} disabled={invitePending || !inviteUser}>
               Invite
             </Button>
           </div>
@@ -218,7 +261,7 @@ export function RoomBoard({
               <div className="flex flex-col items-center gap-1">
                 <button
                   type="button"
-                  disabled={!open || pending}
+                  disabled={!open}
                   onClick={() => vote(opt.optionId, 1)}
                   className={cn(
                     "p-1 text-muted-foreground hover:text-primary disabled:opacity-40",
@@ -231,7 +274,7 @@ export function RoomBoard({
                 <span className="score">{opt.score}</span>
                 <button
                   type="button"
-                  disabled={!open || pending}
+                  disabled={!open}
                   onClick={() => vote(opt.optionId, -1)}
                   className={cn(
                     "p-1 text-muted-foreground hover:text-primary disabled:opacity-40",
