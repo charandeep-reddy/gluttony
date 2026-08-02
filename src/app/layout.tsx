@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { DM_Sans, JetBrains_Mono, Syne } from "next/font/google";
+import { DM_Sans, Instrument_Sans, JetBrains_Mono } from "next/font/google";
 import { SiteFooter, SiteHeader, MobileNav } from "@/components/site-header";
 import { ThemeSync, themeInitScript } from "@/components/theme-sync";
 import { cn } from "@/lib/utils";
@@ -17,10 +17,10 @@ const mono = JetBrains_Mono({
   weight: ["400", "500"],
 });
 
-const heading = Syne({
+const heading = Instrument_Sans({
   subsets: ["latin"],
   variable: "--font-heading",
-  weight: ["500", "600", "700", "800"],
+  weight: ["500", "600", "700"],
 });
 
 export const metadata: Metadata = {
