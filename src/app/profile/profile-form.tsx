@@ -34,6 +34,8 @@ export function ProfileForm({
           className="font-mono lowercase"
           defaultValue={username}
           key={`username-${username}`}
+          aria-invalid={state.error ? true : undefined}
+          aria-describedby={state.error ? "profile-form-error" : undefined}
         />
       </Field>
       <Field label="Display name">
@@ -43,11 +45,15 @@ export function ProfileForm({
           defaultValue={displayName}
           key={`display-${displayName}`}
           placeholder="How you show up in rooms"
+          aria-invalid={state.error ? true : undefined}
+          aria-describedby={state.error ? "profile-form-error" : undefined}
         />
       </Field>
-      <FormError message={state.error} />
+      <FormError message={state.error} id="profile-form-error" />
       {state.ok && !state.error && (
-        <p className="text-sm text-muted-foreground">Saved.</p>
+        <p className="text-sm text-muted-foreground" aria-live="polite">
+          Saved.
+        </p>
       )}
       <Button type="submit" disabled={pending}>
         {pending ? "Saving…" : "Save profile"}

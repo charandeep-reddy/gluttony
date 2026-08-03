@@ -106,7 +106,7 @@ export default async function Home() {
           />
         ) : (
           <ul className="grid grid-cols-2 gap-3 sm:gap-4">
-            {recentVisits.map(({ visit, place, city }) => (
+            {recentVisits.map(({ visit, place, city }, index) => (
               <li key={visit.id} className="min-w-0">
                 <Link
                   href={`${placeHref(city.slug, place.slug)}/visits/${visit.id}`}
@@ -117,6 +117,7 @@ export default async function Home() {
                       src={place.image}
                       alt={place.name}
                       variant="card"
+                      priority={index < 2}
                       className="rounded-none rounded-t-2xl"
                     />
                   ) : (

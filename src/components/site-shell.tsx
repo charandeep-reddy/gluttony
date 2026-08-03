@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
-import { MobileNav } from "@/components/site-nav";
+import { MobileNavGate } from "@/components/mobile-nav-gate";
 
 /** Persistent app chrome — lives in the root layout so it stays mounted across navigations. */
 export function SiteShell({ children }: { children: ReactNode }) {
@@ -12,7 +12,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
         <div className="flex-1">{children}</div>
         <SiteFooter />
       </div>
-      <MobileNav />
+      <MobileNavGate />
     </>
   );
 }

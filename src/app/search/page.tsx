@@ -17,7 +17,6 @@ function highlightExcerpt(text: string | null, term: string) {
       <mark className="rounded-sm bg-primary/20 px-0.5 font-medium text-primary">
         {text.slice(idx, idx + term.length)}
       </mark>
-      {text.slice(idx + term.length)}
     </>
   );
 }
@@ -29,21 +28,110 @@ const typeLabel = {
   dish: "Dish",
 };
 
+function SearchResults({
+  term,
+  minRating,
+  results,
+  showResults,
+}: {
+  term: string;
+  minRating: number;
+  results: Awaited<ReturnType<typeof search>>;
+  showResults: boolean;
+}) {
+  const types = [...new Set(results.map((r) => r.type))];
+
+  if (!showResults) {
+    return (
+      <EmptyState
+        className="mt-8 py-10 sm:mt-10 sm:py-14"
+        title="Start typing"
+        description="Look up dishes, places, cities, or words from your reviews."
+      />
+    );
+  }
+
+  if (results.length === 0) {
+    return (
+      <div aria-live="polite">
+        <EmptyState
+          className="mt-8 py-10 sm:mt-10 sm:py-14"
+          title={`Nothing matched “${term}”`}
+          description="Try a different spelling or remove filters."
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-6 space-y-6 sm:mt-8 sm:space-y-8" aria-live="polite">
+      <p className="meta line-clamp-2">
+        {results.length} result{results.length !== 1 && "s"}
+        {minRating > 0 ? ` · dishes ${minRating}+` : ""} for “{term}”
+      </p>
+
+      {types.map((type) => {
+        const items = results.filter((r) => r.type === type);
+        if (items.length === 0) return null;
+        return (
+          <section key={type}>
+            <div className="section-head mb-3">
+              <h2 className="text-lg font-semibold tracking-tight sm:text-xl">
+                {typeLabel[type]}s
+              </h2>
+              <span className="chip shrink-0">{items.length}</span>
+            </div>
+            <ul className="space-y-2">
+              {items.map((r, i) => (
+                <li key={`${r.type}-${r.href}-${i}`} className="min-w-0">
+                  <Link
+                    href={r.href}
+                    className="tile tile-lift flex min-w-0 items-start gap-3 p-3.5 sm:gap-4 sm:p-4"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex min-w-0 items-start justify-between gap-2">
+                        <p className="line-clamp-2 min-w-0 font-heading text-base font-semibold leading-snug sm:line-clamp-1 sm:text-lg">
+                          {r.label}
+                        </p>
+                        <Rating value={r.rating ?? 0} size="compact" className="mt-0.5" />
+                      </div>
+                      <p className="meta mt-1 truncate">
+                        {r.subtitle}
+                        {r.price != null && (
+                          <>
+                            {" · "}
+                            <span className="tabular-nums">₹{r.price}</span>
+                          </>
+                        )}
+                      </p>
+                      {r.matchExcerpt && (
+                        <p className="mt-2 line-clamp-2 text-xs leading-5 text-muted-foreground sm:text-sm sm:leading-6">
+                          {highlightExcerpt(r.matchExcerpt, term)}
+                        </p>
+                      )}
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
 export default async function SearchPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; r?: string; max?: string; min?: string }>;
+  searchParams: Promise<{ q?: string; r?: string }>;
 }) {
   const sp = await searchParams;
   const term = sp.q ?? "";
   const minRating = Math.max(0, Number(sp.r) || 0);
-  const maxPrice = Number(sp.max) || 0;
-  const minPrice = Number(sp.min) || 0;
 
-  const results = await search(term, minRating, maxPrice, minPrice);
+  const results = await search(term, minRating);
   const showResults = term.trim().length > 0;
-
-  const types = [...new Set(results.map((r) => r.type))];
 
   return (
     <main className="shell">
@@ -64,81 +152,15 @@ export default async function SearchPage({
           </div>
         }
       >
-        <SearchForm />
+        <SearchForm>
+          <SearchResults
+            term={term}
+            minRating={minRating}
+            results={results}
+            showResults={showResults}
+          />
+        </SearchForm>
       </Suspense>
-
-      {!showResults && (
-        <EmptyState
-          className="mt-8 py-10 sm:mt-10 sm:py-14"
-          title="Start typing"
-          description="Look up dishes, places, cities, or words from your reviews."
-        />
-      )}
-
-      {showResults && results.length === 0 && (
-        <EmptyState
-          className="mt-8 py-10 sm:mt-10 sm:py-14"
-          title={`Nothing matched “${term}”`}
-          description="Try a different spelling or remove filters."
-        />
-      )}
-
-      {showResults && results.length > 0 && (
-        <div className="mt-6 space-y-6 sm:mt-8 sm:space-y-8">
-          <p className="meta line-clamp-2">
-            {results.length} result{results.length !== 1 && "s"}
-            {minRating > 0 ? ` · ${minRating}+` : ""} for “{term}”
-          </p>
-
-          {types.map((type) => {
-            const items = results.filter((r) => r.type === type);
-            if (items.length === 0) return null;
-            return (
-              <section key={type}>
-                <div className="section-head mb-3">
-                  <h2 className="text-lg font-semibold tracking-tight sm:text-xl">
-                    {typeLabel[type]}s
-                  </h2>
-                  <span className="chip shrink-0">{items.length}</span>
-                </div>
-                <ul className="space-y-2">
-                  {items.map((r, i) => (
-                    <li key={`${r.type}-${r.href}-${i}`} className="min-w-0">
-                      <Link
-                        href={r.href}
-                        className="tile tile-lift flex min-w-0 items-start gap-3 p-3.5 sm:gap-4 sm:p-4"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex min-w-0 items-start justify-between gap-2">
-                            <p className="line-clamp-2 min-w-0 font-heading text-base font-semibold leading-snug sm:line-clamp-1 sm:text-lg">
-                              {r.label}
-                            </p>
-                            <Rating value={r.rating ?? 0} size="compact" className="mt-0.5" />
-                          </div>
-                          <p className="meta mt-1 truncate">
-                            {r.subtitle}
-                            {r.price != null && (
-                              <>
-                                {" · "}
-                                <span className="tabular-nums">₹{r.price}</span>
-                              </>
-                            )}
-                          </p>
-                          {r.matchExcerpt && (
-                            <p className="mt-2 line-clamp-2 text-xs leading-5 text-muted-foreground sm:text-sm sm:leading-6">
-                              {highlightExcerpt(r.matchExcerpt, term)}
-                            </p>
-                          )}
-                        </div>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
-        </div>
-      )}
     </main>
   );
 }

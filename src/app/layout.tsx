@@ -16,7 +16,7 @@ const sans = DM_Sans({
 const mono = JetBrains_Mono({
   subsets: ["latin"],
   variable: "--font-mono",
-  weight: ["400", "500"],
+  weight: ["400"],
 });
 
 const heading = Instrument_Sans({

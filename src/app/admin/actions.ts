@@ -13,7 +13,7 @@ import { uploadImage } from "@/lib/storage";
 export type ActionState = { error?: string; ok?: boolean };
 
 function revalidateCatalog(...tags: string[]) {
-  for (const tag of tags) {
+  for (const tag of [...tags, "search"]) {
     revalidateTag(tag, "max");
   }
 }

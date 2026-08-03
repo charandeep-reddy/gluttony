@@ -52,6 +52,7 @@ export default async function PlacePage({ params }: PageProps) {
               src={place.image}
               alt={place.name}
               variant="hero"
+              priority
               className="absolute inset-0 h-full w-full rounded-none object-cover"
             />
           ) : (

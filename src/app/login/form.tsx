@@ -15,12 +15,13 @@ export function LoginForm({ next }: { next: string }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex rounded-full bg-secondary p-1">
+      <div className="flex rounded-full bg-secondary p-1" role="group" aria-label="Auth mode">
         {(["login", "signup"] as const).map((m) => (
           <button
             key={m}
             type="button"
             onClick={() => setMode(m)}
+            aria-pressed={mode === m}
             className={cn(
               "flex-1 rounded-full py-2 text-sm font-semibold transition-colors",
               mode === m
@@ -43,6 +44,8 @@ export function LoginForm({ next }: { next: string }) {
             required
             autoComplete="email"
             placeholder="you@example.com"
+            aria-invalid={state.error ? true : undefined}
+            aria-describedby={state.error ? "login-form-error" : undefined}
           />
         </Field>
 
@@ -54,6 +57,8 @@ export function LoginForm({ next }: { next: string }) {
             autoComplete={mode === "login" ? "current-password" : "new-password"}
             minLength={6}
             placeholder="••••••••"
+            aria-invalid={state.error ? true : undefined}
+            aria-describedby={state.error ? "login-form-error" : undefined}
           />
         </Field>
 
@@ -66,11 +71,13 @@ export function LoginForm({ next }: { next: string }) {
               autoComplete="new-password"
               minLength={6}
               placeholder="••••••••"
+              aria-invalid={state.error ? true : undefined}
+              aria-describedby={state.error ? "login-form-error" : undefined}
             />
           </Field>
         )}
 
-        <FormError message={state.error} />
+        <FormError message={state.error} id="login-form-error" />
 
         <Button type="submit" disabled={pending} className="w-full">
           {pending

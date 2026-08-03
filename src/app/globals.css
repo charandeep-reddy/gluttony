@@ -159,7 +159,6 @@
     background-image:
       radial-gradient(ellipse 80% 50% at 10% -10%, var(--mesh-a), transparent 55%),
       radial-gradient(ellipse 60% 40% at 95% 5%, var(--mesh-b), transparent 50%);
-    background-attachment: fixed;
   }
 
   ::selection {
@@ -300,21 +299,21 @@
     @apply mb-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-2;
   }
 
-  /* iOS-style floating liquid glass (mobile dock) */
+  /* iOS-style floating liquid glass (mobile dock) — strong blur kept here only */
   .liquid-glass {
     border: 1px solid rgb(255 255 255 / 0.35);
-    background: rgb(242 240 236 / 0.9);
+    background: rgb(242 240 236 / 0.88);
     box-shadow:
       0 8px 32px rgb(20 18 16 / 0.12),
       inset 0 1px 0 rgb(255 255 255 / 0.55),
       inset 0 -0.5px 0 rgb(20 18 16 / 0.06);
-    backdrop-filter: blur(28px) saturate(1.6);
-    -webkit-backdrop-filter: blur(28px) saturate(1.6);
+    backdrop-filter: blur(20px) saturate(1.4);
+    -webkit-backdrop-filter: blur(20px) saturate(1.4);
   }
 
   .dark .liquid-glass {
     border-color: rgb(255 255 255 / 0.12);
-    background: rgb(18 17 16 / 0.9);
+    background: rgb(18 17 16 / 0.88);
     box-shadow:
       0 8px 32px rgb(0 0 0 / 0.4),
       inset 0 1px 0 rgb(255 255 255 / 0.14),

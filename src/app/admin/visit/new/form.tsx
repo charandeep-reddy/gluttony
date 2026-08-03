@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createVisitWithItems } from "@/app/admin/actions";
 import { ImagePicker } from "@/components/admin/image-picker";
 import {
@@ -27,16 +27,35 @@ export function VisitForm({
   places: PlaceOption[];
 }) {
   const [mode, setMode] = useState<"existing" | "new">("existing");
-  const [dishes, setDishes] = useState<DishRow[]>([{ key: crypto.randomUUID() }]);
+  // Stable initial key — crypto.randomUUID() in useState mismatches SSR vs client.
+  const [dishes, setDishes] = useState<DishRow[]>([{ key: "dish-0" }]);
+  const focusKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const key = focusKeyRef.current;
+    if (!key) return;
+    focusKeyRef.current = null;
+    const el = document.querySelector<HTMLInputElement>(`input[data-dish-key="${key}"]`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.focus();
+  }, [dishes]);
 
   return (
     <SubmitForm action={createVisitWithItems} submitLabel="Publish visit">
       <input type="hidden" name="placeMode" value={mode} />
       <input type="hidden" name="itemCount" value={dishes.length} />
 
-      <div className="flex rounded-full bg-secondary p-1">
+      <div
+        className="flex rounded-full bg-secondary p-1"
+        role="tablist"
+        aria-label="Place mode"
+      >
         <button
           type="button"
+          role="tab"
+          aria-selected={mode === "existing"}
+          aria-pressed={mode === "existing"}
           onClick={() => setMode("existing")}
           className={cn(
             "flex-1 rounded-full py-2 text-sm font-semibold transition-colors",
@@ -49,6 +68,9 @@ export function VisitForm({
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={mode === "new"}
+          aria-pressed={mode === "new"}
           onClick={() => setMode("new")}
           className={cn(
             "flex-1 rounded-full py-2 text-sm font-semibold transition-colors",
@@ -133,7 +155,11 @@ export function VisitForm({
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => setDishes((d) => [...d, { key: crypto.randomUUID() }])}
+            onClick={() => {
+              const key = crypto.randomUUID();
+              focusKeyRef.current = key;
+              setDishes((d) => [...d, { key }]);
+            }}
           >
             Add dish
           </Button>
@@ -154,7 +180,11 @@ export function VisitForm({
               )}
             </div>
             <Field label="Name">
-              <FieldInput name={`item_${i}_name`} placeholder="What you ordered" />
+              <FieldInput
+                name={`item_${i}_name`}
+                placeholder="What you ordered"
+                data-dish-key={dish.key}
+              />
             </Field>
             <div className="grid grid-cols-2 gap-4">
               <Field label="Price (₹)">

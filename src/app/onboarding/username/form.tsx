@@ -30,7 +30,7 @@ export function UsernameForm() {
           placeholder="How you show up in rooms"
         />
       </Field>
-      <FormError message={state.error} />
+      <FormError message={state.error} id="username-form-error" />
       <Button type="submit" disabled={pending} className="w-full">
         {pending ? "Saving…" : "Continue"}
       </Button>
