@@ -6,7 +6,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { Search, MapPin, Dices, Users, LayoutGrid, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const PILL_SPRING = { type: "spring" as const, stiffness: 520, damping: 28, mass: 0.75 };
+const PILL_SPRING = { type: "spring" as const, stiffness: 480, damping: 36, mass: 0.7 };
 
 const DESKTOP_NAV = [
   { href: "/search", label: "Search", icon: Search },
@@ -85,10 +85,10 @@ export function MobileNav() {
 
   return (
     <nav
-      className="liquid-glass fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 mx-auto max-w-md rounded-full md:hidden py-0.5"
+      className="liquid-glass fixed inset-x-3 py-0.5 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 mx-auto max-w-md overflow-hidden rounded-full md:hidden"
       aria-label="Mobile"
     >
-      <ul className="relative flex h-14 items-stretch justify-around px-1.5">
+      <ul className="relative flex h-14 items-stretch justify-around overflow-hidden px-1.5">
         {activeIndex >= 0 ? (
           <motion.span
             aria-hidden
