@@ -1,5 +1,6 @@
 "use server";
 
+import { cache } from "react";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { and, asc, desc, eq, ilike, inArray, notInArray, sql } from "drizzle-orm";
 import { db } from "@/db/client";
@@ -361,7 +362,17 @@ export async function joinRoomAsMember(roomId: number, userId: string) {
     .onConflictDoNothing();
 }
 
-export async function getRoomBoard(code: string) {
+/** Title-only lookup for generateMetadata — avoids a full board fetch. */
+export async function getRoomMeta(code: string) {
+  const [room] = await db
+    .select({ title: pollRooms.title, code: pollRooms.code })
+    .from(pollRooms)
+    .where(eq(pollRooms.code, code))
+    .limit(1);
+  return room ?? null;
+}
+
+export const getRoomBoard = cache(async (code: string) => {
   const [room] = await db.select().from(pollRooms).where(eq(pollRooms.code, code)).limit(1);
   if (!room) return null;
 
@@ -398,7 +409,7 @@ export async function getRoomBoard(code: string) {
   ]);
 
   return { room, options, votes, members, hostProfile };
-}
+});
 
 export async function listMyRooms(userId: string) {
   return db

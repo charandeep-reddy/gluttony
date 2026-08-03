@@ -46,7 +46,7 @@ export default async function RoomsPage() {
         <ul className="grid gap-3 sm:grid-cols-2">
           {rooms.map(({ room, role }) => (
             <li key={room.id} className="tile relative flex min-w-0 items-center gap-3 p-4 sm:p-5">
-              <Link href={`/rooms/${room.code}`} className="min-w-0 flex-1 group">
+              <Link href={`/rooms/${room.code}`} prefetch className="min-w-0 flex-1 group">
                 <p className="truncate font-heading text-lg font-semibold group-hover:text-primary">
                   {room.title}
                 </p>

@@ -1,15 +1,16 @@
 import Link from "next/link";
+import { after } from "next/server";
 import { notFound } from "next/navigation";
 import { getUser, getProfile, getGuestVoterKey } from "@/lib/auth";
-import { getRoomBoard, joinRoomAsMember, listMyGroups } from "../actions";
+import { getRoomBoard, getRoomMeta, joinRoomAsMember, listMyGroups } from "../actions";
 import { RoomBoard } from "./board";
 
 type PageProps = { params: Promise<{ code: string }> };
 
 export async function generateMetadata({ params }: PageProps) {
   const { code } = await params;
-  const board = await getRoomBoard(code);
-  return { title: board ? `${board.room.title} — Room` : "Room not found" };
+  const room = await getRoomMeta(code);
+  return { title: room ? `${room.title} — Room` : "Room not found" };
 }
 
 export default async function RoomPage({ params }: PageProps) {
@@ -17,30 +18,31 @@ export default async function RoomPage({ params }: PageProps) {
   const [board, user] = await Promise.all([getRoomBoard(code), getUser()]);
   if (!board) notFound();
 
-  const [profile, guestKey] = await Promise.all([
+  const isHost = user?.id === board.room.hostUserId;
+
+  const [profile, guestKey, hostGroups] = await Promise.all([
     user ? getProfile(user.id) : Promise.resolve(null),
     user ? Promise.resolve(null as string | null) : getGuestVoterKey(),
+    isHost && user ? listMyGroups(user.id) : Promise.resolve([]),
   ]);
 
   if (user && profile && board.room.status === "open") {
-    await joinRoomAsMember(board.room.id, user.id);
+    after(() => {
+      void joinRoomAsMember(board.room.id, user.id);
+    });
   }
 
-  const isHost = user?.id === board.room.hostUserId;
   const voterKey = user?.id ?? guestKey;
   const showVoters = board.room.showVoters;
-  const groups =
-    isHost && user
-      ? (await listMyGroups(user.id)).map((g) => ({
-          id: g.id,
-          name: g.name,
-          memberCount: g.members.length,
-          members: g.members.map((m) => ({
-            username: m.username,
-            displayName: m.displayName || m.username,
-          })),
-        }))
-      : [];
+  const groups = hostGroups.map((g) => ({
+    id: g.id,
+    name: g.name,
+    memberCount: g.members.length,
+    members: g.members.map((m) => ({
+      username: m.username,
+      displayName: m.displayName || m.username,
+    })),
+  }));
 
   const mySelected = new Set<number>();
   if (voterKey) {
@@ -50,10 +52,12 @@ export default async function RoomPage({ params }: PageProps) {
   }
 
   const votersByOption = new Map<number, { voterKey: string; displayName: string }[]>();
-  for (const v of board.votes) {
-    const list = votersByOption.get(v.optionId) ?? [];
-    list.push({ voterKey: v.voterKey, displayName: v.displayName });
-    votersByOption.set(v.optionId, list);
+  if (showVoters) {
+    for (const v of board.votes) {
+      const list = votersByOption.get(v.optionId) ?? [];
+      list.push({ voterKey: v.voterKey, displayName: v.displayName });
+      votersByOption.set(v.optionId, list);
+    }
   }
 
   const sorted = [...board.options].sort(
@@ -64,6 +68,26 @@ export default async function RoomPage({ params }: PageProps) {
     board.room.status === "closed" && topVotes > 0
       ? (sorted.find((o) => Number(o.votes) === topVotes)?.option.id ?? null)
       : null;
+
+  const members = board.members.map((m) => ({
+    username: m.profile?.username ?? "member",
+    displayName: m.profile?.displayName ?? "Member",
+    role: m.member.role,
+  }));
+
+  // Join runs after response; still show the signed-in user in the member list now.
+  if (
+    user &&
+    profile &&
+    board.room.status === "open" &&
+    !members.some((m) => m.username === profile.username)
+  ) {
+    members.push({
+      username: profile.username,
+      displayName: profile.displayName || profile.username,
+      role: isHost ? "host" : "member",
+    });
+  }
 
   return (
     <main className="shell">
@@ -111,13 +135,9 @@ export default async function RoomPage({ params }: PageProps) {
           votes: Number(o.votes),
           selected: mySelected.has(o.option.id),
           isWinner: winnerId === o.option.id,
-          voters: votersByOption.get(o.option.id) ?? [],
+          voters: showVoters ? (votersByOption.get(o.option.id) ?? []) : [],
         }))}
-        members={board.members.map((m) => ({
-          username: m.profile?.username ?? "member",
-          displayName: m.profile?.displayName ?? "Member",
-          role: m.member.role,
-        }))}
+        members={members}
         groups={groups}
         displayNameHint={profile?.displayName ?? ""}
         title={board.room.title}
