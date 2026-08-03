@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 const BUCKET = "images";
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -11,6 +11,10 @@ function extFromType(type: string): string {
   return "jpg";
 }
 
+/**
+ * Upload to the `images` bucket via the service-role client (bypasses Storage RLS).
+ * Call only from server actions that have already authenticated the user (e.g. requireUser).
+ */
 export async function uploadImage(
   file: File | null | undefined,
   folder: string,
@@ -24,7 +28,7 @@ export async function uploadImage(
     throw new Error("Image must be under 5MB.");
   }
 
-  const supabase = await createClient();
+  const supabase = createAdminClient();
   const ext = extFromType(file.type);
   const path = `${folder}/${crypto.randomUUID()}.${ext}`;
 
