@@ -299,6 +299,27 @@
   .section-head {
     @apply mb-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-2;
   }
+
+  /* iOS-style floating liquid glass (mobile dock) */
+  .liquid-glass {
+    border: 1px solid rgb(255 255 255 / 0.35);
+    background: rgb(242 240 236 / 0.55);
+    box-shadow:
+      0 8px 32px rgb(20 18 16 / 0.12),
+      inset 0 1px 0 rgb(255 255 255 / 0.55),
+      inset 0 -0.5px 0 rgb(20 18 16 / 0.06);
+    backdrop-filter: blur(28px) saturate(1.6);
+    -webkit-backdrop-filter: blur(28px) saturate(1.6);
+  }
+
+  .dark .liquid-glass {
+    border-color: rgb(255 255 255 / 0.12);
+    background: rgb(18 17 16 / 0.9);
+    box-shadow:
+      0 8px 32px rgb(0 0 0 / 0.4),
+      inset 0 1px 0 rgb(255 255 255 / 0.14),
+      inset 0 -0.5px 0 rgb(0 0 0 / 0.35);
+  }
 }
 
 /* Magic UI animated theme toggler — View Transitions API */
