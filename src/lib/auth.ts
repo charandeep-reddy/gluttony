@@ -5,10 +5,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/db/client";
 import { profiles } from "@/db/schema";
 import { createClient } from "@/lib/supabase/server";
-import {
-  hasSupabaseAuthCookie,
-  resolveAuthIdentity,
-} from "@/lib/supabase/identity";
+import { resolveAuthIdentity } from "@/lib/supabase/identity";
 import { USER_ID_HEADER, USER_EMAIL_HEADER } from "@/lib/supabase/middleware";
 
 // Only `id`/`email` are used anywhere in this app — a minimal shape lets
@@ -46,10 +43,7 @@ export const getUser = cache(async (): Promise<AuthUser | null> => {
   }
   // Fallback for any request middleware's matcher didn't cover.
   const supabase = await createClient();
-  const jar = await cookies();
-  return resolveAuthIdentity(supabase, {
-    hasSessionCookie: hasSupabaseAuthCookie(jar.getAll()),
-  });
+  return resolveAuthIdentity(supabase);
 });
 
 export async function requireUser(): Promise<AuthUser> {

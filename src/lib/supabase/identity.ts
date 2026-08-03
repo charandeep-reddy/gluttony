@@ -35,28 +35,16 @@ export function clearSupabaseAuthCookies(
 }
 
 /**
- * Prefer local/JWKS `getClaims()`; if that fails or returns empty while a
- * session cookie exists, fall back to Auth-server `getUser()`.
+ * Resolve identity from the local JWT via `getClaims()` only.
+ * No Auth-server `getUser()` round trip — missing/invalid claims → null
+ * (middleware clears stale cookies when a session cookie is present).
  */
 export async function resolveAuthIdentity(
   supabase: SupabaseClient,
-  opts?: { hasSessionCookie?: boolean },
 ): Promise<AuthIdentity | null> {
-  const { data, error } = await supabase.auth.getClaims();
+  const { data } = await supabase.auth.getClaims();
   const claims = data?.claims;
   const sub = typeof claims?.sub === "string" ? claims.sub : null;
-
-  if (sub) {
-    return { id: sub, email: emailFromUnknown(claims?.email) };
-  }
-
-  const shouldFallback = Boolean(error) || opts?.hasSessionCookie === true;
-  if (!shouldFallback) return null;
-
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
-  if (userError || !user) return null;
-  return { id: user.id, email: emailFromUnknown(user.email) };
+  if (!sub) return null;
+  return { id: sub, email: emailFromUnknown(claims?.email) };
 }

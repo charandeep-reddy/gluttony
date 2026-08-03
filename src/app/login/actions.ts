@@ -73,7 +73,7 @@ export async function claimUsername(
   formData: FormData,
 ): Promise<AuthState> {
   const supabase = await createClient();
-  const identity = await resolveAuthIdentity(supabase, { hasSessionCookie: true });
+  const identity = await resolveAuthIdentity(supabase);
   if (!identity) redirect("/login");
 
   const username = normalizeUsername(String(formData.get("username") ?? ""));

@@ -33,7 +33,7 @@ export async function updateSession(request: NextRequest) {
   );
 
   const hasSessionCookie = hasSupabaseAuthCookie(request.cookies.getAll());
-  const identity = await resolveAuthIdentity(supabase, { hasSessionCookie });
+  const identity = await resolveAuthIdentity(supabase);
   const userId = identity?.id ?? null;
   const userEmail = identity?.email;
   // Cookie present but Auth rejects it → stale/corrupt session. Wipe so the
