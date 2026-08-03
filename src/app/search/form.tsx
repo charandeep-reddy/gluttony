@@ -1,91 +1,117 @@
 "use client";
 
-import {
-  usePathname,
-  useRouter,
-  useSearchParams,
-} from "next/navigation";
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  useTransition,
-  type ReactNode,
-} from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { LoaderCircle, Search, X } from "lucide-react";
+import type { SearchResult } from "@/db/search";
 import { cn } from "@/lib/utils";
+import { searchAction } from "./actions";
+import { SearchResults } from "./results";
 
-export function SearchForm({ children }: { children: ReactNode }) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const [isPending, startTransition] = useTransition();
+function buildSearchPath(q: string, r: string) {
+  const p = new URLSearchParams();
+  if (q) p.set("q", q);
+  if (r) p.set("r", r);
+  const s = p.toString();
+  return s ? `/search?${s}` : "/search";
+}
 
-  const query = searchParams.get("q") ?? "";
-  const rating = ["1", "2", "3", "4", "5"].includes(searchParams.get("r") ?? "")
-    ? (searchParams.get("r") as string)
-    : "";
+function softReplaceUrl(q: string, r: string) {
+  window.history.replaceState(null, "", buildSearchPath(q, r));
+}
 
-  const [local, setLocal] = useState(query);
+export function SearchClient({
+  initialQuery,
+  initialRating,
+  initialResults,
+}: {
+  initialQuery: string;
+  initialRating: number;
+  initialResults: SearchResult[];
+}) {
+  const initialR =
+    initialRating >= 1 && initialRating <= 5 ? String(initialRating) : "";
+
+  const [local, setLocal] = useState(initialQuery);
+  const [rating, setRating] = useState(initialR);
+  const [results, setResults] = useState(initialResults);
+  const [activeTerm, setActiveTerm] = useState(initialQuery.trim());
+  const [activeRating, setActiveRating] = useState(initialRating);
+  const [pending, setPending] = useState(false);
+
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const requestId = useRef(0);
   const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    setLocal(query);
-  }, [query]);
 
   useEffect(() => {
     return () => clearTimeout(timer.current);
   }, []);
 
   useEffect(() => {
-    if (query) return;
+    if (initialQuery) return;
     const mq = window.matchMedia("(min-width: 640px)");
     if (mq.matches) inputRef.current?.focus();
-  }, [query]);
+  }, [initialQuery]);
 
-  const push = useCallback(
-    (q: string, r: string) => {
-      const p = new URLSearchParams();
-      if (q) p.set("q", q);
-      if (r) p.set("r", r);
-      const s = p.toString();
-      startTransition(() => {
-        router.replace(pathname + (s ? `?${s}` : ""), { scroll: false });
-      });
-    },
-    [router, pathname],
-  );
+  const runSearch = useCallback(async (q: string, r: string) => {
+    const term = q.trim();
+    const minRating = Math.max(0, Number(r) || 0);
+    softReplaceUrl(term, r);
+
+    if (!term) {
+      requestId.current += 1;
+      setResults([]);
+      setActiveTerm("");
+      setActiveRating(minRating);
+      setPending(false);
+      return;
+    }
+
+    const id = ++requestId.current;
+    setPending(true);
+    try {
+      const data = await searchAction(term, minRating);
+      if (id !== requestId.current) return;
+      setResults(data);
+      setActiveTerm(term);
+      setActiveRating(minRating);
+    } finally {
+      if (id === requestId.current) setPending(false);
+    }
+  }, []);
 
   const debounce = (q: string, r: string) => {
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => push(q, r), 300);
+    timer.current = setTimeout(() => {
+      void runSearch(q, r);
+    }, 300);
   };
 
   const flush = (q: string, r: string) => {
     clearTimeout(timer.current);
-    push(q, r);
+    void runSearch(q, r);
   };
 
   const toggleRating = (v: string) => {
     const next = rating === v ? "" : v;
+    setRating(next);
     flush(local, next);
   };
 
   const clearQuery = () => {
     clearTimeout(timer.current);
     setLocal("");
-    push("", rating);
+    void runSearch("", rating);
   };
 
   const resetFilters = () => {
     clearTimeout(timer.current);
-    push(local, "");
+    setRating("");
+    void runSearch(local, "");
   };
 
   const hasText = local.length > 0;
   const hasRating = rating.length > 0;
+  const showResults = activeTerm.length > 0;
 
   return (
     <>
@@ -98,7 +124,7 @@ export function SearchForm({ children }: { children: ReactNode }) {
         role="search"
       >
         <div className="flex items-center gap-2 rounded-2xl border border-border bg-card px-3 shadow-[var(--shadow-tile)] focus-within:border-primary/40 focus-within:ring-2 focus-within:ring-primary/20 sm:gap-3 sm:px-4">
-          {isPending ? (
+          {pending ? (
             <LoaderCircle
               className="size-5 shrink-0 animate-spin text-primary"
               aria-hidden
@@ -122,7 +148,7 @@ export function SearchForm({ children }: { children: ReactNode }) {
             }}
             className="min-h-12 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
             aria-label="Search"
-            aria-busy={isPending}
+            aria-busy={pending}
           />
           {hasText && (
             <button
@@ -174,11 +200,16 @@ export function SearchForm({ children }: { children: ReactNode }) {
       <div
         className={cn(
           "transition-opacity duration-150",
-          isPending && "pointer-events-none opacity-55",
+          pending && "pointer-events-none opacity-55",
         )}
-        aria-busy={isPending}
+        aria-busy={pending}
       >
-        {children}
+        <SearchResults
+          term={activeTerm}
+          minRating={activeRating}
+          results={results}
+          showResults={showResults}
+        />
       </div>
     </>
   );
