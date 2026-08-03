@@ -175,13 +175,11 @@ export function PageSkeleton({
     return (
       <main className="shell">
         <SkeletonHeader />
-        <div className="mb-6 flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2">
           {[0, 1, 2, 3].map((i) => (
             <Bone key={i} className="h-11 w-28 rounded-full" />
           ))}
         </div>
-        <Bone className="mb-4 h-8 w-40" />
-        <Bone className="h-48 w-full rounded-2xl" />
       </main>
     );
   }
