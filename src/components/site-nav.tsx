@@ -85,7 +85,7 @@ export function MobileNav() {
 
   return (
     <nav
-      className="liquid-glass fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 mx-auto max-w-md rounded-full md:hidden"
+      className="liquid-glass fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 mx-auto max-w-md rounded-full md:hidden py-0.5"
       aria-label="Mobile"
     >
       <ul className="relative flex h-14 items-stretch justify-around px-1.5">
