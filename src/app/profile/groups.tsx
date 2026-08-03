@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -26,11 +26,30 @@ export function GroupsSection({
   const router = useRouter();
   const [creating, setCreating] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [deletePending, startDelete] = useTransition();
+  const [optimisticGroups, removeOptimistic] = useOptimistic(
+    groups,
+    (current, groupId: number) => current.filter((g) => g.id !== groupId),
+  );
 
   const afterChange = () => {
     setCreating(false);
     setEditingId(null);
     router.refresh();
+  };
+
+  const onDelete = (groupId: number) => {
+    startDelete(async () => {
+      removeOptimistic(groupId);
+      const fd = new FormData();
+      fd.set("groupId", String(groupId));
+      try {
+        await deleteGroup(fd);
+        router.refresh();
+      } catch {
+        // useOptimistic reverts when the transition ends and `groups` is unchanged
+      }
+    });
   };
 
   return (
@@ -57,11 +76,11 @@ export function GroupsSection({
         />
       )}
 
-      {groups.length === 0 && !creating ? (
+      {optimisticGroups.length === 0 && !creating ? (
         <p className="text-sm text-muted-foreground">No groups yet.</p>
       ) : (
         <ul className="space-y-3">
-          {groups.map((group) =>
+          {optimisticGroups.map((group) =>
             editingId === group.id ? (
               <li key={group.id}>
                 <EditGroupForm
@@ -94,17 +113,16 @@ export function GroupsSection({
                     >
                       <Pencil className="size-3.5" />
                     </Button>
-                    <form action={deleteGroup}>
-                      <input type="hidden" name="groupId" value={group.id} />
-                      <Button
-                        type="submit"
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={`Delete ${group.name}`}
-                      >
-                        <Trash2 className="size-3.5" />
-                      </Button>
-                    </form>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      disabled={deletePending}
+                      onClick={() => onDelete(group.id)}
+                      aria-label={`Delete ${group.name}`}
+                    >
+                      <Trash2 className="size-3.5" />
+                    </Button>
                   </div>
                 </div>
                 {group.members.length > 0 && (

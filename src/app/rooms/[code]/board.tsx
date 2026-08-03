@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { Copy, Check, User } from "lucide-react";
@@ -18,7 +18,12 @@ import { DeleteRoomButton } from "../delete-room-button";
 import { UsernamePicker } from "@/components/username-picker";
 import { cn } from "@/lib/utils";
 
-type GroupOpt = { id: number; name: string; memberCount: number };
+type GroupOpt = {
+  id: number;
+  name: string;
+  memberCount: number;
+  members: { username: string; displayName: string }[];
+};
 
 type VoterEntry = {
   voterKey: string;
@@ -159,6 +164,17 @@ export function RoomBoard({
 }) {
   const [options, setOptions] = useState(initialOptions);
   const [memberList, setMemberList] = useState(members);
+  const [optimisticMembers, addOptimisticMembers] = useOptimistic(
+    memberList,
+    (current, added: MemberRow | MemberRow[]) => {
+      const toAdd = Array.isArray(added) ? added : [added];
+      const next = [...current];
+      for (const m of toAdd) {
+        if (!next.some((x) => x.username === m.username)) next.push(m);
+      }
+      return next;
+    },
+  );
   const [displayName, setDisplayName] = useState(displayNameHint);
   const [inviteMsg, setInviteMsg] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -496,26 +512,43 @@ export function RoomBoard({
   };
 
   const invite = (username: string) => {
+    const optimistic: MemberRow = {
+      username,
+      displayName: username,
+      role: "member",
+    };
     startInvite(async () => {
+      addOptimisticMembers(optimistic);
+      setInviteMsg(`Invited @${username}`);
       const fd = new FormData();
       fd.set("code", code);
       fd.set("username", username);
       const res = await inviteByUsername({}, fd);
-      if (res.error) setInviteMsg(res.error);
-      else {
-        setInviteMsg(`Invited @${username}`);
-        if (res.member) {
-          setMemberList((prev) => {
-            if (prev.some((m) => m.username === res.member!.username)) return prev;
-            return [...prev, res.member!];
-          });
-        }
+      if (res.error) {
+        setInviteMsg(res.error);
+        return;
+      }
+      setInviteMsg(`Invited @${username}`);
+      if (res.member) {
+        setMemberList((prev) => {
+          if (prev.some((m) => m.username === res.member!.username)) return prev;
+          return [...prev, res.member!];
+        });
       }
     });
   };
 
   const inviteWholeGroup = (groupId: number, groupName: string) => {
+    const group = groups.find((g) => g.id === groupId);
+    const optimistic =
+      group?.members.map((m) => ({
+        username: m.username,
+        displayName: m.displayName,
+        role: "member",
+      })) ?? [];
     startInvite(async () => {
+      if (optimistic.length) addOptimisticMembers(optimistic);
+      setInviteMsg(`Inviting ${groupName}…`);
       const fd = new FormData();
       fd.set("code", code);
       fd.set("groupId", String(groupId));
@@ -524,7 +557,7 @@ export function RoomBoard({
         setInviteMsg(res.error);
         return;
       }
-      const count = res.invitedCount ?? res.members?.length ?? 0;
+      const count = res.invitedCount ?? res.members?.length ?? optimistic.length;
       setInviteMsg(`Invited ${groupName} (${count})`);
       if (res.members?.length) {
         setMemberList((prev) => {
@@ -574,7 +607,7 @@ export function RoomBoard({
             <p className="meta">Invite by username</p>
             <UsernamePicker
               mode="single"
-              exclude={memberList.map((m) => m.username)}
+              exclude={optimisticMembers.map((m) => m.username)}
               onPick={invite}
               disabled={invitePending}
               placeholder="Search username…"
@@ -705,7 +738,7 @@ export function RoomBoard({
       <section>
         <h2 className="mb-3 text-2xl">Members</h2>
         <ul className="grid gap-2 sm:grid-cols-2">
-          {memberList.map((m) => (
+          {optimisticMembers.map((m) => (
             <li
               key={`${m.username}-${m.role}`}
               className="tile flex min-w-0 items-center justify-between gap-3 px-4 py-3"

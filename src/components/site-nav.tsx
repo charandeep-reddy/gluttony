@@ -10,9 +10,9 @@ const PILL_SPRING = { type: "spring" as const, stiffness: 480, damping: 36, mass
 
 const DESKTOP_NAV = [
   { href: "/search", label: "Search", icon: Search },
-  { href: "/places", label: "Places", icon: MapPin, prefetch: false },
-  { href: "/pick", label: "Pick", icon: Dices },
-  { href: "/rooms", label: "Rooms", icon: Users },
+  { href: "/places", label: "Places", icon: MapPin, prefetch: true },
+  { href: "/pick", label: "Pick", icon: Dices, prefetch: true },
+  { href: "/rooms", label: "Rooms", icon: Users, prefetch: true },
   { href: "/admin", label: "Desk", icon: LayoutGrid },
 ] as const;
 

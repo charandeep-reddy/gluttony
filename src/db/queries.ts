@@ -1,3 +1,5 @@
+import { cache } from "react";
+import { unstable_cache } from "next/cache";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { cities, items, places, visits } from "@/db/schema";
@@ -73,24 +75,44 @@ async function fetchPlaceRatingAvgs(placeIds: number[]) {
   return out;
 }
 
-export async function getCityBySlug(slug: string) {
-  const [city] = await db.select().from(cities).where(eq(cities.slug, slug.toLowerCase())).limit(1);
-  return city ?? null;
-}
+export const getCityBySlug = cache(async (slug: string) => {
+  const key = slug.toLowerCase();
+  return unstable_cache(
+    async () => {
+      const [city] = await db.select().from(cities).where(eq(cities.slug, key)).limit(1);
+      return city ?? null;
+    },
+    ["city-by-slug", key],
+    { revalidate: 600, tags: ["cities"] },
+  )();
+});
 
-export async function getPlaceByCityIdSlug(cityId: number, slug: string) {
-  const [place] = await db
-    .select()
-    .from(places)
-    .where(and(eq(places.cityId, cityId), eq(places.slug, slug.toLowerCase())))
-    .limit(1);
-  return place ?? null;
-}
+export const getPlaceByCityIdSlug = cache(async (cityId: number, slug: string) => {
+  const key = slug.toLowerCase();
+  return unstable_cache(
+    async () => {
+      const [place] = await db
+        .select()
+        .from(places)
+        .where(and(eq(places.cityId, cityId), eq(places.slug, key)))
+        .limit(1);
+      return place ?? null;
+    },
+    ["place-by-city-slug", String(cityId), key],
+    { revalidate: 600, tags: ["places", `city:${cityId}`] },
+  )();
+});
 
-export async function getVisitsByPlace(placeId: number) {
-  const rows = await db.select().from(visits).where(eq(visits.placeId, placeId)).orderBy(desc(visits.date));
+export const getVisitsByPlace = cache(async (placeId: number) => {
+  const rows = await unstable_cache(
+    async () => {
+      return db.select().from(visits).where(eq(visits.placeId, placeId)).orderBy(desc(visits.date));
+    },
+    ["visits-by-place", String(placeId)],
+    { revalidate: 120, tags: ["visits", `place:${placeId}`] },
+  )();
   return rows.map((r) => reviveDates(r, ["date", "createdAt"]));
-}
+});
 
 export async function getItemsByVisit(visitId: number) {
   const rows = await db
@@ -101,120 +123,156 @@ export async function getItemsByVisit(visitId: number) {
   return rows.map((r) => reviveDates(r, ["createdAt"]));
 }
 
-export async function getItemsByPlace(cityId: number, slug: string) {
-  const rows = await db
-    .select({ item: items, visitId: visits.id, visitDate: visits.date })
-    .from(items)
-    .innerJoin(visits, eq(items.visitId, visits.id))
-    .innerJoin(places, eq(visits.placeId, places.id))
-    .where(and(eq(places.cityId, cityId), eq(places.slug, slug.toLowerCase())))
-    .orderBy(desc(visits.date), desc(items.createdAt));
+export const getItemsByPlace = cache(async (cityId: number, slug: string) => {
+  const key = slug.toLowerCase();
+  const rows = await unstable_cache(
+    async () => {
+      return db
+        .select({ item: items, visitId: visits.id, visitDate: visits.date })
+        .from(items)
+        .innerJoin(visits, eq(items.visitId, visits.id))
+        .innerJoin(places, eq(visits.placeId, places.id))
+        .where(and(eq(places.cityId, cityId), eq(places.slug, key)))
+        .orderBy(desc(visits.date), desc(items.createdAt));
+    },
+    ["items-by-place", String(cityId), key],
+    { revalidate: 120, tags: ["items", "visits", `city:${cityId}`] },
+  )();
   return rows.map((r) => reviveDates(r, ["visitDate"]));
-}
+});
 
-export async function getPlacesByCity(cityId: number) {
-  const rows = await db
-    .select({
-      place: places,
-      visitCount: sql<number>`count(${visits.id})`,
-      visitAvg: visitAvgExpr,
-      foodAvg: foodAvgSubquery,
-    })
-    .from(places)
-    .leftJoin(visits, eq(visits.placeId, places.id))
-    .where(eq(places.cityId, cityId))
-    .groupBy(places.id)
-    .orderBy(asc(places.name));
+export const getPlacesByCity = cache(async (cityId: number) => {
+  return unstable_cache(
+    async () => {
+      const rows = await db
+        .select({
+          place: places,
+          visitCount: sql<number>`count(${visits.id})`,
+          visitAvg: visitAvgExpr,
+          foodAvg: foodAvgSubquery,
+        })
+        .from(places)
+        .leftJoin(visits, eq(visits.placeId, places.id))
+        .where(eq(places.cityId, cityId))
+        .groupBy(places.id)
+        .orderBy(asc(places.name));
 
-  return rows.map((r) => ({
-    place: r.place,
-    visitCount: r.visitCount,
-    rating: ratingFromAvgs(r.visitAvg, r.foodAvg),
-  }));
-}
+      return rows.map((r) => ({
+        place: r.place,
+        visitCount: r.visitCount,
+        rating: ratingFromAvgs(r.visitAvg, r.foodAvg),
+      }));
+    },
+    ["places-by-city", String(cityId)],
+    { revalidate: 300, tags: ["places", `city:${cityId}`] },
+  )();
+});
 
-export async function getPlacesDirectory() {
-  const rows = await db
-    .select({
-      place: places,
-      visitCount: sql<number>`count(${visits.id})`,
-      visitAvg: visitAvgExpr,
-      foodAvg: foodAvgSubquery,
-      cityName: cities.name,
-      citySlug: cities.slug,
-      cityState: cities.state,
-    })
-    .from(places)
-    .innerJoin(cities, eq(places.cityId, cities.id))
-    .leftJoin(visits, eq(visits.placeId, places.id))
-    .groupBy(places.id, cities.id)
-    .orderBy(asc(cities.name), asc(places.name));
+export const getPlacesDirectory = unstable_cache(
+  async () => {
+    const rows = await db
+      .select({
+        place: places,
+        visitCount: sql<number>`count(${visits.id})`,
+        visitAvg: visitAvgExpr,
+        foodAvg: foodAvgSubquery,
+        cityName: cities.name,
+        citySlug: cities.slug,
+        cityState: cities.state,
+      })
+      .from(places)
+      .innerJoin(cities, eq(places.cityId, cities.id))
+      .leftJoin(visits, eq(visits.placeId, places.id))
+      .groupBy(places.id, cities.id)
+      .orderBy(asc(cities.name), asc(places.name));
 
-  return rows.map((r) => ({
-    place: r.place,
-    visitCount: r.visitCount,
-    cityName: r.cityName,
-    citySlug: r.citySlug,
-    cityState: r.cityState,
-    rating: ratingFromAvgs(r.visitAvg, r.foodAvg),
-  }));
-}
+    return rows.map((r) => ({
+      place: r.place,
+      visitCount: r.visitCount,
+      cityName: r.cityName,
+      citySlug: r.citySlug,
+      cityState: r.cityState,
+      rating: ratingFromAvgs(r.visitAvg, r.foodAvg),
+    }));
+  },
+  ["places-directory"],
+  { revalidate: 300, tags: ["places", "cities"] },
+);
 
-export async function getPlacesForPicker() {
-  return db
-    .select({
-      place: places,
-      cityName: cities.name,
-      citySlug: cities.slug,
-    })
-    .from(places)
-    .innerJoin(cities, eq(places.cityId, cities.id))
-    .orderBy(asc(cities.name), asc(places.name));
-}
+export const getPlacesForPicker = unstable_cache(
+  async () => {
+    return db
+      .select({
+        place: places,
+        cityName: cities.name,
+        citySlug: cities.slug,
+      })
+      .from(places)
+      .innerJoin(cities, eq(places.cityId, cities.id))
+      .orderBy(asc(cities.name), asc(places.name));
+  },
+  ["places-for-picker"],
+  { revalidate: 300, tags: ["places", "cities"] },
+);
 
 export async function getHomeData() {
-  const [cityRows, recentVisits, [placeCount], [visitCount], [itemCount]] = await Promise.all([
-    db.select().from(cities).orderBy(asc(cities.name)),
-    db
-      .select({
-        visit: visits,
-        place: places,
-        city: cities,
-      })
-      .from(visits)
-      .innerJoin(places, eq(visits.placeId, places.id))
-      .innerJoin(cities, eq(places.cityId, cities.id))
-      .orderBy(desc(visits.date))
-      .limit(5),
-    db.select({ n: sql<number>`count(*)::int` }).from(places),
-    db.select({ n: sql<number>`count(*)::int` }).from(visits),
-    db.select({ n: sql<number>`count(*)::int` }).from(items),
-  ]);
+  const data = await unstable_cache(
+    async () => {
+      const [cityRows, recentVisits, [placeCount], [visitCount], [itemCount]] = await Promise.all([
+        db.select().from(cities).orderBy(asc(cities.name)),
+        db
+          .select({
+            visit: visits,
+            place: places,
+            city: cities,
+          })
+          .from(visits)
+          .innerJoin(places, eq(visits.placeId, places.id))
+          .innerJoin(cities, eq(places.cityId, cities.id))
+          .orderBy(desc(visits.date))
+          .limit(5),
+        db.select({ n: sql<number>`count(*)::int` }).from(places),
+        db.select({ n: sql<number>`count(*)::int` }).from(visits),
+        db.select({ n: sql<number>`count(*)::int` }).from(items),
+      ]);
+
+      return {
+        cities: cityRows,
+        recentVisits,
+        stats: {
+          places: Number(placeCount?.n ?? 0),
+          visits: Number(visitCount?.n ?? 0),
+          items: Number(itemCount?.n ?? 0),
+        },
+      };
+    },
+    ["home-data"],
+    { revalidate: 60, tags: ["home", "cities", "places", "visits"] },
+  )();
 
   return {
-    cities: cityRows,
-    recentVisits: recentVisits.map((r) => ({
+    ...data,
+    recentVisits: data.recentVisits.map((r) => ({
       ...r,
       visit: reviveDates(r.visit, ["date", "createdAt"]),
     })),
-    stats: {
-      places: Number(placeCount?.n ?? 0),
-      visits: Number(visitCount?.n ?? 0),
-      items: Number(itemCount?.n ?? 0),
-    },
   };
 }
 
-export async function getPickCatalog() {
-  return db
-    .select({
-      city: cities,
-      place: places,
-    })
-    .from(cities)
-    .leftJoin(places, eq(places.cityId, cities.id))
-    .orderBy(asc(cities.name), asc(places.name));
-}
+export const getPickCatalog = unstable_cache(
+  async () => {
+    return db
+      .select({
+        city: cities,
+        place: places,
+      })
+      .from(cities)
+      .leftJoin(places, eq(places.cityId, cities.id))
+      .orderBy(asc(cities.name), asc(places.name));
+  },
+  ["pick-catalog"],
+  { revalidate: 300, tags: ["places", "cities"] },
+);
 
 export async function getItemById(itemId: number) {
   const [item] = await db.select().from(items).where(eq(items.id, itemId)).limit(1);
@@ -226,12 +284,33 @@ export async function getVisitById(visitId: number) {
   return visit ? reviveDates(visit, ["date", "createdAt"]) : null;
 }
 
-export async function getPlaceRating(placeId: number) {
-  const map = await fetchPlaceRatingAvgs([placeId]);
-  return map.get(placeId) ?? { overall: null, visitAvg: null, foodAvg: null };
-}
+export const getPlaceRating = cache(async (placeId: number) => {
+  const rating = await unstable_cache(
+    async () => {
+      const map = await fetchPlaceRatingAvgs([placeId]);
+      return map.get(placeId) ?? { overall: null, visitAvg: null, foodAvg: null };
+    },
+    ["place-rating", String(placeId)],
+    { revalidate: 120, tags: ["places", "visits", "items", `place:${placeId}`] },
+  )();
+  return rating;
+});
 
-export async function getPlaceRatings(placeIds: number[]) {
-  const ids = [...new Set(placeIds)].filter((n) => Number.isInteger(n) && n > 0);
-  return fetchPlaceRatingAvgs(ids);
-}
+export const getPlaceRatings = cache(async (placeIds: number[]) => {
+  const ids = [...new Set(placeIds)].filter((n) => Number.isInteger(n) && n > 0).sort((a, b) => a - b);
+  if (ids.length === 0) return new Map<number, PlaceRating>();
+
+  const entries = await unstable_cache(
+    async () => {
+      const map = await fetchPlaceRatingAvgs(ids);
+      return [...map.entries()] as [number, PlaceRating][];
+    },
+    ["place-ratings", ids.join(",")],
+    {
+      revalidate: 120,
+      tags: ["places", "visits", "items", ...ids.map((id) => `place:${id}`)],
+    },
+  )();
+
+  return new Map(entries);
+});

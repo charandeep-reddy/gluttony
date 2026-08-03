@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect, unstable_rethrow } from "next/navigation";
+import { revalidateTag } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { requireAdminEmail, requireUser } from "@/lib/auth";
 import { db } from "@/db/client";
@@ -10,6 +11,12 @@ import { parseMapsUrl } from "@/lib/maps";
 import { uploadImage } from "@/lib/storage";
 
 export type ActionState = { error?: string; ok?: boolean };
+
+function revalidateCatalog(...tags: string[]) {
+  for (const tag of tags) {
+    revalidateTag(tag, "max");
+  }
+}
 
 function str(formData: FormData, key: string): string {
   return String(formData.get(key) ?? "").trim();
@@ -73,6 +80,7 @@ export async function createCity(
     return { error: "City already exists (name or slug taken)." };
   }
 
+  revalidateCatalog("cities", "home", "places");
   redirect("/admin?created=city");
 }
 
@@ -111,6 +119,7 @@ export async function createPlace(
       })
       .returning();
 
+    revalidateCatalog("places", "cities", "home", `city:${cityId}`, `place:${place.id}`);
     redirect(`/admin?created=place&id=${place.id}`);
   } catch (e) {
     unstable_rethrow(e);
@@ -143,6 +152,7 @@ export async function createVisit(
     .values({ placeId, date, review, rating: r })
     .returning();
 
+  revalidateCatalog("visits", "places", "home", `place:${placeId}`, `city:${place.cityId}`);
   redirect(`/admin?created=visit&id=${visit.id}`);
 }
 
@@ -182,6 +192,7 @@ export async function createItem(
       })
       .returning();
 
+    revalidateCatalog("items", "visits", "places", "home", `place:${visit.placeId}`);
     redirect(`/admin?created=item&id=${item.id}`);
   } catch (e) {
     unstable_rethrow(e);
@@ -287,6 +298,15 @@ export async function createVisitWithItems(
       }),
     );
 
+    revalidateCatalog(
+      "home",
+      "cities",
+      "places",
+      "visits",
+      "items",
+      `place:${placeId}`,
+      `city:${placeRow.city.id}`,
+    );
     redirect(visitHref(placeRow.city.slug, placeRow.place.slug, visit.id));
   } catch (e) {
     unstable_rethrow(e);
@@ -299,6 +319,7 @@ export async function deleteCity(formData: FormData): Promise<void> {
   const id = int(formData, "id");
   if (!id) throw new Error("Missing id.");
   await db.delete(cities).where(eq(cities.id, id));
+  revalidateCatalog("cities", "places", "home", `city:${id}`);
   redirect("/admin?deleted=city");
 }
 
@@ -306,7 +327,17 @@ export async function deletePlace(formData: FormData): Promise<void> {
   await requireAdminEmail();
   const id = int(formData, "id");
   if (!id) throw new Error("Missing id.");
+  const [place] = await db.select().from(places).where(eq(places.id, id)).limit(1);
   await db.delete(places).where(eq(places.id, id));
+  revalidateCatalog(
+    "places",
+    "cities",
+    "visits",
+    "items",
+    "home",
+    `place:${id}`,
+    ...(place ? [`city:${place.cityId}`] : []),
+  );
   redirect("/admin?deleted=place");
 }
 
@@ -314,7 +345,15 @@ export async function deleteVisit(formData: FormData): Promise<void> {
   await requireAdminEmail();
   const id = int(formData, "id");
   if (!id) throw new Error("Missing id.");
+  const [visit] = await db.select().from(visits).where(eq(visits.id, id)).limit(1);
   await db.delete(visits).where(eq(visits.id, id));
+  revalidateCatalog(
+    "visits",
+    "items",
+    "places",
+    "home",
+    ...(visit ? [`place:${visit.placeId}`] : []),
+  );
   redirect("/admin?deleted=visit");
 }
 
@@ -322,6 +361,19 @@ export async function deleteItem(formData: FormData): Promise<void> {
   await requireAdminEmail();
   const id = int(formData, "id");
   if (!id) throw new Error("Missing id.");
+  const [item] = await db
+    .select({ placeId: visits.placeId })
+    .from(items)
+    .innerJoin(visits, eq(items.visitId, visits.id))
+    .where(eq(items.id, id))
+    .limit(1);
   await db.delete(items).where(eq(items.id, id));
+  revalidateCatalog(
+    "items",
+    "visits",
+    "places",
+    "home",
+    ...(item ? [`place:${item.placeId}`] : []),
+  );
   redirect("/admin?deleted=item");
 }

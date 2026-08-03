@@ -35,6 +35,10 @@ export default async function RoomPage({ params }: PageProps) {
           id: g.id,
           name: g.name,
           memberCount: g.members.length,
+          members: g.members.map((m) => ({
+            username: m.username,
+            displayName: m.displayName || m.username,
+          })),
         }))
       : [];
 

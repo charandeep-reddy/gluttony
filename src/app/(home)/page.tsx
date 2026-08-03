@@ -5,6 +5,7 @@ import { placeHref } from "@/lib/links";
 import { Rating } from "@/components/rating";
 import { MediaImage, MediaFallback } from "@/components/media-image";
 import { EmptyState } from "@/components/empty-state";
+import { PrefetchLikelyRoutes } from "@/components/prefetch-likely-routes";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -13,6 +14,7 @@ export default async function Home() {
 
   return (
     <main className="shell">
+      <PrefetchLikelyRoutes />
       <section className="relative overflow-hidden rounded-3xl bg-card px-5 py-8 shadow-[var(--shadow-tile)] sm:px-8 sm:py-10">
         <div
           className="pointer-events-none absolute -right-16 -top-20 size-64 rounded-full bg-primary/15 blur-3xl"
@@ -30,12 +32,13 @@ export default async function Home() {
           Short notes from tables you trust. When nobody can decide — spin or start a room.
         </p>
         <div className="relative mt-7 flex flex-wrap gap-2 sm:gap-2.5">
-          <Link href="/pick" className={cn(buttonVariants({ size: "sm" }), "sm:h-11 sm:gap-2 sm:px-5")}>
+          <Link href="/pick" prefetch className={cn(buttonVariants({ size: "sm" }), "sm:h-11 sm:gap-2 sm:px-5")}>
             <Dices className="size-4" />
             Pick tonight
           </Link>
           <Link
             href="/rooms"
+            prefetch
             className={cn(buttonVariants({ variant: "outline", size: "sm" }), "sm:h-11 sm:gap-2 sm:px-5")}
           >
             <Users className="size-4" />
@@ -67,7 +70,7 @@ export default async function Home() {
       <section className="mt-10">
         <div className="section-head">
           <h2 className="text-2xl sm:text-3xl">Cities</h2>
-          <Link href="/places" prefetch={false} className="text-sm font-medium text-primary hover:underline">
+          <Link href="/places" className="text-sm font-medium text-primary hover:underline">
             All places →
           </Link>
         </div>
