@@ -97,6 +97,9 @@ export function NewRoomForm({
 
       <div className="space-y-3">
         <p className="meta">Places ({selected.length} selected)</p>
+        {selected.length < 2 && places.length > 0 && (
+          <p className="text-sm text-muted-foreground">Pick at least two places.</p>
+        )}
         {places.length === 0 ? (
           <p className="lede">Add places in the desk first.</p>
         ) : visiblePlaces.length === 0 ? (
@@ -196,7 +199,7 @@ export function NewRoomForm({
 
       <FormError message={state.error} />
 
-      <Button type="submit" disabled={pending || selected.length === 0}>
+      <Button type="submit" disabled={pending || selected.length < 2}>
         {pending ? "Creating…" : "Create room"}
       </Button>
     </form>

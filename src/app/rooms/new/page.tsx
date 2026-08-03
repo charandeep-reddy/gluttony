@@ -23,7 +23,7 @@ export default async function NewRoomPage() {
         />
         <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">New room</h1>
         <p className="lede mt-3 max-w-md">
-          Name the night, pick places from the journal, invite usernames or groups.
+          Name the night, pick at least two places from the journal, invite usernames or groups.
         </p>
       </header>
       <NewRoomForm

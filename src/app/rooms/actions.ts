@@ -87,9 +87,10 @@ export async function createRoom(
   const showVoters = formData.get("showVoters") === "1";
 
   if (!title) return { error: "Give the room a title." };
-  if (placeIds.length === 0) return { error: "Pick at least one place." };
 
   const uniquePlaces = [...new Set(placeIds)];
+  if (uniquePlaces.length < 2) return { error: "Pick at least two places." };
+
   const found = await db
     .select({ id: places.id })
     .from(places)
