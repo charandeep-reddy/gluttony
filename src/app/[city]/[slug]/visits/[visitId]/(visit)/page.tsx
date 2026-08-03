@@ -3,10 +3,12 @@ import { ExternalLink } from "lucide-react";
 import { notFound } from "next/navigation";
 import { getCityBySlug, getPlaceByCityIdSlug, getItemsByVisit, getVisitById } from "@/db/queries";
 import { itemHref, placeHref } from "@/lib/links";
+import { canEdit } from "@/lib/auth";
 import { MediaImage, MediaFallback } from "@/components/media-image";
 import { Rating } from "@/components/rating";
 import { PathCrumbs } from "@/components/path-crumbs";
 import { EmptyState } from "@/components/empty-state";
+import { AdminEditLink } from "@/components/admin/admin-edit-link";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -31,7 +33,11 @@ export default async function VisitPage({ params }: PageProps) {
   const id = Number(visitId);
   if (!Number.isInteger(id)) notFound();
 
-  const [visit, visitItems] = await Promise.all([getVisitById(id), getItemsByVisit(id)]);
+  const [visit, visitItems, showEdit] = await Promise.all([
+    getVisitById(id),
+    getItemsByVisit(id),
+    canEdit(),
+  ]);
   if (!visit || visit.placeId !== place.id) notFound();
 
   const dateLabel = visit.date.toLocaleDateString("en-IN", {
@@ -63,17 +69,22 @@ export default async function VisitPage({ params }: PageProps) {
             {visit.review}
           </p>
         )}
-        {place.mapsUrl && (
-          <a
-            href={place.mapsUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={cn(buttonVariants({ variant: "outline", size: "sm" }), "mt-5")}
-          >
-            <ExternalLink className="size-3.5" />
-            Open in Maps
-          </a>
-        )}
+        <div className="mt-5 flex flex-wrap gap-2.5">
+          {place.mapsUrl && (
+            <a
+              href={place.mapsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+            >
+              <ExternalLink className="size-3.5" />
+              Open in Maps
+            </a>
+          )}
+          {showEdit && (
+            <AdminEditLink href={`/admin/visits/${visit.id}/edit`} allowed />
+          )}
+        </div>
       </header>
 
       <section>

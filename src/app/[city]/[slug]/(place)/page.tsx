@@ -3,10 +3,12 @@ import { ExternalLink } from "lucide-react";
 import { notFound } from "next/navigation";
 import { getCityBySlug, getPlaceByCityIdSlug, getPlaceRating, getVisitsByPlace } from "@/db/queries";
 import { placeItemsHref, visitHref } from "@/lib/links";
+import { canEdit } from "@/lib/auth";
 import { MediaImage, MediaFallback } from "@/components/media-image";
 import { Rating } from "@/components/rating";
 import { PathCrumbs } from "@/components/path-crumbs";
 import { EmptyState } from "@/components/empty-state";
+import { AdminEditLink } from "@/components/admin/admin-edit-link";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -28,9 +30,10 @@ export default async function PlacePage({ params }: PageProps) {
   const place = await getPlaceByCityIdSlug(city.id, slug);
   if (!place) notFound();
 
-  const [placeVisits, placeRating] = await Promise.all([
+  const [placeVisits, placeRating, showEdit] = await Promise.all([
     getVisitsByPlace(place.id),
     getPlaceRating(place.id),
+    canEdit(),
   ]);
 
   return (
@@ -101,6 +104,9 @@ export default async function PlacePage({ params }: PageProps) {
           >
             All dishes
           </Link>
+          {showEdit && (
+            <AdminEditLink href={`/admin/places/${place.id}/edit`} allowed />
+          )}
         </div>
       </section>
 

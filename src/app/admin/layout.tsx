@@ -36,7 +36,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <div className="flex items-center gap-3">
             <span className="meta max-w-[12rem] truncate">
               {user.email}
-              {allowDelete ? " · delete ok" : ""}
+              {allowDelete ? " · admin" : ""}
             </span>
             <form action={logout}>
               <Button type="submit" variant="outline" size="xs">

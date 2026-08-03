@@ -7,27 +7,31 @@ import { Field } from "./fields";
 export function ImagePicker({
   name,
   label = "Image",
+  currentUrl,
 }: {
   name: string;
   label?: string;
+  /** Existing image URL — shown until a new file is chosen. */
+  currentUrl?: string | null;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  const shown = preview ?? currentUrl ?? null;
 
   return (
     <Field label={label}>
       <div className="space-y-3">
-        {preview && (
+        {shown && (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={preview}
+            src={shown}
             alt=""
             className="aspect-[16/10] w-full max-w-sm rounded-2xl object-cover shadow-[var(--shadow-tile)]"
           />
         )}
         <div className="flex flex-wrap items-center gap-3">
           <Button type="button" variant="outline" size="sm" onClick={() => inputRef.current?.click()}>
-            {preview ? "Change file" : "Choose file"}
+            {shown ? "Change file" : "Choose file"}
           </Button>
           {preview && (
             <button

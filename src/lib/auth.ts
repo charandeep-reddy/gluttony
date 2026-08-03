@@ -87,15 +87,23 @@ export async function clearProfileReadyCookie() {
   });
 }
 
-export async function canDelete(user?: AuthUser | null): Promise<boolean> {
+async function isAdmin(user?: AuthUser | null): Promise<boolean> {
   const u = user === undefined ? await getUser() : user;
   return isAdminEmail(u?.email);
+}
+
+export async function canDelete(user?: AuthUser | null): Promise<boolean> {
+  return isAdmin(user);
+}
+
+export async function canEdit(user?: AuthUser | null): Promise<boolean> {
+  return isAdmin(user);
 }
 
 export async function requireAdminEmail(): Promise<AuthUser> {
   const user = await requireUser();
   if (!isAdminEmail(user.email)) {
-    throw new Error("Only admin emails can delete.");
+    throw new Error("Only admin emails can do that.");
   }
   return user;
 }

@@ -7,9 +7,11 @@ import {
   getVisitById,
 } from "@/db/queries";
 import { placeHref, visitHref } from "@/lib/links";
+import { canEdit } from "@/lib/auth";
 import { MediaImage } from "@/components/media-image";
 import { Rating } from "@/components/rating";
 import { PathCrumbs } from "@/components/path-crumbs";
+import { AdminEditLink } from "@/components/admin/admin-edit-link";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -39,7 +41,11 @@ export default async function ItemPage({ params }: PageProps) {
   const iId = Number(itemId);
   if (!Number.isInteger(vId) || !Number.isInteger(iId)) notFound();
 
-  const [visit, item] = await Promise.all([getVisitById(vId), getItemById(iId)]);
+  const [visit, item, showEdit] = await Promise.all([
+    getVisitById(vId),
+    getItemById(iId),
+    canEdit(),
+  ]);
   if (!visit || visit.placeId !== place.id) notFound();
   if (!item || item.visitId !== visit.id) notFound();
 
@@ -83,17 +89,22 @@ export default async function ItemPage({ params }: PageProps) {
             <p className="lede mt-6">No written note for this dish.</p>
           )}
 
-          {place.mapsUrl && (
-            <a
-              href={place.mapsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }), "mt-6")}
-            >
-              <ExternalLink className="size-3.5" />
-              Open in Maps
-            </a>
-          )}
+          <div className="mt-6 flex flex-wrap gap-2.5">
+            {place.mapsUrl && (
+              <a
+                href={place.mapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+              >
+                <ExternalLink className="size-3.5" />
+                Open in Maps
+              </a>
+            )}
+            {showEdit && (
+              <AdminEditLink href={`/admin/items/${item.id}/edit`} allowed />
+            )}
+          </div>
         </div>
       </div>
     </main>

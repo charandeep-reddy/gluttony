@@ -6,6 +6,8 @@ import { MediaImage, MediaFallback } from "@/components/media-image";
 import { Rating } from "@/components/rating";
 import { PathCrumbs } from "@/components/path-crumbs";
 import { EmptyState } from "@/components/empty-state";
+import { AdminEditLink } from "@/components/admin/admin-edit-link";
+import { canEdit } from "@/lib/auth";
 
 type PageProps = { params: Promise<{ city: string }> };
 
@@ -24,7 +26,7 @@ export default async function CityPage({ params }: PageProps) {
   const city = await getCityBySlug(citySlug);
   if (!city) notFound();
 
-  const rows = await getPlacesByCity(city.id);
+  const [rows, showEdit] = await Promise.all([getPlacesByCity(city.id), canEdit()]);
 
   return (
     <main className="shell">
@@ -41,6 +43,7 @@ export default async function CityPage({ params }: PageProps) {
           <span className="chip mb-1.5">
             {rows.length} {rows.length === 1 ? "place" : "places"}
           </span>
+          {showEdit && <AdminEditLink href={`/admin/cities/${city.id}/edit`} allowed className="mb-1.5" />}
         </div>
       </header>
 
