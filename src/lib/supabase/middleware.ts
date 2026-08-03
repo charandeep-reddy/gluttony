@@ -12,6 +12,8 @@ import {
 // Shared with src/lib/auth.ts.
 export const USER_ID_HEADER = "x-supabase-user-id";
 export const USER_EMAIL_HEADER = "x-supabase-user-email";
+/** Hint that the user has a profiles row — redirect hint only, not auth. */
+export const PROFILE_READY_COOKIE = "gluttony_profile";
 
 export async function updateSession(request: NextRequest) {
   let cookiesToApply: { name: string; value: string; options: CookieOptions }[] = [];
@@ -53,6 +55,16 @@ export async function updateSession(request: NextRequest) {
     const redirect = NextResponse.redirect(url);
     cookiesToApply.forEach(({ name, value, options }) => redirect.cookies.set(name, value, options));
     if (staleSession) clearSupabaseAuthCookies(request, redirect);
+    return redirect;
+  }
+
+  // Already has a profile — skip onboarding without touching Postgres.
+  if (isOnboarding && userId && request.cookies.get(PROFILE_READY_COOKIE)?.value === "1") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/rooms";
+    url.search = "";
+    const redirect = NextResponse.redirect(url);
+    cookiesToApply.forEach(({ name, value, options }) => redirect.cookies.set(name, value, options));
     return redirect;
   }
 

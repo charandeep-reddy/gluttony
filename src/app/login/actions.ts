@@ -6,7 +6,7 @@ import { db } from "@/db/client";
 import { profiles } from "@/db/schema";
 import { createClient } from "@/lib/supabase/server";
 import { resolveAuthIdentity } from "@/lib/supabase/identity";
-import { getProfile, isValidUsername, normalizeUsername } from "@/lib/auth";
+import { getProfile, isValidUsername, normalizeUsername, setProfileReadyCookie, clearProfileReadyCookie } from "@/lib/auth";
 
 export type AuthState = { error?: string };
 
@@ -31,6 +31,7 @@ export async function login(
 
   const profile = data.user ? await getProfile(data.user.id) : null;
   if (!profile) redirect("/onboarding/username");
+  await setProfileReadyCookie();
   redirect(next.startsWith("/") ? next : "/rooms");
 }
 
@@ -65,6 +66,7 @@ export async function signup(
 export async function logout() {
   const supabase = await createClient();
   await supabase.auth.signOut();
+  await clearProfileReadyCookie();
   redirect("/login");
 }
 
@@ -84,7 +86,10 @@ export async function claimUsername(
   }
 
   const existing = await getProfile(identity.id);
-  if (existing) redirect("/rooms");
+  if (existing) {
+    await setProfileReadyCookie();
+    redirect("/rooms");
+  }
 
   try {
     await db.insert(profiles).values({
@@ -96,6 +101,7 @@ export async function claimUsername(
     return { error: "That username is taken." };
   }
 
+  await setProfileReadyCookie();
   redirect("/rooms");
 }
 

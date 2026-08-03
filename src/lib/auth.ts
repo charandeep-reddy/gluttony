@@ -6,7 +6,7 @@ import { db } from "@/db/client";
 import { profiles } from "@/db/schema";
 import { createClient } from "@/lib/supabase/server";
 import { resolveAuthIdentity } from "@/lib/supabase/identity";
-import { USER_ID_HEADER, USER_EMAIL_HEADER } from "@/lib/supabase/middleware";
+import { USER_ID_HEADER, USER_EMAIL_HEADER, PROFILE_READY_COOKIE } from "@/lib/supabase/middleware";
 
 // Only `id`/`email` are used anywhere in this app — a minimal shape lets
 // `getUser()` trust the identity middleware already verified (via request
@@ -62,6 +62,29 @@ export async function requireProfile() {
   const profile = await getProfile(user.id);
   if (!profile) redirect("/onboarding/username");
   return { user, profile };
+}
+
+const PROFILE_READY_MAX_AGE = 60 * 60 * 24 * 365;
+
+/** Soft hint for proxy — not a security check. */
+export async function setProfileReadyCookie() {
+  const jar = await cookies();
+  jar.set(PROFILE_READY_COOKIE, "1", {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: PROFILE_READY_MAX_AGE,
+  });
+}
+
+export async function clearProfileReadyCookie() {
+  const jar = await cookies();
+  jar.set(PROFILE_READY_COOKIE, "", {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 0,
+  });
 }
 
 export async function canDelete(user?: AuthUser | null): Promise<boolean> {

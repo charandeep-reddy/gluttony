@@ -17,6 +17,7 @@ import {
   normalizeUsername,
   requireProfile,
   requireUser,
+  clearProfileReadyCookie,
 } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -280,5 +281,6 @@ export async function deleteMyAccount(formData: FormData): Promise<void> {
 
   const supabase = await createClient();
   await supabase.auth.signOut();
+  await clearProfileReadyCookie();
   redirect("/login");
 }
