@@ -362,18 +362,19 @@ export async function joinRoomAsMember(roomId: number, userId: string) {
     .onConflictDoNothing();
 }
 
-/** Title-only lookup for generateMetadata — avoids a full board fetch. */
-export async function getRoomMeta(code: string) {
-  const [room] = await db
-    .select({ title: pollRooms.title, code: pollRooms.code })
-    .from(pollRooms)
-    .where(eq(pollRooms.code, code))
-    .limit(1);
+/** Single room row — shared by metadata/header and getRoomBoard (React cache). */
+export const getRoomRow = cache(async (code: string) => {
+  const [room] = await db.select().from(pollRooms).where(eq(pollRooms.code, code)).limit(1);
   return room ?? null;
+});
+
+/** Lightweight room lookup for generateMetadata + streamed header. */
+export async function getRoomMeta(code: string) {
+  return getRoomRow(code);
 }
 
 export const getRoomBoard = cache(async (code: string) => {
-  const [room] = await db.select().from(pollRooms).where(eq(pollRooms.code, code)).limit(1);
+  const room = await getRoomRow(code);
   if (!room) return null;
 
   const roomOptionIds = db

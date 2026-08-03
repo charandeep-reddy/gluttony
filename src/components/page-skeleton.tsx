@@ -48,6 +48,21 @@ function SkeletonHeader({
   );
 }
 
+/** Poll options only — used while the room header has already streamed. */
+export function RoomBoardSkeleton() {
+  return (
+    <div className="space-y-3 pt-6" aria-hidden>
+      <div className="flex flex-wrap gap-2.5">
+        <Bone className="h-9 w-28 rounded-full" />
+        <Bone className="h-9 w-24 rounded-full" />
+      </div>
+      {Array.from({ length: 4 }).map((_, i) => (
+        <Bone key={i} className="h-24 w-full rounded-2xl" />
+      ))}
+    </div>
+  );
+}
+
 export type PageSkeletonVariant =
   | "home"
   | "list"
@@ -56,6 +71,7 @@ export type PageSkeletonVariant =
   | "search"
   | "form"
   | "room"
+  | "room-board"
   | "desk";
 
 export function PageSkeleton({
@@ -162,13 +178,13 @@ export function PageSkeleton({
     return (
       <main className="shell">
         <SkeletonHeader crumb />
-        <div className="space-y-3 pt-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Bone key={i} className="h-24 w-full rounded-2xl" />
-          ))}
-        </div>
+        <RoomBoardSkeleton />
       </main>
     );
+  }
+
+  if (variant === "room-board") {
+    return <RoomBoardSkeleton />;
   }
 
   if (variant === "desk") {

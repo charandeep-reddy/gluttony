@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { after } from "next/server";
 import { notFound } from "next/navigation";
-import { getUser, getProfile, getGuestVoterKey } from "@/lib/auth";
+import { getUser, getProfile, getGuestVoterKey, type AuthUser } from "@/lib/auth";
 import { getRoomBoard, getRoomMeta, joinRoomAsMember, listMyGroups } from "../actions";
+import { RoomBoardSkeleton } from "@/components/page-skeleton";
 import { RoomBoard } from "./board";
 
 type PageProps = { params: Promise<{ code: string }> };
@@ -15,7 +17,51 @@ export async function generateMetadata({ params }: PageProps) {
 
 export default async function RoomPage({ params }: PageProps) {
   const { code } = await params;
-  const [board, user] = await Promise.all([getRoomBoard(code), getUser()]);
+  const [room, user] = await Promise.all([getRoomMeta(code), getUser()]);
+  if (!room) notFound();
+
+  const isHost = user?.id === room.hostUserId;
+  const hostProfile = await getProfile(room.hostUserId);
+
+  return (
+    <main className="shell">
+      <header className="mb-2">
+        <nav className="crumb mb-4" aria-label="Breadcrumb">
+          <Link href="/rooms">Rooms</Link>
+          <span className="crumb-sep" aria-hidden>
+            ·
+          </span>
+          <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary font-mono">
+            {room.code}
+          </span>
+        </nav>
+        <div className="mb-3 flex flex-wrap gap-2">
+          <span className={room.status === "open" ? "chip-live" : "chip"}>{room.status}</span>
+          {hostProfile && <span className="chip">host @{hostProfile.username}</span>}
+          {isHost && <span className="chip-accent">You’re host</span>}
+          {room.showVoters && <span className="chip">voters visible</span>}
+        </div>
+        <h1 className="break-words text-3xl font-bold tracking-tight sm:text-5xl">{room.title}</h1>
+        <p className="lede mt-3 max-w-md">
+          Pick one place. Live percentages for everyone at the table.
+        </p>
+      </header>
+
+      <Suspense fallback={<RoomBoardSkeleton />}>
+        <RoomBoardSection code={code} user={user} />
+      </Suspense>
+    </main>
+  );
+}
+
+async function RoomBoardSection({
+  code,
+  user,
+}: {
+  code: string;
+  user: AuthUser | null;
+}) {
+  const board = await getRoomBoard(code);
   if (!board) notFound();
 
   const isHost = user?.id === board.room.hostUserId;
@@ -75,7 +121,6 @@ export default async function RoomPage({ params }: PageProps) {
     role: m.member.role,
   }));
 
-  // Join runs after response; still show the signed-in user in the member list now.
   if (
     user &&
     profile &&
@@ -90,58 +135,30 @@ export default async function RoomPage({ params }: PageProps) {
   }
 
   return (
-    <main className="shell">
-      <header className="mb-2">
-        <nav className="crumb mb-4" aria-label="Breadcrumb">
-          <Link href="/rooms">Rooms</Link>
-          <span className="crumb-sep" aria-hidden>
-            ·
-          </span>
-          <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary font-mono">
-            {board.room.code}
-          </span>
-        </nav>
-        <div className="mb-3 flex flex-wrap gap-2">
-          <span className={board.room.status === "open" ? "chip-live" : "chip"}>
-            {board.room.status}
-          </span>
-          {board.hostProfile && (
-            <span className="chip">host @{board.hostProfile.username}</span>
-          )}
-          {isHost && <span className="chip-accent">You’re host</span>}
-          {showVoters && <span className="chip">voters visible</span>}
-        </div>
-        <h1 className="break-words text-3xl font-bold tracking-tight sm:text-5xl">{board.room.title}</h1>
-        <p className="lede mt-3 max-w-md">
-          Pick one place. Live percentages for everyone at the table.
-        </p>
-      </header>
-
-      <RoomBoard
-        code={board.room.code}
-        roomId={board.room.id}
-        status={board.room.status}
-        isHost={isHost}
-        isSignedIn={!!user}
-        guestNeedsName={!user}
-        showVoters={showVoters}
-        voterKey={voterKey}
-        options={board.options.map((o) => ({
-          optionId: o.option.id,
-          placeName: o.place.name,
-          placeImage: o.place.image,
-          cityName: o.city.name,
-          address: o.place.address,
-          votes: Number(o.votes),
-          selected: mySelected.has(o.option.id),
-          isWinner: winnerId === o.option.id,
-          voters: showVoters ? (votersByOption.get(o.option.id) ?? []) : [],
-        }))}
-        members={members}
-        groups={groups}
-        displayNameHint={profile?.displayName ?? ""}
-        title={board.room.title}
-      />
-    </main>
+    <RoomBoard
+      code={board.room.code}
+      roomId={board.room.id}
+      status={board.room.status}
+      isHost={isHost}
+      isSignedIn={!!user}
+      guestNeedsName={!user}
+      showVoters={showVoters}
+      voterKey={voterKey}
+      options={board.options.map((o) => ({
+        optionId: o.option.id,
+        placeName: o.place.name,
+        placeImage: o.place.image,
+        cityName: o.city.name,
+        address: o.place.address,
+        votes: Number(o.votes),
+        selected: mySelected.has(o.option.id),
+        isWinner: winnerId === o.option.id,
+        voters: showVoters ? (votersByOption.get(o.option.id) ?? []) : [],
+      }))}
+      members={members}
+      groups={groups}
+      displayNameHint={profile?.displayName ?? ""}
+      title={board.room.title}
+    />
   );
 }
