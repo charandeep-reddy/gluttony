@@ -3,6 +3,7 @@ import { PathCrumbs } from "@/components/path-crumbs";
 import { listMyGroups } from "./actions";
 import { ProfileForm } from "./profile-form";
 import { GroupsSection } from "./groups";
+import { DeleteAccountSection } from "./delete-account";
 
 export const metadata = { title: "Profile — Gluttony" };
 
@@ -27,6 +28,8 @@ export default async function ProfilePage() {
         </section>
 
         <GroupsSection groups={groups} selfUsername={profile.username} />
+
+        <DeleteAccountSection username={profile.username} />
       </div>
     </main>
   );

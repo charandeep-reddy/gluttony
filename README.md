@@ -10,10 +10,13 @@ Personal food journal — places, visits, dishes — plus collaborative poll roo
 DATABASE_URL=postgresql://...
 NEXT_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+SUPABASE_SERVICE_ROLE_KEY=eyJ...   # server-only; needed for Delete account
 ADMIN_EMAILS=you@example.com
 ```
 
 `ADMIN_EMAILS`: only those emails can delete journal entries. Any signed-in user can post and host rooms.
+
+`SUPABASE_SERVICE_ROLE_KEY`: from Supabase → Project Settings → API. Never expose to the client.
 
 2. Supabase Auth: enable **Email** signup (Authentication → Providers).
 
@@ -38,3 +41,4 @@ npm run dev
 
 - `/login` — sign in or sign up
 - `/onboarding/username` — claim a unique username for invites
+- `/profile` — edit identity, invite groups, **Delete account** (removes Auth user, profile, groups, votes, memberships, and rooms you host; journal content stays)

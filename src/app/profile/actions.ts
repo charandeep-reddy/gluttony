@@ -1,14 +1,25 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import { db } from "@/db/client";
-import { inviteGroupMembers, inviteGroups, profiles } from "@/db/schema";
+import {
+  inviteGroupMembers,
+  inviteGroups,
+  pollMembers,
+  pollRooms,
+  pollVotes,
+  profiles,
+} from "@/db/schema";
 import {
   isValidUsername,
   normalizeUsername,
   requireProfile,
+  requireUser,
 } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export type ProfileActionState = {
   error?: string;
@@ -240,4 +251,34 @@ export async function deleteGroup(formData: FormData) {
 
   revalidatePath("/profile");
   revalidatePath("/rooms/new");
+}
+
+/**
+ * Hard-delete the signed-in account:
+ * votes → memberships → hosted rooms → profile (invite groups cascade) → Auth user.
+ * Journal content (cities/places/visits) is not owned per-user and is left alone.
+ */
+export async function deleteMyAccount(formData: FormData): Promise<void> {
+  const user = await requireUser();
+  const confirm = String(formData.get("confirm") ?? "").trim().toLowerCase();
+  if (confirm !== "delete") {
+    throw new Error('Type "delete" to confirm account deletion.');
+  }
+
+  const userId = user.id;
+
+  await db.delete(pollVotes).where(eq(pollVotes.voterKey, userId));
+  await db.delete(pollMembers).where(eq(pollMembers.userId, userId));
+  await db.delete(pollRooms).where(eq(pollRooms.hostUserId, userId));
+  await db.delete(profiles).where(eq(profiles.userId, userId));
+
+  const admin = createAdminClient();
+  const { error } = await admin.auth.admin.deleteUser(userId);
+  if (error) {
+    throw new Error(error.message || "Failed to delete auth user.");
+  }
+
+  const supabase = await createClient();
+  await supabase.auth.signOut();
+  redirect("/login");
 }
