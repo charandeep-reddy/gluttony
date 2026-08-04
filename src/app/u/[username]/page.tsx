@@ -87,6 +87,55 @@ export default async function PublicProfilePage({ params }: PageProps) {
         </p>
       </header>
 
+      <section className="mb-10">
+        <div className="section-head">
+          <h2 className="text-2xl sm:text-3xl">Visits</h2>
+          <span className="chip" title="Visits you can see on this profile">
+            {visibleCount} visible
+          </span>
+        </div>
+
+        {visits.length === 0 ? (
+          <EmptyState
+            title={empty.title}
+            description={empty.description}
+            action={empty.action}
+            secondaryAction={empty.secondaryAction}
+          />
+        ) : (
+          <ul className="space-y-3">
+            {visits.map(({ visit, place, city }) => {
+              const dateLabel = visit.date.toLocaleDateString("en-IN", {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+              });
+              return (
+                <li key={visit.id}>
+                  <Link
+                    href={visitHref(city.slug, place.slug, visit.id)}
+                    className="tile tile-lift flex items-center justify-between gap-3 p-4"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-heading text-lg font-semibold">{place.name}</p>
+                      <p className="meta mt-1 truncate">
+                        {city.name} · {dateLabel}
+                        {visit.visibility !== "public" &&
+                          ` · ${visibilityLabel(visit.visibility)}`}
+                      </p>
+                      {visit.review && (
+                        <p className="mt-2 line-clamp-2 text-sm text-foreground/80">{visit.review}</p>
+                      )}
+                    </div>
+                    <Rating value={visit.rating} size="compact" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
       {(savedList.length > 0 || isOwner) && (
         <section className="mb-10">
           <div className="section-head">
@@ -158,55 +207,6 @@ export default async function PublicProfilePage({ params }: PageProps) {
           )}
         </section>
       )}
-
-      <section>
-        <div className="section-head">
-          <h2 className="text-2xl sm:text-3xl">Visits</h2>
-          <span className="chip" title="Visits you can see on this profile">
-            {visibleCount} visible
-          </span>
-        </div>
-
-        {visits.length === 0 ? (
-          <EmptyState
-            title={empty.title}
-            description={empty.description}
-            action={empty.action}
-            secondaryAction={empty.secondaryAction}
-          />
-        ) : (
-          <ul className="space-y-3">
-            {visits.map(({ visit, place, city }) => {
-              const dateLabel = visit.date.toLocaleDateString("en-IN", {
-                day: "numeric",
-                month: "short",
-                year: "numeric",
-              });
-              return (
-                <li key={visit.id}>
-                  <Link
-                    href={visitHref(city.slug, place.slug, visit.id)}
-                    className="tile tile-lift flex items-center justify-between gap-3 p-4"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate font-heading text-lg font-semibold">{place.name}</p>
-                      <p className="meta mt-1 truncate">
-                        {city.name} · {dateLabel}
-                        {visit.visibility !== "public" &&
-                          ` · ${visibilityLabel(visit.visibility)}`}
-                      </p>
-                      {visit.review && (
-                        <p className="mt-2 line-clamp-2 text-sm text-foreground/80">{visit.review}</p>
-                      )}
-                    </div>
-                    <Rating value={visit.rating} size="compact" />
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
 
       {isOwner && (
         <p className="mt-8 text-sm text-muted-foreground">
