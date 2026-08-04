@@ -4,7 +4,7 @@ import { useEffect, useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { FormError } from "@/components/admin/fields";
+import { FormError } from "@/components/form/fields";
 import { UsernamePicker } from "@/components/username-picker";
 import {
   addCloseFriend,

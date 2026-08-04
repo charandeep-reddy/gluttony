@@ -5,9 +5,8 @@ import { db } from "@/db/client";
 import { cities, places } from "@/db/schema";
 import { updatePlace } from "@/app/admin/actions";
 import { PathCrumbs } from "@/components/path-crumbs";
-import { Field, FieldInput, FieldSelect } from "@/components/admin/fields";
-import { ImagePicker } from "@/components/admin/image-picker";
-import { SubmitForm } from "@/components/admin/submit-form";
+import { ActionForm } from "@/components/form/action-form";
+import { PlaceFields } from "@/components/form/place-fields";
 
 type PageProps = { params: Promise<{ id: string }> };
 
@@ -38,34 +37,20 @@ export default async function EditPlacePage({ params }: PageProps) {
         <p className="lede mt-3">{place.name}</p>
       </header>
 
-      <SubmitForm action={updatePlace} submitLabel="Save place">
+      <ActionForm action={updatePlace} submitLabel="Save place">
         <input type="hidden" name="id" value={place.id} />
-        <Field label="City">
-          <FieldSelect name="cityId" required defaultValue={place.cityId}>
-            {cityRows.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </FieldSelect>
-        </Field>
-        <Field label="Name">
-          <FieldInput name="name" required defaultValue={place.name} placeholder="Restaurant name" />
-        </Field>
-        <Field label="Address">
-          <FieldInput name="address" required defaultValue={place.address} placeholder="Street, area" />
-        </Field>
-        <Field label="Maps link">
-          <FieldInput
-            name="mapsUrl"
-            type="url"
-            required
-            defaultValue={place.mapsUrl ?? ""}
-            placeholder="https://maps.app.goo.gl/…"
-          />
-        </Field>
-        <ImagePicker name="image" currentUrl={place.image} />
-      </SubmitForm>
+        <PlaceFields
+          cities={cityRows}
+          cityDefault={place.cityId}
+          defaults={{
+            cityId: place.cityId,
+            name: place.name,
+            address: place.address,
+            mapsUrl: place.mapsUrl ?? "",
+          }}
+          imageCurrentUrl={place.image}
+        />
+      </ActionForm>
     </main>
   );
 }

@@ -3,17 +3,18 @@
 import { useActionState, useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Field, FieldInput, FieldSelect, FormError } from "@/components/admin/fields";
+import { ActionForm } from "@/components/form/action-form";
+import { Field, FieldInput, FieldSelect, FormError } from "@/components/form/fields";
+import { PlaceFields } from "@/components/form/place-fields";
+import { ProfileLinkHint } from "@/components/profile-link-hint";
+import { SelectableTile } from "@/components/ui/selectable-tile";
 import { UsernamePicker } from "@/components/username-picker";
 import {
   createPlaceInline,
   createRoom,
   type CreatePlaceInlineState,
-  type RoomActionState,
 } from "../actions";
-import { cn } from "@/lib/utils";
 
-const initial: RoomActionState = {};
 const placeInitial: CreatePlaceInlineState = {};
 
 type PlaceOpt = { id: number; name: string; cityId: number; cityName: string };
@@ -35,7 +36,6 @@ export function NewRoomForm({
   savedPlaces: PlaceOpt[];
   selfUsername: string;
 }) {
-  const [state, action, pending] = useActionState(createRoom, initial);
   const [placeState, placeAction, placePending] = useActionState(
     createPlaceInline,
     placeInitial,
@@ -101,24 +101,21 @@ export function NewRoomForm({
   const currentCityName =
     cityId !== "" ? citiesFromPlaces.find((c) => c.id === cityId)?.name : undefined;
 
-  const busy = pending || placePending;
+  const busy = placePending;
 
   const toggle = (id: number) => {
-    if (busy) return;
     setSelected((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
     );
   };
 
   const toggleGroup = (id: number) => {
-    if (busy) return;
     setSelectedGroups((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
     );
   };
 
   const onCityChange = (value: string) => {
-    if (busy) return;
     const next = value === "" ? "" : Number(value);
     setCityId(next);
     if (next === "") {
@@ -133,248 +130,180 @@ export function NewRoomForm({
 
   return (
     <div className="space-y-8">
-      <form action={action} className="flex flex-col gap-8" aria-busy={pending}>
-        {selected.map((id) => (
-          <input key={id} type="hidden" name="placeIds" value={id} />
-        ))}
-        {selectedGroups.map((id) => (
-          <input key={`g-${id}`} type="hidden" name="groupIds" value={id} />
-        ))}
-
-        <fieldset
-          disabled={busy}
-          className="m-0 flex min-w-0 flex-col gap-8 border-0 p-0 disabled:opacity-70"
-        >
-          <Field label="Title">
-            <FieldInput name="title" required placeholder="Friday dinner" />
-          </Field>
-
-          {citiesFromPlaces.length > 0 && (
-            <Field label="City">
-              <FieldSelect
-                value={cityId === "" ? "" : String(cityId)}
-                onChange={(e) => onCityChange(e.target.value)}
-              >
-                {citiesFromPlaces.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </FieldSelect>
-            </Field>
-          )}
-
-          {savedForCity.length > 0 && (
-            <div className="space-y-3">
-              <p className="meta">
-                From visit next
-                {currentCityName ? ` · ${currentCityName}` : null}
-              </p>
-              <ul className="grid gap-2 sm:grid-cols-2">
-                {savedForCity.map((p) => {
-                  const on = selected.includes(p.id);
-                  return (
-                    <li key={`saved-${p.id}`}>
-                      <button
-                        type="button"
-                        onClick={() => toggle(p.id)}
-                        disabled={busy}
-                        className={cn(
-                          "tile flex w-full items-center justify-between gap-3 p-4 text-left transition-all disabled:opacity-70",
-                          on && "ring-2 ring-primary/70",
-                        )}
-                      >
-                        <div className="min-w-0">
-                          <p className="font-heading font-semibold">{p.name}</p>
-                          <p className="meta mt-1">{p.cityName}</p>
-                        </div>
-                        <span className={on ? "chip-accent" : "chip"}>
-                          {on ? "In" : "Add"}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          )}
-
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <p className="meta">More places ({selected.length} selected)</p>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={busy || cityOptions.length === 0}
-                onClick={() => setShowNewPlace((v) => !v)}
-              >
-                {showNewPlace ? "Cancel new place" : "New place"}
-              </Button>
-            </div>
-            {selected.length < 2 && (
-              <p className="text-sm text-muted-foreground">Pick at least two places.</p>
-            )}
-            {placeFlash && (
-              <p className="text-sm font-medium text-primary">{placeFlash}</p>
-            )}
-            {places.length === 0 && !showNewPlace ? (
-              <p className="lede">
-                No places yet — add one here so you can start a room.
-              </p>
-            ) : catalogPlaces.length === 0 && savedForCity.length === 0 && !showNewPlace ? (
-              <p className="lede">No places in this city yet — add one below.</p>
-            ) : catalogPlaces.length === 0 && !showNewPlace ? (
-              <p className="text-sm text-muted-foreground">
-                All places in this city are from your visit next list above.
-              </p>
-            ) : (
-              <ul className="grid gap-2 sm:grid-cols-2">
-                {catalogPlaces.map((p) => {
-                  const on = selected.includes(p.id);
-                  return (
-                    <li key={p.id}>
-                      <button
-                        type="button"
-                        onClick={() => toggle(p.id)}
-                        disabled={busy}
-                        className={cn(
-                          "tile flex w-full items-center justify-between gap-3 p-4 text-left transition-all disabled:opacity-70",
-                          on && "ring-2 ring-primary/70",
-                        )}
-                      >
-                        <div className="min-w-0">
-                          <p className="font-heading font-semibold">{p.name}</p>
-                        </div>
-                        <span className={on ? "chip-accent" : "chip"}>
-                          {on ? "In" : "Add"}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
-
-          <Field label="Invite people (optional)">
-            <UsernamePicker
-              name="invites"
-              mode="multi"
-              exclude={[selfUsername]}
-              placeholder="Search username…"
-              disabled={busy}
-            />
-          </Field>
-
-          <div className="space-y-3">
-            <p className="meta">Close friends</p>
-            {closeFriendsCount === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No close friends yet.{" "}
-                <Link
-                  href="/profile"
-                  className="font-medium text-primary underline-offset-2 hover:underline"
-                >
-                  Add them on your profile
-                </Link>
-                .
-              </p>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setInviteCloseFriends((v) => !v)}
-                disabled={busy}
-                className={cn(
-                  "tile flex w-full items-center justify-between gap-3 p-4 text-left transition-all disabled:opacity-70",
-                  inviteCloseFriends && "ring-2 ring-primary/70",
-                )}
-              >
-                <div className="min-w-0">
-                  <p className="font-heading font-semibold">Invite Close friends</p>
-                  <p className="meta mt-1">
-                    {closeFriendsCount}{" "}
-                    {closeFriendsCount === 1 ? "person" : "people"}
-                  </p>
-                </div>
-                <span className={inviteCloseFriends ? "chip-accent" : "chip"}>
-                  {inviteCloseFriends ? "In" : "Add"}
-                </span>
-              </button>
-            )}
-            {inviteCloseFriends && (
+      <ActionForm
+        action={createRoom}
+        gap="gap-8"
+        submitLabel="Create room"
+        pendingLabel="Creating…"
+        submitDisabled={selected.length < 2}
+        fieldsetDisabled={busy}
+        hiddenFields={
+          <>
+            {selected.map((id) => (
+              <input key={id} type="hidden" name="placeIds" value={id} />
+            ))}
+            {selectedGroups.map((id) => (
+              <input key={`g-${id}`} type="hidden" name="groupIds" value={id} />
+            ))}
+            {inviteCloseFriends ? (
               <input type="hidden" name="inviteCloseFriends" value="1" />
-            )}
-          </div>
+            ) : null}
+          </>
+        }
+      >
+        <Field label="Title">
+          <FieldInput name="title" required placeholder="Friday dinner" />
+        </Field>
 
+        {citiesFromPlaces.length > 0 && (
+          <Field label="City">
+            <FieldSelect
+              value={cityId === "" ? "" : String(cityId)}
+              onChange={(e) => onCityChange(e.target.value)}
+            >
+              {citiesFromPlaces.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </FieldSelect>
+          </Field>
+        )}
+
+        {savedForCity.length > 0 && (
           <div className="space-y-3">
-            <p className="meta">Invite groups (optional)</p>
-            {groups.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No groups yet.{" "}
-                <Link
-                  href="/profile"
-                  className="font-medium text-primary underline-offset-2 hover:underline"
-                >
-                  Create one on your profile
-                </Link>
-                .
-              </p>
-            ) : (
-              <ul className="grid gap-2 sm:grid-cols-2">
-                {groups.map((g) => {
-                  const on = selectedGroups.includes(g.id);
-                  return (
-                    <li key={g.id}>
-                      <button
-                        type="button"
-                        onClick={() => toggleGroup(g.id)}
-                        disabled={busy}
-                        className={cn(
-                          "tile flex w-full items-center justify-between gap-3 p-4 text-left transition-all disabled:opacity-70",
-                          on && "ring-2 ring-primary/70",
-                        )}
-                      >
-                        <div className="min-w-0">
-                          <p className="font-heading font-semibold">{g.name}</p>
-                          <p className="meta mt-1">
-                            {g.memberCount}{" "}
-                            {g.memberCount === 1 ? "member" : "members"}
-                          </p>
-                        </div>
-                        <span className={on ? "chip-accent" : "chip"}>
-                          {on ? "In" : "Add"}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
+            <p className="meta">
+              From visit next
+              {currentCityName ? ` · ${currentCityName}` : null}
+            </p>
+            <ul className="grid gap-2 sm:grid-cols-2">
+              {savedForCity.map((p) => (
+                <li key={`saved-${p.id}`}>
+                  <SelectableTile
+                    selected={selected.includes(p.id)}
+                    onToggle={() => toggle(p.id)}
+                    disabled={busy}
+                    title={p.name}
+                    meta={p.cityName}
+                  />
+                </li>
+              ))}
+            </ul>
           </div>
+        )}
 
-          <label className="tile flex cursor-pointer items-start gap-3 p-4">
-            <input
-              type="checkbox"
-              name="showVoters"
-              value="1"
-              className="mt-1 size-4 accent-primary"
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <p className="meta">More places ({selected.length} selected)</p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={busy || cityOptions.length === 0}
+              onClick={() => setShowNewPlace((v) => !v)}
+            >
+              {showNewPlace ? "Cancel new place" : "New place"}
+            </Button>
+          </div>
+          {selected.length < 2 && (
+            <p className="text-sm text-muted-foreground">Pick at least two places.</p>
+          )}
+          {placeFlash && (
+            <p className="text-sm font-medium text-primary">{placeFlash}</p>
+          )}
+          {places.length === 0 && !showNewPlace ? (
+            <p className="lede">
+              No places yet — add one here so you can start a room.
+            </p>
+          ) : catalogPlaces.length === 0 && savedForCity.length === 0 && !showNewPlace ? (
+            <p className="lede">No places in this city yet — add one below.</p>
+          ) : catalogPlaces.length === 0 && !showNewPlace ? (
+            <p className="text-sm text-muted-foreground">
+              All places in this city are from your visit next list above.
+            </p>
+          ) : (
+            <ul className="grid gap-2 sm:grid-cols-2">
+              {catalogPlaces.map((p) => (
+                <li key={p.id}>
+                  <SelectableTile
+                    selected={selected.includes(p.id)}
+                    onToggle={() => toggle(p.id)}
+                    disabled={busy}
+                    title={p.name}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <Field label="Invite people (optional)">
+          <UsernamePicker
+            name="invites"
+            mode="multi"
+            exclude={[selfUsername]}
+            placeholder="Search username…"
+            disabled={busy}
+          />
+        </Field>
+
+        <div className="space-y-3">
+          <p className="meta">Close friends</p>
+          {closeFriendsCount === 0 ? (
+            <ProfileLinkHint
+              message="No close friends yet."
+              linkText="Add them on your profile"
             />
-            <span>
-              <span className="block text-base font-medium">Show who voted</span>
-              <span className="meta mt-1 block">
-                After voting, everyone can see which names picked each place.
-              </span>
+          ) : (
+            <SelectableTile
+              selected={inviteCloseFriends}
+              onToggle={() => setInviteCloseFriends((v) => !v)}
+              disabled={busy}
+              title="Invite Close friends"
+              meta={`${closeFriendsCount} ${closeFriendsCount === 1 ? "person" : "people"}`}
+            />
+          )}
+        </div>
+
+        <div className="space-y-3">
+          <p className="meta">Invite groups (optional)</p>
+          {groups.length === 0 ? (
+            <ProfileLinkHint
+              message="No groups yet."
+              linkText="Create one on your profile"
+            />
+          ) : (
+            <ul className="grid gap-2 sm:grid-cols-2">
+              {groups.map((g) => (
+                <li key={g.id}>
+                  <SelectableTile
+                    selected={selectedGroups.includes(g.id)}
+                    onToggle={() => toggleGroup(g.id)}
+                    disabled={busy}
+                    title={g.name}
+                    meta={`${g.memberCount} ${g.memberCount === 1 ? "member" : "members"}`}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <label className="tile flex cursor-pointer items-start gap-3 p-4">
+          <input
+            type="checkbox"
+            name="showVoters"
+            value="1"
+            className="mt-1 size-4 accent-primary"
+          />
+          <span>
+            <span className="block text-base font-medium">Show who voted</span>
+            <span className="meta mt-1 block">
+              After voting, everyone can see which names picked each place.
             </span>
-          </label>
-        </fieldset>
-
-        <FormError message={state.error} />
-
-        <Button type="submit" disabled={busy || selected.length < 2}>
-          {pending ? "Creating…" : "Create room"}
-        </Button>
-      </form>
+          </span>
+        </label>
+      </ActionForm>
 
       {showNewPlace && (
         <form
@@ -402,41 +331,17 @@ export function NewRoomForm({
           ) : (
             <>
               <fieldset
-                disabled={busy}
+                disabled={placePending}
                 className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0 disabled:opacity-70"
               >
-                <Field label="City">
-                  <FieldSelect
-                    name="cityId"
-                    required
-                    defaultValue={
-                      cityId === "" ? String(cityOptions[0]!.id) : String(cityId)
-                    }
-                  >
-                    {cityOptions.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </FieldSelect>
-                </Field>
-                <Field label="Name">
-                  <FieldInput name="name" required placeholder="Restaurant name" />
-                </Field>
-                <Field label="Address">
-                  <FieldInput name="address" required placeholder="Street, area" />
-                </Field>
-                <Field label="Maps link">
-                  <FieldInput
-                    name="mapsUrl"
-                    type="url"
-                    required
-                    placeholder="https://maps.app.goo.gl/…"
-                  />
-                </Field>
+                <PlaceFields
+                  cities={cityOptions}
+                  showImage={false}
+                  cityDefault={cityId === "" ? cityOptions[0]!.id : cityId}
+                />
               </fieldset>
               <FormError message={placeState.error} />
-              <Button type="submit" size="sm" disabled={busy}>
+              <Button type="submit" size="sm" disabled={placePending}>
                 {placePending ? "Adding…" : "Add place"}
               </Button>
             </>

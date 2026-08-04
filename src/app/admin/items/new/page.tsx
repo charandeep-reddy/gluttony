@@ -5,15 +5,9 @@ import { cities, places, visits } from "@/db/schema";
 import { createItem } from "@/app/admin/actions";
 import { isAdminEmail, requireUser } from "@/lib/auth";
 import { PathCrumbs } from "@/components/path-crumbs";
-import {
-  Field,
-  FieldInput,
-  FieldSelect,
-  FieldTextarea,
-  RatingSelect,
-} from "@/components/admin/fields";
-import { ImagePicker } from "@/components/admin/image-picker";
-import { SubmitForm } from "@/components/admin/submit-form";
+import { Field, FieldSelect } from "@/components/form/fields";
+import { ActionForm } from "@/components/form/action-form";
+import { DishFields } from "@/components/form/dish-fields";
 
 export const metadata = { title: "New dish — Journal" };
 
@@ -56,7 +50,7 @@ export default async function NewItemPage() {
           first.
         </p>
       ) : (
-        <SubmitForm action={createItem} submitLabel="Create dish">
+        <ActionForm action={createItem} submitLabel="Create dish">
           <Field label="Visit">
             <FieldSelect name="visitId" required defaultValue="">
               <option value="" disabled>
@@ -74,22 +68,8 @@ export default async function NewItemPage() {
               ))}
             </FieldSelect>
           </Field>
-          <Field label="Name">
-            <FieldInput name="name" required placeholder="Dish name" />
-          </Field>
-          <div className="grid grid-cols-2 gap-4">
-            <Field label="Price (₹)">
-              <FieldInput name="price" type="number" min={0} step={1} />
-            </Field>
-            <Field label="Rating">
-              <RatingSelect name="rating" />
-            </Field>
-          </div>
-          <Field label="Note">
-            <FieldTextarea name="review" rows={3} />
-          </Field>
-          <ImagePicker name="image" />
-        </SubmitForm>
+          <DishFields />
+        </ActionForm>
       )}
     </main>
   );

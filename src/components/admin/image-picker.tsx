@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Field } from "./fields";
+import { Field } from "@/components/form/fields";
 
 export function ImagePicker({
   name,

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { Field, FieldInput, FormError } from "@/components/admin/fields";
+import { Field, FieldInput, FormError } from "@/components/form/fields";
 import { deleteMyAccount } from "./actions";
 
 export function DeleteAccountSection({ username }: { username: string }) {

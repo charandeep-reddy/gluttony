@@ -1,10 +1,10 @@
 "use client";
 
-import { useActionState, useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Field, FieldInput, FormError } from "@/components/admin/fields";
+import { ActionForm } from "@/components/form/action-form";
+import { Field, FieldInput } from "@/components/form/fields";
 import { UsernamePicker } from "@/components/username-picker";
 import {
   createGroup,
@@ -13,8 +13,7 @@ import {
   type InviteGroupSummary,
   type ProfileActionState,
 } from "./actions";
-
-const initial: ProfileActionState = {};
+import { useOptimistic, useState, useTransition } from "react";
 
 export function GroupsSection({
   groups,
@@ -152,52 +151,49 @@ function CreateGroupForm({
   onDone: () => void;
   onCancel: () => void;
 }) {
-  const [state, action, pending] = useActionState(
-    async (prev: ProfileActionState, fd: FormData) => {
-      const res = await createGroup(prev, fd);
-      if (res.ok) onDone();
-      return res;
-    },
-    initial,
-  );
-
   return (
-    <form action={action} className="tile flex flex-col gap-4 p-4 sm:p-5" aria-busy={pending}>
-      <div className="flex items-center justify-between gap-2">
-        <p className="meta">New group</p>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          onClick={onCancel}
-          disabled={pending}
-          aria-label="Cancel"
-        >
-          <X className="size-3.5" />
-        </Button>
-      </div>
-      <fieldset
-        disabled={pending}
-        className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0 disabled:opacity-70"
-      >
-        <Field label="Name">
-          <FieldInput name="name" required maxLength={40} placeholder="Friday crew" />
-        </Field>
-        <Field label="Members">
-          <UsernamePicker
-            name="members"
-            mode="multi"
-            exclude={[selfUsername]}
-            placeholder="Search username…"
-            disabled={pending}
-          />
-        </Field>
-      </fieldset>
-      <FormError message={state.error} />
-      <Button type="submit" disabled={pending}>
-        {pending ? "Creating…" : "Create group"}
-      </Button>
-    </form>
+    <ActionForm
+      action={async (prev, fd) => {
+        const res = await createGroup(prev, fd);
+        if (res.ok) onDone();
+        return res;
+      }}
+      className="tile gap-4 p-4 sm:p-5"
+      gap="gap-4"
+      submitLabel="Create group"
+      pendingLabel="Creating…"
+      header={
+        <div className="flex items-center justify-between gap-2">
+          <p className="meta">New group</p>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onClick={onCancel}
+            aria-label="Cancel"
+          >
+            <X className="size-3.5" />
+          </Button>
+        </div>
+      }
+    >
+      {(_state, pending) => (
+        <>
+          <Field label="Name">
+            <FieldInput name="name" required maxLength={40} placeholder="Friday crew" />
+          </Field>
+          <Field label="Members">
+            <UsernamePicker
+              name="members"
+              mode="multi"
+              exclude={[selfUsername]}
+              placeholder="Search username…"
+              disabled={pending}
+            />
+          </Field>
+        </>
+      )}
+    </ActionForm>
   );
 }
 
@@ -212,62 +208,54 @@ function EditGroupForm({
   onDone: () => void;
   onCancel: () => void;
 }) {
-  const [state, action, pending] = useActionState(
-    async (prev: ProfileActionState, fd: FormData) => {
-      const res = await updateGroup(prev, fd);
-      if (res.ok) onDone();
-      return res;
-    },
-    initial,
-  );
-
   return (
-    <form
-      action={action}
-      className="tile flex flex-col gap-4 p-4 sm:p-5 ring-2 ring-primary/40"
-      aria-busy={pending}
+    <ActionForm
+      action={async (prev, fd) => {
+        const res = await updateGroup(prev, fd);
+        if (res.ok) onDone();
+        return res;
+      }}
+      className="tile gap-4 p-4 sm:p-5 ring-2 ring-primary/40"
+      gap="gap-4"
+      submitLabel="Save group"
+      hiddenFields={<input type="hidden" name="groupId" value={group.id} />}
+      header={
+        <div className="flex items-center justify-between gap-2">
+          <p className="meta">Edit group</p>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onClick={onCancel}
+            aria-label="Cancel"
+          >
+            <X className="size-3.5" />
+          </Button>
+        </div>
+      }
     >
-      <input type="hidden" name="groupId" value={group.id} />
-      <div className="flex items-center justify-between gap-2">
-        <p className="meta">Edit group</p>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          onClick={onCancel}
-          disabled={pending}
-          aria-label="Cancel"
-        >
-          <X className="size-3.5" />
-        </Button>
-      </div>
-      <fieldset
-        disabled={pending}
-        className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0 disabled:opacity-70"
-      >
-        <Field label="Name">
-          <FieldInput
-            name="name"
-            required
-            maxLength={40}
-            defaultValue={group.name}
-          />
-        </Field>
-        <Field label="Members">
-          <UsernamePicker
-            name="members"
-            mode="multi"
-            exclude={[selfUsername]}
-            defaultSelected={group.members.map((m) => m.username)}
-            placeholder="Search username…"
-            disabled={pending}
-          />
-        </Field>
-      </fieldset>
-      <FormError message={state.error} />
-      <Button type="submit" disabled={pending}>
-        {pending ? "Saving…" : "Save group"}
-      </Button>
-    </form>
+      {(_state, pending) => (
+        <>
+          <Field label="Name">
+            <FieldInput
+              name="name"
+              required
+              maxLength={40}
+              defaultValue={group.name}
+            />
+          </Field>
+          <Field label="Members">
+            <UsernamePicker
+              name="members"
+              mode="multi"
+              exclude={[selfUsername]}
+              defaultSelected={group.members.map((m) => m.username)}
+              placeholder="Search username…"
+              disabled={pending}
+            />
+          </Field>
+        </>
+      )}
+    </ActionForm>
   );
 }

@@ -12,8 +12,9 @@ import {
   FieldSelect,
   FieldTextarea,
   RatingSelect,
-} from "@/components/admin/fields";
-import { SubmitForm } from "@/components/admin/submit-form";
+} from "@/components/form/fields";
+import { ActionForm } from "@/components/form/action-form";
+import { VisibilityField } from "@/components/form/visibility-field";
 
 type PageProps = { params: Promise<{ id: string }> };
 
@@ -56,7 +57,7 @@ export default async function EditVisitPage({ params }: PageProps) {
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Edit visit</h1>
       </header>
 
-      <SubmitForm action={updateVisit} submitLabel="Save visit">
+      <ActionForm action={updateVisit} submitLabel="Save visit">
         <input type="hidden" name="id" value={visit.id} />
         <Field label="Place">
           <FieldSelect name="placeId" required defaultValue={visit.placeId}>
@@ -76,16 +77,11 @@ export default async function EditVisitPage({ params }: PageProps) {
         <Field label="Note">
           <FieldTextarea name="review" rows={4} defaultValue={visit.review ?? ""} />
         </Field>
-        <Field label="Who can see this">
-          <FieldSelect
-            name="visibility"
-            defaultValue={parseVisibility(visit.visibility)}
-          >
-            <option value="public">Public — on your profile</option>
-            <option value="close_friends">Close friends — only your list</option>
-          </FieldSelect>
-        </Field>
-      </SubmitForm>
+        <VisibilityField
+          defaultValue={parseVisibility(visit.visibility)}
+          showHelper={false}
+        />
+      </ActionForm>
     </main>
   );
 }

@@ -5,15 +5,9 @@ import { db } from "@/db/client";
 import { cities, items, places, visits } from "@/db/schema";
 import { updateItem } from "@/app/admin/actions";
 import { PathCrumbs } from "@/components/path-crumbs";
-import {
-  Field,
-  FieldInput,
-  FieldSelect,
-  FieldTextarea,
-  RatingSelect,
-} from "@/components/admin/fields";
-import { ImagePicker } from "@/components/admin/image-picker";
-import { SubmitForm } from "@/components/admin/submit-form";
+import { Field, FieldSelect } from "@/components/form/fields";
+import { ActionForm } from "@/components/form/action-form";
+import { DishFields } from "@/components/form/dish-fields";
 
 type PageProps = { params: Promise<{ id: string }> };
 
@@ -61,7 +55,7 @@ export default async function EditItemPage({ params }: PageProps) {
         <p className="lede mt-3">{item.name}</p>
       </header>
 
-      <SubmitForm action={updateItem} submitLabel="Save dish">
+      <ActionForm action={updateItem} submitLabel="Save dish">
         <input type="hidden" name="id" value={item.id} />
         <Field label="Visit">
           <FieldSelect name="visitId" required defaultValue={item.visitId}>
@@ -77,28 +71,16 @@ export default async function EditItemPage({ params }: PageProps) {
             ))}
           </FieldSelect>
         </Field>
-        <Field label="Name">
-          <FieldInput name="name" required defaultValue={item.name} placeholder="Dish name" />
-        </Field>
-        <div className="grid grid-cols-2 gap-4">
-          <Field label="Price (₹)">
-            <FieldInput
-              name="price"
-              type="number"
-              min={0}
-              step={1}
-              defaultValue={item.price ?? ""}
-            />
-          </Field>
-          <Field label="Rating">
-            <RatingSelect name="rating" defaultValue={item.rating} />
-          </Field>
-        </div>
-        <Field label="Note">
-          <FieldTextarea name="review" rows={3} defaultValue={item.review ?? ""} />
-        </Field>
-        <ImagePicker name="image" currentUrl={item.image} />
-      </SubmitForm>
+        <DishFields
+          defaults={{
+            name: item.name,
+            price: item.price,
+            rating: item.rating,
+            review: item.review,
+          }}
+          imageCurrentUrl={item.image}
+        />
+      </ActionForm>
     </main>
   );
 }

@@ -5,8 +5,8 @@ import { db } from "@/db/client";
 import { cities } from "@/db/schema";
 import { updateCity } from "@/app/admin/actions";
 import { PathCrumbs } from "@/components/path-crumbs";
-import { Field, FieldInput } from "@/components/admin/fields";
-import { SubmitForm } from "@/components/admin/submit-form";
+import { Field, FieldInput } from "@/components/form/fields";
+import { ActionForm } from "@/components/form/action-form";
 
 type PageProps = { params: Promise<{ id: string }> };
 
@@ -34,7 +34,7 @@ export default async function EditCityPage({ params }: PageProps) {
         <p className="lede mt-3">{city.name}</p>
       </header>
 
-      <SubmitForm action={updateCity} submitLabel="Save city">
+      <ActionForm action={updateCity} submitLabel="Save city">
         <input type="hidden" name="id" value={city.id} />
         <Field label="Name">
           <FieldInput name="name" required defaultValue={city.name} placeholder="Bengaluru" />
@@ -42,7 +42,7 @@ export default async function EditCityPage({ params }: PageProps) {
         <Field label="State (optional)">
           <FieldInput name="state" defaultValue={city.state ?? ""} placeholder="Karnataka" />
         </Field>
-      </SubmitForm>
+      </ActionForm>
     </main>
   );
 }

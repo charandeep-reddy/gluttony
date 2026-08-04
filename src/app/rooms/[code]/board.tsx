@@ -19,6 +19,7 @@ import {
 import { DeleteRoomButton } from "../delete-room-button";
 import { UsernamePicker } from "@/components/username-picker";
 import { InstallNudge } from "@/components/install-nudge";
+import { ProfileLinkHint } from "@/components/profile-link-hint";
 import { logVisitHref, placeHref } from "@/lib/links";
 import { mapsDirectionsHref } from "@/lib/maps";
 import { cn } from "@/lib/utils";
@@ -706,16 +707,10 @@ export function RoomBoard({
           <div className="space-y-3">
             <p className="meta">Close friends</p>
             {closeFriends.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No close friends yet.{" "}
-                <Link
-                  href="/profile"
-                  className="font-medium text-primary underline-offset-2 hover:underline"
-                >
-                  Add them on your profile
-                </Link>
-                .
-              </p>
+              <ProfileLinkHint
+                message="No close friends yet."
+                linkText="Add them on your profile"
+              />
             ) : (
               <Button
                 type="button"
@@ -734,16 +729,10 @@ export function RoomBoard({
           <div className="space-y-3">
             <p className="meta">Invite a group</p>
             {groups.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No groups yet.{" "}
-                <Link
-                  href="/profile"
-                  className="font-medium text-primary underline-offset-2 hover:underline"
-                >
-                  Create one on your profile
-                </Link>
-                .
-              </p>
+              <ProfileLinkHint
+                message="No groups yet."
+                linkText="Create one on your profile"
+              />
             ) : (
               <ul className="flex flex-wrap gap-2">
                 {groups.map((g) => (
