@@ -4,14 +4,18 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Settings, UserRound } from "lucide-react";
+import { logout } from "@/app/login/actions";
 import { profileHref } from "@/lib/links";
+import { UserAvatar } from "@/components/user-avatar";
 import { cn } from "@/lib/utils";
 
 export function ProfileNavMenu({
   username,
+  displayName,
   className,
 }: {
   username?: string | null;
+  displayName?: string | null;
   className?: string;
 }) {
   const pathname = usePathname();
@@ -71,7 +75,11 @@ export function ProfileNavMenu({
         aria-haspopup="menu"
         aria-expanded={open}
       >
-        <UserRound className="size-4" />
+        {displayName ? (
+          <UserAvatar name={displayName} size="sm" className="size-8" />
+        ) : (
+          <UserRound className="size-4" />
+        )}
       </button>
       {open ? (
         <div
@@ -102,6 +110,16 @@ export function ProfileNavMenu({
             <Settings className="size-3.5 opacity-70" aria-hidden />
             Settings
           </Link>
+          <form action={logout} role="none">
+            <button
+              type="submit"
+              role="menuitem"
+              className="flex w-full items-center gap-2 px-3.5 py-2.5 text-left text-sm font-medium transition-colors hover:bg-secondary"
+              onClick={() => setOpen(false)}
+            >
+              Log out
+            </button>
+          </form>
         </div>
       ) : null}
     </div>

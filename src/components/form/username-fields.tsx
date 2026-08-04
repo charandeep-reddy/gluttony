@@ -15,14 +15,25 @@ export function UsernameFields({
   usernamePlaceholder,
   errorId,
   hasError,
+  fieldErrors,
 }: {
   usernameDefault?: string;
   displayNameDefault?: string;
   usernamePlaceholder?: string;
   errorId?: string;
   hasError?: boolean;
+  fieldErrors?: Record<string, string>;
 }) {
-  const ariaProps = hasError
+  const usernameError = fieldErrors?.username;
+  const displayNameError = fieldErrors?.displayName;
+  const usernameAria =
+    usernameError || (hasError && !displayNameError)
+      ? {
+          "aria-invalid": true as const,
+          "aria-describedby": errorId,
+        }
+      : {};
+  const displayNameAria = displayNameError
     ? {
         "aria-invalid": true as const,
         "aria-describedby": errorId,
@@ -31,7 +42,7 @@ export function UsernameFields({
 
   return (
     <>
-      <Field label="Username">
+      <Field label="Username" error={usernameError}>
         <FieldInput
           name="username"
           required
@@ -39,10 +50,10 @@ export function UsernameFields({
           defaultValue={usernameDefault}
           placeholder={usernamePlaceholder}
           key={usernameDefault !== undefined ? `username-${usernameDefault}` : undefined}
-          {...ariaProps}
+          {...usernameAria}
         />
       </Field>
-      <Field label="Display name">
+      <Field label="Display name" error={displayNameError}>
         <FieldInput
           name="displayName"
           maxLength={40}
@@ -51,7 +62,7 @@ export function UsernameFields({
           key={
             displayNameDefault !== undefined ? `display-${displayNameDefault}` : undefined
           }
-          {...ariaProps}
+          {...displayNameAria}
         />
       </Field>
     </>

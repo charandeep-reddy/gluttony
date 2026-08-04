@@ -28,6 +28,7 @@ import { profileHref } from "@/lib/links";
 export type ProfileActionState = {
   error?: string;
   ok?: boolean;
+  fieldErrors?: Record<string, string>;
 };
 
 export type CloseFriendActionState = {
@@ -99,10 +100,12 @@ export async function updateProfile(
     String(formData.get("displayName") ?? "").trim() || username;
 
   if (!isValidUsername(username)) {
-    return { error: "Username must be 3–20 chars: a–z, 0–9, underscore." };
+    return {
+      fieldErrors: { username: "Username must be 3–20 chars: a–z, 0–9, underscore." },
+    };
   }
   if (displayName.length > 40) {
-    return { error: "Display name must be 40 characters or fewer." };
+    return { fieldErrors: { displayName: "Display name must be 40 characters or fewer." } };
   }
 
   if (username !== profile.username) {
@@ -111,7 +114,7 @@ export async function updateProfile(
       .from(profiles)
       .where(and(eq(profiles.username, username), ne(profiles.userId, user.id)))
       .limit(1);
-    if (taken) return { error: "That username is taken." };
+    if (taken) return { fieldErrors: { username: "That username is taken." } };
   }
 
   try {
@@ -120,7 +123,7 @@ export async function updateProfile(
       .set({ username, displayName })
       .where(eq(profiles.userId, user.id));
   } catch {
-    return { error: "That username is taken." };
+    return { fieldErrors: { username: "That username is taken." } };
   }
 
   revalidatePath("/profile");

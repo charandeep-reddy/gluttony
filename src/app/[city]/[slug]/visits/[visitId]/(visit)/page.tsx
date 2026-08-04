@@ -78,11 +78,14 @@ export default async function VisitPage({ params }: PageProps) {
       />
 
       <header className="tile mb-8 p-5 sm:p-7">
-        <p className="meta mb-2 truncate">Meal session · {place.name}</p>
+        <p className="meta mb-2 truncate">{city.name} · Meal session</p>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
-          <h1 className="min-w-0 break-words font-heading text-3xl font-bold tracking-tight sm:text-4xl">
-            {dateLabel}
-          </h1>
+          <div className="min-w-0">
+            <h1 className="min-w-0 break-words font-heading text-3xl font-bold tracking-tight sm:text-4xl">
+              {place.name}
+            </h1>
+            <p className="meta mt-2">{dateLabel}</p>
+          </div>
           <Rating value={visit.rating} size="compact" className="sm:mb-1" />
         </div>
         {author && (
@@ -137,6 +140,11 @@ export default async function VisitPage({ params }: PageProps) {
           <EmptyState
             title="No dishes on this visit"
             description="Add what you ordered from the journal."
+            action={
+              canEditVisit
+                ? { href: `/admin/items/new?visitId=${visit.id}`, label: "Add a dish" }
+                : undefined
+            }
           />
         ) : (
           <ul className="grid grid-cols-2 gap-3 sm:gap-4">

@@ -422,6 +422,45 @@ export const getPlaceRating = cache(async (placeId: number) => {
   return rating;
 });
 
+export async function getRecentVisitsForUser(userId: string, limit = 5) {
+  const rows = await db
+    .select({
+      visit: visits,
+      place: places,
+      city: cities,
+    })
+    .from(visits)
+    .innerJoin(places, eq(visits.placeId, places.id))
+    .innerJoin(cities, eq(places.cityId, cities.id))
+    .where(eq(visits.userId, userId))
+    .orderBy(desc(visits.date))
+    .limit(limit);
+
+  return rows.map((r) => ({
+    ...r,
+    visit: reviveDates(r.visit, ["date", "createdAt"]),
+  }));
+}
+
+export async function getRecentPlaceIdsForUser(userId: string, limit = 10) {
+  const rows = await db
+    .select({ placeId: visits.placeId })
+    .from(visits)
+    .where(eq(visits.userId, userId))
+    .orderBy(desc(visits.date))
+    .limit(limit * 3);
+
+  const seen = new Set<number>();
+  const ids: number[] = [];
+  for (const row of rows) {
+    if (seen.has(row.placeId)) continue;
+    seen.add(row.placeId);
+    ids.push(row.placeId);
+    if (ids.length >= limit) break;
+  }
+  return ids;
+}
+
 export const getPlaceRatings = cache(async (placeIds: number[]) => {
   const ids = [...new Set(placeIds)].filter((n) => Number.isInteger(n) && n > 0).sort((a, b) => a - b);
   if (ids.length === 0) return new Map<number, PlaceRating>();

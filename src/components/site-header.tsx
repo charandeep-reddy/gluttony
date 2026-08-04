@@ -18,7 +18,11 @@ export async function SiteHeader() {
         <div className="flex shrink-0 items-center gap-1">
           <DesktopNav />
           <AnimatedThemeToggler className={togglerClass} duration={450} />
-          <ProfileNavMenu username={profile?.username} className={togglerClass} />
+          <ProfileNavMenu
+            username={profile?.username}
+            displayName={profile?.displayName}
+            className={togglerClass}
+          />
         </div>
       </div>
     </header>

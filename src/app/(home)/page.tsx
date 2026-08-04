@@ -12,6 +12,7 @@ import { SavedPlaceCard } from "@/components/saved-place-card";
 import { SavedItemCard } from "@/components/saved-item-card";
 import { PrefetchLikelyRoutes } from "@/components/prefetch-likely-routes";
 import { buttonVariants } from "@/components/ui/button";
+import { VisitRowCard } from "@/components/visit-row-card";
 import { cn } from "@/lib/utils";
 
 export default async function Home() {
@@ -61,7 +62,7 @@ async function GuestHome() {
             Start a room
           </Link>
           <Link
-            href="/admin/visit/new"
+            href="/login?next=/admin/visit/new"
             className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "sm:h-11 sm:gap-2 sm:px-5")}
           >
             <Plus className="size-4" />
@@ -154,18 +155,21 @@ async function SignedInHome({ userId, username }: { userId: string; username: st
 
       <section className="mt-6 grid grid-cols-2 gap-3">
         {[
-          { label: "Your visits", value: stats.visits },
-          { label: "Places", value: stats.places },
+          { label: "Your visits", value: stats.visits, href: profileHref(username) },
+          { label: "Places", value: stats.places, href: "/places" },
         ].map((stat) => (
-          <div key={stat.label} className="tile rounded-2xl px-2 py-3.5 text-center sm:px-4 sm:py-5">
+          <Link
+            key={stat.label}
+            href={stat.href}
+            className="tile tile-lift rounded-2xl px-2 py-3.5 text-center sm:px-4 sm:py-5"
+          >
             <p className="font-mono text-xl font-medium tabular-nums sm:text-3xl">{stat.value}</p>
             <p className="meta mt-1">{stat.label}</p>
-          </div>
+          </Link>
         ))}
       </section>
 
-      <SavedPlacesGrid savedPlaces={savedPlaces} username={username} />
-      <SavedItemsGrid savedItems={savedItems} username={username} />
+      <FeedSection feed={feed} authorMap={authorMap} />
 
       <VisitGrid
         title="Your visits"
@@ -174,76 +178,77 @@ async function SignedInHome({ userId, username }: { userId: string; username: st
         emptyDescription="Log the next meal before you forget it."
       />
 
-      <section className="mt-10 pb-2">
-        <div className="section-head">
-          <h2 className="text-2xl sm:text-3xl">From people you follow</h2>
-        </div>
-        {feed.length === 0 ? (
-          <EmptyState
-            title="Follow a palate"
-            description="Search for someone by username — their public notes show up here. Close friends notes appear if they listed you."
-            action={{ href: "/search", label: "Search people" }}
-            secondaryAction={{ href: "/rooms", label: "Open rooms" }}
-          />
-        ) : (
-          <ul className="space-y-3">
-            {feed.map(({ visit, place, city }) => {
-              const author = visit.userId ? authorMap.get(visit.userId) : null;
-              const dateLabel = new Date(visit.date).toLocaleDateString("en-IN", {
-                day: "numeric",
-                month: "short",
-              });
-              const visitUrl = visitHref(city.slug, place.slug, visit.id);
-              return (
-                <li key={`${visit.id}-${visit.userId}`}>
-                  <article className="tile tile-lift flex items-center justify-between gap-3 p-4">
-                    <div className="min-w-0 flex-1">
-                      <Link
-                        href={visitUrl}
-                        className="truncate font-heading text-lg font-semibold hover:text-primary"
-                      >
-                        {place.name}
-                      </Link>
-                      <p className="meta mt-1 truncate">
-                        {author ? (
-                          <>
-                            <Link
-                              href={profileHref(author.username)}
-                              className="hover:text-foreground hover:underline"
-                            >
-                              @{author.username}
-                            </Link>
-                            {" · "}
-                          </>
-                        ) : null}
-                        <Link href={visitUrl} className="hover:text-foreground">
-                          {city.name} · {dateLabel}
-                        </Link>
-                      </p>
-                      {visit.review && (
-                        <Link
-                          href={visitUrl}
-                          className="mt-2 line-clamp-2 block text-sm text-foreground/80 hover:text-foreground"
-                        >
-                          {visit.review}
-                        </Link>
-                      )}
-                    </div>
-                    {visit.rating > 0 && (
-                      <Link href={visitUrl} className="shrink-0" aria-label="Open visit">
-                        <Rating value={visit.rating} size="compact" />
-                      </Link>
-                    )}
-                  </article>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+      <SavedPlacesGrid savedPlaces={savedPlaces} username={username} />
+      <SavedItemsGrid savedItems={savedItems} username={username} />
 
       <CitiesStrip cityRows={cityRows} />
     </main>
+  );
+}
+
+function FeedSection({
+  feed,
+  authorMap,
+}: {
+  feed: {
+    visit: { id: number; date: Date; rating: number; review: string | null; userId: string | null };
+    place: { name: string; slug: string; image: string | null };
+    city: { name: string; slug: string };
+  }[];
+  authorMap: Map<string, { username: string; displayName: string }>;
+}) {
+  return (
+    <section className="mt-10 pb-2">
+      <div className="section-head">
+        <h2 className="text-2xl sm:text-3xl">From people you follow</h2>
+      </div>
+      {feed.length === 0 ? (
+        <EmptyState
+          title="Follow someone"
+          description="Search for someone by username — their public notes show up here. Close friends notes appear if they listed you."
+          action={{ href: "/search", label: "Search people" }}
+          secondaryAction={{ href: "/rooms", label: "Open rooms" }}
+        />
+      ) : (
+        <ul className="space-y-3">
+          {feed.map(({ visit, place, city }) => {
+            const author = visit.userId ? authorMap.get(visit.userId) : null;
+            const dateLabel = new Date(visit.date).toLocaleDateString("en-IN", {
+              day: "numeric",
+              month: "short",
+            });
+            const visitUrl = visitHref(city.slug, place.slug, visit.id);
+            return (
+              <li key={`${visit.id}-${visit.userId}`}>
+                <VisitRowCard
+                  href={visitUrl}
+                  placeName={place.name}
+                  placeImage={place.image}
+                  rating={visit.rating}
+                  review={visit.review}
+                  meta={
+                    <>
+                      {author ? (
+                        <>
+                          <Link
+                            href={profileHref(author.username)}
+                            className="hover:text-foreground hover:underline"
+                          >
+                            @{author.username}
+                          </Link>
+                          {" · "}
+                        </>
+                      ) : null}
+                      {city.name} · {dateLabel}
+                    </>
+                  }
+                />
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }
 

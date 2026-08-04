@@ -166,7 +166,7 @@ export function SearchClient({
           <div
             className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto overscroll-x-contain pb-0.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
             role="group"
-            aria-label="Minimum rating"
+            aria-label="Minimum dish rating"
           >
             {["", "1", "2", "3", "4", "5"].map((v) => (
               <button
@@ -195,6 +195,7 @@ export function SearchClient({
             </button>
           )}
         </div>
+        <p className="text-xs text-muted-foreground">Filters dish results only.</p>
       </form>
 
       <div

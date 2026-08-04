@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { ExternalLink } from "lucide-react";
 import { notFound } from "next/navigation";
 import { getPlaceContextBySlugs, getPlaceRating, getVisitsByPlace } from "@/db/queries";
 import { getSavedPlaceForUser } from "@/db/saved-places";
@@ -12,9 +11,7 @@ import { Rating } from "@/components/rating";
 import { PathCrumbs } from "@/components/path-crumbs";
 import { EmptyState } from "@/components/empty-state";
 import { AdminEditLink } from "@/components/admin/admin-edit-link";
-import { VisitNextButton } from "@/components/visit-next-button";
-import { buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { PlaceActions } from "@/components/place-actions";
 
 type PageProps = { params: Promise<{ city: string; slug: string }> };
 
@@ -101,41 +98,19 @@ export default async function PlacePage({ params }: PageProps) {
           </div>
         </div>
         <div className="flex flex-wrap gap-2.5 border-t border-border/50 p-4 sm:p-5">
-          {place.mapsUrl && (
-            <a
-              href={place.mapsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-            >
-              <ExternalLink className="size-3.5" />
-              Open in Maps
-            </a>
-          )}
-          <Link
-            href={placeItemsHref(city.slug, place.slug)}
-            className={cn(buttonVariants({ size: "sm" }))}
-          >
-            All dishes
-          </Link>
-          <Link
-            href={logVisitHref({ placeId: place.id })}
-            className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-          >
-            Log a visit
-          </Link>
-          <VisitNextButton
+          <PlaceActions
+            citySlug={city.slug}
+            placeSlug={place.slug}
             placeId={place.id}
+            mapsUrl={place.mapsUrl}
+            itemsHref={placeItemsHref(city.slug, place.slug)}
+            logVisitHref={logVisitHref({ placeId: place.id })}
+            editHref={`/admin/places/${place.id}/edit`}
+            showEdit={showEdit}
             initiallySaved={!!savedRow}
-            initialVisibility={
-              savedRow ? parseVisibility(savedRow.visibility) : "public"
-            }
-            loginNext={placeHref(city.slug, place.slug)}
+            initialVisibility={savedRow ? parseVisibility(savedRow.visibility) : "public"}
             signedOut={!viewer}
           />
-          {showEdit && (
-            <AdminEditLink href={`/admin/places/${place.id}/edit`} allowed />
-          )}
         </div>
       </section>
 

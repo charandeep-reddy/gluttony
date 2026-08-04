@@ -4,6 +4,7 @@ import { placeHref } from "@/lib/links";
 import { MediaImage, MediaFallback } from "@/components/media-image";
 import { Rating } from "@/components/rating";
 import { EmptyState } from "@/components/empty-state";
+import { PlacesCityNav } from "@/components/places-city-nav";
 
 export const metadata = { title: "Places — Gluttony" };
 
@@ -16,6 +17,11 @@ export default async function PlacesPage() {
     list.push(row);
     byCity.set(row.cityName, list);
   }
+
+  const cityNav = [...byCity.entries()].map(([cityName, cityPlaces]) => ({
+    name: cityName,
+    slug: cityPlaces[0]!.citySlug,
+  }));
 
   return (
     <main className="shell">
@@ -32,9 +38,11 @@ export default async function PlacesPage() {
           action={{ href: "/admin/places/new", label: "Add a place" }}
         />
       ) : (
-        <div className="space-y-12">
+        <>
+          <PlacesCityNav cities={cityNav} />
+          <div className="space-y-12">
           {[...byCity.entries()].map(([cityName, cityPlaces]) => (
-            <section key={cityName}>
+            <section key={cityName} id={`city-${cityPlaces[0]!.citySlug}`} className="scroll-mt-28">
               <div className="section-head">
                 <Link href={`/${cityPlaces[0]!.citySlug}`} className="group min-w-0">
                   <h2 className="truncate text-2xl group-hover:text-primary sm:text-3xl">{cityName}</h2>
@@ -82,6 +90,7 @@ export default async function PlacesPage() {
             </section>
           ))}
         </div>
+        </>
       )}
     </main>
   );

@@ -1,6 +1,7 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import type { ReactNode } from "react";
 
 type EmptyAction = { href: string; label: string };
 
@@ -36,18 +37,12 @@ export function EmptyState({
       {(action || secondaryAction) && (
         <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
           {action && (
-            <Link
-              href={action.href}
-              className="inline-flex h-11 items-center justify-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
-            >
+            <Link href={action.href} className={cn(buttonVariants())}>
               {action.label}
             </Link>
           )}
           {secondaryAction && (
-            <Link
-              href={secondaryAction.href}
-              className="inline-flex h-11 items-center justify-center rounded-full bg-secondary px-5 text-sm font-semibold text-secondary-foreground transition-colors hover:bg-accent"
-            >
+            <Link href={secondaryAction.href} className={cn(buttonVariants({ variant: "secondary" }))}>
               {secondaryAction.label}
             </Link>
           )}

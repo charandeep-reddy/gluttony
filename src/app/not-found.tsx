@@ -10,9 +10,17 @@ export default function NotFound() {
       <p className="lede mx-auto mt-4 max-w-sm">
         That city, place, visit, or dish isn&apos;t in the journal.
       </p>
-      <Link href="/" className={cn(buttonVariants(), "mt-8")}>
-        Back home
-      </Link>
+      <div className="mt-8 flex flex-wrap items-center justify-center gap-2">
+        <Link href="/" className={cn(buttonVariants())}>
+          Back home
+        </Link>
+        <Link href="/search" className={cn(buttonVariants({ variant: "outline" }))}>
+          Search
+        </Link>
+        <Link href="/places" className={cn(buttonVariants({ variant: "outline" }))}>
+          Places
+        </Link>
+      </div>
     </main>
   );
 }

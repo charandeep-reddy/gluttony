@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { requireProfile } from "@/lib/auth";
-import { profileHref } from "@/lib/links";
+import { profileHref, visitHref } from "@/lib/links";
+import { getRecentVisitsForUser } from "@/db/queries";
+import { Rating } from "@/components/rating";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -11,31 +13,41 @@ type PageProps = {
 };
 
 export default async function AdminPage({ searchParams }: PageProps) {
-  const [{ created, deleted }, { profile }] = await Promise.all([
+  const [{ created, deleted }, { user, profile }] = await Promise.all([
     searchParams,
     requireProfile(),
   ]);
+  const recentVisits = await getRecentVisitsForUser(user.id, 5);
 
   return (
     <main className="shell">
       <header className="mb-8">
         <p className="meta mb-2">Your journal</p>
-        <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Log</h1>
+        <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Journal</h1>
         <p className="lede mt-3 max-w-md">
           Save visits to your food memory. Places stay shared — the notes are yours.
         </p>
-        <div className="mt-6 flex flex-wrap gap-2">
-          <Link href="/admin/visit/new" className={cn(buttonVariants())}>
+        <div className="mt-6 grid grid-cols-2 gap-3 sm:max-w-lg">
+          <Link href="/admin/visit/new" className={cn(buttonVariants(), "justify-center")}>
             Log a visit
           </Link>
-          <Link href={profileHref(profile.username)} className={cn(buttonVariants({ variant: "outline" }))}>
+          <Link
+            href={profileHref(profile.username)}
+            className={cn(buttonVariants({ variant: "outline" }), "justify-center")}
+          >
             View profile
           </Link>
-          <Link href="/admin/cities/new" className={cn(buttonVariants({ variant: "outline" }))}>
-            New city
-          </Link>
-          <Link href="/admin/places/new" className={cn(buttonVariants({ variant: "outline" }))}>
+          <Link
+            href="/admin/places/new"
+            className={cn(buttonVariants({ variant: "outline" }), "justify-center")}
+          >
             New place
+          </Link>
+          <Link
+            href="/admin/cities/new"
+            className={cn(buttonVariants({ variant: "outline" }), "justify-center")}
+          >
+            New city
           </Link>
         </div>
       </header>
@@ -45,6 +57,63 @@ export default async function AdminPage({ searchParams }: PageProps) {
           {created ? `Logged: ${created}.` : `Deleted ${deleted}.`}
         </p>
       )}
+
+      <section>
+        <div className="section-head">
+          <h2 className="text-2xl sm:text-3xl">Recent visits</h2>
+          <Link
+            href={profileHref(profile.username)}
+            className="text-sm font-medium text-primary hover:underline"
+          >
+            All on profile
+          </Link>
+        </div>
+        {recentVisits.length === 0 ? (
+          <p className="lede rounded-2xl border border-dashed border-border/80 bg-card/40 px-6 py-10 text-center">
+            No visits logged yet.{" "}
+            <Link href="/admin/visit/new" className="font-medium text-primary hover:underline">
+              Log your first meal
+            </Link>
+            .
+          </p>
+        ) : (
+          <ul className="space-y-3">
+            {recentVisits.map(({ visit, place, city }) => {
+              const dateLabel = visit.date.toLocaleDateString("en-IN", {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+              });
+              return (
+                <li key={visit.id}>
+                  <article className="tile flex items-center justify-between gap-3 p-4">
+                    <div className="min-w-0 flex-1">
+                      <Link
+                        href={visitHref(city.slug, place.slug, visit.id)}
+                        className="truncate font-heading text-lg font-semibold hover:text-primary"
+                      >
+                        {place.name}
+                      </Link>
+                      <p className="meta mt-1 truncate">
+                        {city.name} · {dateLabel}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      {visit.rating > 0 && <Rating value={visit.rating} size="compact" />}
+                      <Link
+                        href={`/admin/visits/${visit.id}/edit`}
+                        className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}
+                      >
+                        Edit
+                      </Link>
+                    </div>
+                  </article>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
     </main>
   );
 }

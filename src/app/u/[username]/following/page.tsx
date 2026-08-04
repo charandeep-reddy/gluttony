@@ -26,7 +26,7 @@ export default async function FollowingPage({ params }: PageProps) {
       <header className="mb-8">
         <PathCrumbs
           items={[
-            { label: "Taste", href: "/" },
+            { label: "Home", href: "/" },
             { label: `@${profile.username}`, href: profileHref(profile.username) },
             { label: "Following" },
           ]}

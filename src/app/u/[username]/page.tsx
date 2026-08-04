@@ -5,7 +5,7 @@ import { getProfileByUsername } from "@/db/social";
 import { profileHref, visitHref } from "@/lib/links";
 import { visibilityLabel } from "@/lib/visibility";
 import { savedVisibilityLabel } from "@/lib/saved-visibility";
-import { Rating } from "@/components/rating";
+import { VisitRowCard } from "@/components/visit-row-card";
 import { EmptyState } from "@/components/empty-state";
 import { PathCrumbs } from "@/components/path-crumbs";
 import { SavedPlaceCard } from "@/components/saved-place-card";
@@ -60,7 +60,7 @@ export default async function PublicProfilePage({ params }: PageProps) {
       <header className="mb-8">
         <PathCrumbs
           items={[
-            { label: "Taste", href: "/" },
+            { label: "Home", href: "/" },
             { label: `@${profile.username}` },
           ]}
         />
@@ -112,23 +112,21 @@ export default async function PublicProfilePage({ params }: PageProps) {
               });
               return (
                 <li key={visit.id}>
-                  <Link
+                  <VisitRowCard
                     href={visitHref(city.slug, place.slug, visit.id)}
-                    className="tile tile-lift flex items-center justify-between gap-3 p-4"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate font-heading text-lg font-semibold">{place.name}</p>
-                      <p className="meta mt-1 truncate">
+                    placeName={place.name}
+                    placeImage={place.image}
+                    rating={visit.rating}
+                    review={visit.review}
+                    meta={
+                      <>
                         {city.name} · {dateLabel}
-                        {visit.visibility !== "public" &&
-                          ` · ${visibilityLabel(visit.visibility)}`}
-                      </p>
-                      {visit.review && (
-                        <p className="mt-2 line-clamp-2 text-sm text-foreground/80">{visit.review}</p>
-                      )}
-                    </div>
-                    <Rating value={visit.rating} size="compact" />
-                  </Link>
+                        {visit.visibility !== "public"
+                          ? ` · ${visibilityLabel(visit.visibility)}`
+                          : ""}
+                      </>
+                    }
+                  />
                 </li>
               );
             })}

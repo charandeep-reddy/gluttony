@@ -1,8 +1,8 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { WifiOff } from "lucide-react";
+import { OfflineActions } from "@/components/offline-actions";
 
-export const metadata: Metadata = {
+export const metadata = {
   title: "Offline",
   robots: { index: false, follow: false },
 };
@@ -17,12 +17,7 @@ export default function OfflinePage() {
       <p className="lede mt-2 max-w-sm">
         Gluttony needs a connection for places, visits, and rooms. Reconnect and try again.
       </p>
-      <Link
-        href="/"
-        className="mt-8 inline-flex h-11 items-center justify-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
-      >
-        Back home
-      </Link>
+      <OfflineActions />
     </main>
   );
 }

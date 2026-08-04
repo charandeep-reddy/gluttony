@@ -1,0 +1,89 @@
+"use client";
+
+import Link from "next/link";
+import { ExternalLink, MoreHorizontal } from "lucide-react";
+import { useState } from "react";
+import { buttonVariants } from "@/components/ui/button";
+import { VisitNextButton } from "@/components/visit-next-button";
+import { cn } from "@/lib/utils";
+import type { VisitVisibility } from "@/lib/visibility";
+
+export function PlaceActions({
+  citySlug,
+  placeSlug,
+  placeId,
+  mapsUrl,
+  itemsHref,
+  logVisitHref,
+  editHref,
+  showEdit,
+  initiallySaved,
+  initialVisibility,
+  signedOut,
+}: {
+  citySlug: string;
+  placeSlug: string;
+  placeId: number;
+  mapsUrl: string | null;
+  itemsHref: string;
+  logVisitHref: string;
+  editHref: string;
+  showEdit: boolean;
+  initiallySaved: boolean;
+  initialVisibility: VisitVisibility;
+  signedOut: boolean;
+}) {
+  const [moreOpen, setMoreOpen] = useState(false);
+  const loginNext = `/${citySlug}/${placeSlug}`;
+
+  return (
+    <div className="flex flex-wrap gap-2.5">
+      {mapsUrl ? (
+        <a
+          href={mapsUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+        >
+          <ExternalLink className="size-3.5" />
+          Maps
+        </a>
+      ) : null}
+      <VisitNextButton
+        placeId={placeId}
+        initiallySaved={initiallySaved}
+        initialVisibility={initialVisibility}
+        loginNext={loginNext}
+        signedOut={signedOut}
+      />
+      <button
+        type="button"
+        className={cn(buttonVariants({ variant: "outline", size: "sm" }), "md:hidden")}
+        aria-expanded={moreOpen}
+        aria-label="More actions"
+        onClick={() => setMoreOpen((v) => !v)}
+      >
+        <MoreHorizontal className="size-3.5" />
+        More
+      </button>
+      <div
+        className={cn(
+          "hidden flex-wrap gap-2.5 md:flex",
+          moreOpen && "flex w-full basis-full md:hidden",
+        )}
+      >
+        <Link href={itemsHref} className={cn(buttonVariants({ size: "sm" }))}>
+          All dishes
+        </Link>
+        <Link href={logVisitHref} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+          Log a visit
+        </Link>
+        {showEdit ? (
+          <Link href={editHref} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+            Edit
+          </Link>
+        ) : null}
+      </div>
+    </div>
+  );
+}

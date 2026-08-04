@@ -25,10 +25,12 @@ export function VisitForm({
   cities,
   places,
   defaultPlaceId,
+  recentPlaceIds = [],
 }: {
   cities: City[];
   places: PlaceOption[];
   defaultPlaceId?: number;
+  recentPlaceIds?: number[];
 }) {
   const [mode, setMode] = useState<"existing" | "new">("existing");
   const [dishes, setDishes] = useState<DishRow[]>([]);
@@ -71,11 +73,26 @@ export function VisitForm({
             <option value="" disabled>
               Select a place…
             </option>
-            {places.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name} — {p.cityName}
-              </option>
-            ))}
+            {recentPlaceIds.length > 0 ? (
+              <optgroup label="Recent">
+                {places
+                  .filter((p) => recentPlaceIds.includes(p.id))
+                  .map((p) => (
+                    <option key={`recent-${p.id}`} value={p.id}>
+                      {p.name} — {p.cityName}
+                    </option>
+                  ))}
+              </optgroup>
+            ) : null}
+            <optgroup label={recentPlaceIds.length > 0 ? "All places" : "Places"}>
+              {places
+                .filter((p) => !recentPlaceIds.includes(p.id))
+                .map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} — {p.cityName}
+                  </option>
+                ))}
+            </optgroup>
           </FieldSelect>
         </Field>
       ) : (

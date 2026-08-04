@@ -5,6 +5,7 @@ import { profileHref } from "@/lib/links";
 import { listMyRooms } from "../actions";
 import { DeleteRoomButton } from "../delete-room-button";
 import { EmptyState } from "@/components/empty-state";
+import { CopyRoomCode } from "@/components/copy-room-code";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -53,10 +54,10 @@ export default async function RoomsPage() {
                 </p>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   <span className={room.status === "open" ? "chip-live" : "chip"}>
-                    {room.status}
+                    {room.status === "open" ? "Open · voting" : "Closed · winner picked"}
                   </span>
                   <span className="chip">{role}</span>
-                  <span className="chip font-mono tabular-nums">{room.code}</span>
+                  <CopyRoomCode code={room.code} />
                 </div>
               </Link>
               {role === "host" && (

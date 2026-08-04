@@ -35,6 +35,7 @@ export function ProfileForm({
           displayNameDefault={displayName}
           errorId="profile-form-error"
           hasError={Boolean(state.error)}
+          fieldErrors={state.fieldErrors}
         />
       )}
     </ActionForm>

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { followUser, unfollowUser } from "./actions";
 import { CopyProfileLink } from "./copy-profile-link";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { UserAvatar } from "@/components/user-avatar";
 import {
   profileFollowersHref,
   profileFollowingHref,
@@ -83,7 +84,9 @@ export function ProfileHero({
 
   return (
     <div className="flex flex-wrap items-start justify-between gap-4">
-      <div>
+      <div className="flex min-w-0 items-start gap-4">
+        <UserAvatar name={displayName} size="lg" className="hidden sm:inline-flex" />
+        <div className="min-w-0">
         <p className="meta mb-2">Food memory</p>
         <h1 className="font-heading text-4xl font-bold tracking-tight sm:text-5xl">
           {displayName}
@@ -109,6 +112,7 @@ export function ProfileHero({
             {followingCount} following
           </Link>
         </div>
+        </div>
       </div>
       <div className="flex flex-col items-end gap-1.5">
         <div className="flex flex-wrap justify-end gap-2">
@@ -129,7 +133,7 @@ export function ProfileHero({
               onClick={toggle}
               className={pending ? "opacity-80" : undefined}
             >
-              {optimistic.following ? "Following" : "Follow taste"}
+              {optimistic.following ? "Following" : "Follow"}
             </Button>
           ) : viewerNeedsUsername ? (
             <Link

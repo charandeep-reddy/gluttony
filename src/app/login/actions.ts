@@ -9,7 +9,10 @@ import { resolveAuthIdentity } from "@/lib/supabase/identity";
 import { getProfile, isValidUsername, normalizeUsername, setProfileReadyCookie, clearProfileReadyCookie } from "@/lib/auth";
 import { trackEvent } from "@/lib/events";
 
-export type AuthState = { error?: string };
+export type AuthState = {
+  error?: string;
+  fieldErrors?: Record<string, string>;
+};
 
 export async function login(
   _prev: AuthState,
@@ -83,7 +86,9 @@ export async function claimUsername(
   const displayName = String(formData.get("displayName") ?? "").trim() || username;
 
   if (!isValidUsername(username)) {
-    return { error: "Username must be 3–20 chars: a–z, 0–9, underscore." };
+    return {
+      fieldErrors: { username: "Username must be 3–20 chars: a–z, 0–9, underscore." },
+    };
   }
 
   const existing = await getProfile(identity.id);
@@ -99,7 +104,7 @@ export async function claimUsername(
       displayName,
     });
   } catch {
-    return { error: "That username is taken." };
+    return { fieldErrors: { username: "That username is taken." } };
   }
 
   await setProfileReadyCookie();

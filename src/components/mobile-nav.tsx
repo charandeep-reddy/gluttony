@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
-import { Search, Dices, Users, LayoutGrid } from "lucide-react";
+import { Search, MapPin, Dices, Users, LayoutGrid } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const PILL_SPRING = { type: "spring" as const, stiffness: 480, damping: 36, mass: 0.7 };
 
 const MOBILE_NAV = [
-  { href: "/", label: "Home", icon: BrandHomeDot },
+  { href: "/places", label: "Places", icon: MapPin, prefetch: true },
   { href: "/search", label: "Search", icon: Search },
   { href: "/pick", label: "Pick", icon: Dices },
   { href: "/rooms", label: "Rooms", icon: Users },
@@ -25,9 +25,7 @@ export function MobileNav() {
   const pathname = usePathname();
   const reduceMotion = useReducedMotion();
 
-  const activeIndex = MOBILE_NAV.findIndex(({ href }) =>
-    href === "/" ? pathname === "/" : isActive(pathname, href),
-  );
+  const activeIndex = MOBILE_NAV.findIndex(({ href }) => isActive(pathname, href));
 
   return (
     <nav
@@ -45,12 +43,13 @@ export function MobileNav() {
             transition={reduceMotion ? { duration: 0 } : PILL_SPRING}
           />
         ) : null}
-        {MOBILE_NAV.map(({ href, label, icon: Icon }) => {
-          const active = href === "/" ? pathname === "/" : isActive(pathname, href);
+        {MOBILE_NAV.map(({ href, label, icon: Icon, ...rest }) => {
+          const active = isActive(pathname, href);
           return (
             <li key={href} className="relative z-10 flex-1">
               <Link
                 href={href}
+                prefetch={"prefetch" in rest ? rest.prefetch : undefined}
                 className={cn(
                   "flex h-full flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-medium transition-colors",
                   active ? "text-primary" : "text-muted-foreground",
@@ -64,14 +63,5 @@ export function MobileNav() {
         })}
       </ul>
     </nav>
-  );
-}
-
-function BrandHomeDot({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
-      <circle cx="12" cy="12" r="8" stroke="currentColor" strokeWidth="1.75" />
-      <circle cx="13.5" cy="10.5" r="3" fill="currentColor" />
-    </svg>
   );
 }

@@ -2,6 +2,7 @@ import { asc, eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { cities, places } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
+import { getRecentPlaceIdsForUser } from "@/db/queries";
 import { PathCrumbs } from "@/components/path-crumbs";
 import { VisitForm } from "./form";
 
@@ -12,8 +13,8 @@ type PageProps = {
 };
 
 export default async function NewVisitPage({ searchParams }: PageProps) {
-  await requireUser();
-  const [{ placeId: placeIdRaw }, cityRows, placeRows] = await Promise.all([
+  const user = await requireUser();
+  const [{ placeId: placeIdRaw }, cityRows, placeRows, recentPlaceIds] = await Promise.all([
     searchParams,
     db.select().from(cities).orderBy(asc(cities.name)),
     db
@@ -21,9 +22,20 @@ export default async function NewVisitPage({ searchParams }: PageProps) {
       .from(places)
       .innerJoin(cities, eq(places.cityId, cities.id))
       .orderBy(asc(places.name)),
+    getRecentPlaceIdsForUser(user.id),
   ]);
 
   const defaultPlaceId = placeIdRaw ? Number(placeIdRaw) : undefined;
+  const recentSet = new Set(recentPlaceIds);
+  const mappedPlaces = placeRows.map(({ place, city }) => ({
+    id: place.id,
+    name: place.name,
+    cityName: city.name,
+  }));
+  const sortedPlaces = [
+    ...mappedPlaces.filter((p) => recentSet.has(p.id)),
+    ...mappedPlaces.filter((p) => !recentSet.has(p.id)),
+  ];
 
   return (
     <main className="shell max-w-xl">
@@ -42,11 +54,8 @@ export default async function NewVisitPage({ searchParams }: PageProps) {
 
       <VisitForm
         cities={cityRows}
-        places={placeRows.map(({ place, city }) => ({
-          id: place.id,
-          name: place.name,
-          cityName: city.name,
-        }))}
+        places={sortedPlaces}
+        recentPlaceIds={recentPlaceIds}
         defaultPlaceId={
           defaultPlaceId != null && Number.isInteger(defaultPlaceId) ? defaultPlaceId : undefined
         }

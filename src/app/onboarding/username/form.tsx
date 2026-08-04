@@ -13,7 +13,14 @@ export function UsernameForm() {
       submitClassName="w-full"
       errorId="username-form-error"
     >
-      <UsernameFields usernamePlaceholder="hungry_charan" />
+      {(state) => (
+        <UsernameFields
+          usernamePlaceholder="hungry_charan"
+          errorId="username-form-error"
+          hasError={Boolean(state.error)}
+          fieldErrors={state.fieldErrors}
+        />
+      )}
     </ActionForm>
   );
 }

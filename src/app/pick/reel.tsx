@@ -2,7 +2,8 @@
 
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { Users } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/empty-state";
 import { MediaImage, MediaFallback } from "@/components/media-image";
 import { placeHref } from "@/lib/links";
@@ -256,13 +257,22 @@ export function PlaceReel({
                 <h2 className="font-heading text-2xl font-bold text-primary sm:text-3xl">
                   {winner.name}
                 </h2>
-                <p className="text-sm text-muted-foreground">{cityName}</p>
-                <Link
-                  href={placeHref(winner.citySlug, winner.slug)}
-                  className="inline-flex h-11 w-full items-center justify-center rounded-full bg-foreground px-5 text-sm font-semibold text-background transition-opacity hover:opacity-90 sm:w-auto"
-                >
-                  Open place →
-                </Link>
+                <p className="text-sm text-muted-foreground">{winner.address}</p>
+                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-center">
+                  <Link
+                    href={placeHref(winner.citySlug, winner.slug)}
+                    className={cn(buttonVariants(), "w-full sm:w-auto")}
+                  >
+                    Open place
+                  </Link>
+                  <Link
+                    href="/rooms/new"
+                    className={cn(buttonVariants({ variant: "outline" }), "w-full sm:w-auto")}
+                  >
+                    <Users className="size-3.5" />
+                    Start a room
+                  </Link>
+                </div>
               </div>
             </div>
           )}

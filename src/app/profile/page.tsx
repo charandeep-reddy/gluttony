@@ -2,6 +2,7 @@ import { requireProfile, isAdminEmail } from "@/lib/auth";
 import { profileHref } from "@/lib/links";
 import { PathCrumbs } from "@/components/path-crumbs";
 import { SettingsHashScroll } from "@/components/settings-hash-scroll";
+import { SettingsNav } from "@/components/settings-nav";
 import { logout } from "@/app/login/actions";
 import { listMyCloseFriends, listMyGroups } from "./actions";
 import { ProfileForm } from "./profile-form";
@@ -48,7 +49,9 @@ export default async function ProfilePage() {
         </div>
       </header>
 
-      <div className="space-y-12">
+      <div className="md:grid md:grid-cols-[10rem_minmax(0,1fr)] md:gap-10">
+        <SettingsNav />
+        <div className="space-y-12 min-w-0">
         <section id="identity" className="scroll-mt-24 space-y-5">
           <div>
             <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">Identity</h2>
@@ -105,6 +108,7 @@ export default async function ProfilePage() {
         <SettingsDivider />
 
         <DeleteAccountSection username={profile.username} />
+        </div>
       </div>
     </main>
   );

@@ -5,7 +5,11 @@ import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/form/fields";
 import { cn } from "@/lib/utils";
 
-export type FormActionState = { error?: string; ok?: boolean };
+export type FormActionState = {
+  error?: string;
+  ok?: boolean;
+  fieldErrors?: Record<string, string>;
+};
 
 const initial: FormActionState = {};
 
@@ -49,7 +53,7 @@ export function ActionForm({
   const [state, formAction, pending] = useActionState(action, initial);
 
   useEffect(() => {
-    if (!state.error) return;
+    if (!state.error && !state.fieldErrors) return;
     const invalid = document.querySelector<HTMLElement>(
       "form [aria-invalid='true'], form :invalid",
     );
@@ -58,7 +62,7 @@ export function ActionForm({
       return;
     }
     document.getElementById(errorId)?.focus();
-  }, [state.error, errorId]);
+  }, [state.error, state.fieldErrors, errorId]);
 
   useEffect(() => {
     if (state.ok && !state.error) onSuccess?.(state);

@@ -670,8 +670,28 @@ export function RoomBoard({
     });
   };
 
+  const guestCanVote = !guestNeedsName || displayName.trim().length > 0;
+
   return (
     <div className="space-y-8 pt-6">
+      {guestNeedsName && open && (
+        <label className="tile block space-y-2 border-primary/25 bg-primary/5 p-4">
+          <span className="meta">Enter your name to vote</span>
+          <input
+            value={displayName}
+            onChange={(e) => setDisplayName(e.target.value)}
+            className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-base outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20"
+            placeholder="What should we call you?"
+            autoFocus
+          />
+          {!guestCanVote && (
+            <p className="text-sm text-muted-foreground">
+              Add a name before you pick a place.
+            </p>
+          )}
+        </label>
+      )}
+
       <div className="flex flex-wrap items-center gap-2.5">
         <Button type="button" variant="outline" size="sm" onClick={shareLink}>
           {copied ? <Check className="size-3.5" /> : <Share2 className="size-3.5" />}
@@ -687,18 +707,6 @@ export function RoomBoard({
         )}
         {isHost && <DeleteRoomButton code={code} title={title} />}
       </div>
-
-      {guestNeedsName && open && (
-        <label className="tile block max-w-sm space-y-2 p-4">
-          <span className="meta">Your name (guest)</span>
-          <input
-            value={displayName}
-            onChange={(e) => setDisplayName(e.target.value)}
-            className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-base outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20"
-            placeholder="What should we call you?"
-          />
-        </label>
-      )}
 
       {isHost && open && (
         <div className="tile space-y-4 p-4 sm:p-5">
@@ -771,22 +779,31 @@ export function RoomBoard({
 
       {!open && winner && (
         <section className="space-y-3">
-          <div className="tile space-y-4 border-live/25 p-4 sm:p-5">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="meta mb-1">Tonight’s pick</p>
-                <h2 className="truncate font-heading text-xl font-bold tracking-tight sm:text-2xl">
-                  {winner.placeName}
-                </h2>
-                <p className="meta mt-1 truncate">
-                  {winner.cityName}
-                  {" · "}
-                  {winner.address}
-                </p>
+          <div className="tile overflow-hidden border-live/25">
+            {winner.placeImage ? (
+              <MediaImage
+                src={winner.placeImage}
+                alt={winner.placeName}
+                variant="card"
+                className="rounded-none"
+              />
+            ) : null}
+            <div className="space-y-4 p-4 sm:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="meta mb-1">Tonight’s pick</p>
+                  <h2 className="truncate font-heading text-2xl font-bold tracking-tight sm:text-3xl">
+                    {winner.placeName}
+                  </h2>
+                  <p className="meta mt-1 truncate">
+                    {winner.cityName}
+                    {" · "}
+                    {winner.address}
+                  </p>
+                </div>
+                <span className="chip-live shrink-0">Winner</span>
               </div>
-              <span className="chip-live shrink-0">Winner</span>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
               <a
                 href={mapsDirectionsHref({
                   mapsUrl: winner.mapsUrl,
@@ -821,6 +838,7 @@ export function RoomBoard({
                 Place page
               </Link>
             </div>
+            </div>
           </div>
           <InstallNudge trigger="room" />
         </section>
@@ -842,14 +860,14 @@ export function RoomBoard({
               <li key={opt.optionId}>
                 <button
                   type="button"
-                  disabled={!open}
+                  disabled={!open || !guestCanVote}
                   onClick={() => vote(opt.optionId)}
                   aria-pressed={opt.selected}
                   className={cn(
                     "relative w-full overflow-hidden rounded-xl border text-left",
                     "border-border/70 bg-card shadow-[var(--shadow-tile)]",
-                    "transition-colors active:bg-secondary/40 disabled:opacity-70",
-                    opt.selected && "border-primary/80",
+                    "transition-colors active:bg-secondary/40 disabled:cursor-not-allowed disabled:opacity-70",
+                    opt.selected && "border-primary ring-2 ring-primary/20",
                     opt.isWinner && "border-live/70",
                   )}
                 >
@@ -889,6 +907,11 @@ export function RoomBoard({
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-heading text-[15px] font-semibold sm:text-base">
                         {opt.placeName}
+                        {opt.selected ? (
+                          <span className="meta ml-2 font-sans font-medium normal-case tracking-normal">
+                            · Your vote
+                          </span>
+                        ) : null}
                       </span>
                       <span className="meta mt-0.5 block truncate text-xs sm:text-[13px]">
                         {opt.cityName}
