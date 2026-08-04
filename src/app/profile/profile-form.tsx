@@ -23,32 +23,37 @@ export function ProfileForm({
   }, [state.ok, router]);
 
   return (
-    <form action={action} className="space-y-5">
-      <Field label="Username">
-        <FieldInput
-          name="username"
-          required
-          minLength={3}
-          maxLength={20}
-          pattern="[a-z0-9_]{3,20}"
-          className="font-mono lowercase"
-          defaultValue={username}
-          key={`username-${username}`}
-          aria-invalid={state.error ? true : undefined}
-          aria-describedby={state.error ? "profile-form-error" : undefined}
-        />
-      </Field>
-      <Field label="Display name">
-        <FieldInput
-          name="displayName"
-          maxLength={40}
-          defaultValue={displayName}
-          key={`display-${displayName}`}
-          placeholder="How you show up in rooms"
-          aria-invalid={state.error ? true : undefined}
-          aria-describedby={state.error ? "profile-form-error" : undefined}
-        />
-      </Field>
+    <form action={action} className="space-y-5" aria-busy={pending}>
+      <fieldset
+        disabled={pending}
+        className="m-0 min-w-0 space-y-5 border-0 p-0 disabled:opacity-70"
+      >
+        <Field label="Username">
+          <FieldInput
+            name="username"
+            required
+            minLength={3}
+            maxLength={20}
+            pattern="[a-z0-9_]{3,20}"
+            className="font-mono lowercase"
+            defaultValue={username}
+            key={`username-${username}`}
+            aria-invalid={state.error ? true : undefined}
+            aria-describedby={state.error ? "profile-form-error" : undefined}
+          />
+        </Field>
+        <Field label="Display name">
+          <FieldInput
+            name="displayName"
+            maxLength={40}
+            defaultValue={displayName}
+            key={`display-${displayName}`}
+            placeholder="How you show up in rooms"
+            aria-invalid={state.error ? true : undefined}
+            aria-describedby={state.error ? "profile-form-error" : undefined}
+          />
+        </Field>
+      </fieldset>
       <FormError message={state.error} id="profile-form-error" />
       {state.ok && !state.error && (
         <p className="text-sm text-muted-foreground" aria-live="polite">

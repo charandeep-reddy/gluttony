@@ -29,8 +29,8 @@ export function VisitForm({
   defaultPlaceId?: number;
 }) {
   const [mode, setMode] = useState<"existing" | "new">("existing");
-  // Stable initial key — crypto.randomUUID() in useState mismatches SSR vs client.
-  const [dishes, setDishes] = useState<DishRow[]>([{ key: "dish-0" }]);
+  const [dishes, setDishes] = useState<DishRow[]>([]);
+  const [showNote, setShowNote] = useState(false);
   const focusKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -146,9 +146,21 @@ export function VisitForm({
       <Field label="Visit rating">
         <RatingSelect name="rating" defaultValue={0} />
       </Field>
-      <Field label="Visit note">
-        <FieldTextarea name="review" rows={3} placeholder="How was the room, the service…" />
-      </Field>
+
+      {showNote ? (
+        <Field label="Visit note">
+          <FieldTextarea name="review" rows={3} placeholder="How was the room, the service…" />
+        </Field>
+      ) : (
+        <button
+          type="button"
+          className="text-sm font-medium text-primary underline-offset-2 hover:underline"
+          onClick={() => setShowNote(true)}
+        >
+          Add note
+        </button>
+      )}
+
       <Field label="Who can see this">
         <FieldSelect name="visibility" defaultValue="public">
           <option value="public">Public — on your profile</option>
@@ -171,15 +183,19 @@ export function VisitForm({
               setDishes((d) => [...d, { key }]);
             }}
           >
-            Add dish
+            {dishes.length === 0 ? "Add dishes" : "Add dish"}
           </Button>
         </div>
 
-        {dishes.map((dish, i) => (
-          <div key={dish.key} className="space-y-4 border border-border p-4">
-            <div className="flex items-center justify-between">
-              <p className="meta">Dish {i + 1}</p>
-              {dishes.length > 1 && (
+        {dishes.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Optional — save the visit with just a place and rating.
+          </p>
+        ) : (
+          dishes.map((dish, i) => (
+            <div key={dish.key} className="space-y-4 border border-border p-4">
+              <div className="flex items-center justify-between">
+                <p className="meta">Dish {i + 1}</p>
                 <button
                   type="button"
                   className="meta hover:text-destructive"
@@ -187,29 +203,29 @@ export function VisitForm({
                 >
                   Remove
                 </button>
-              )}
-            </div>
-            <Field label="Name">
-              <FieldInput
-                name={`item_${i}_name`}
-                placeholder="What you ordered"
-                data-dish-key={dish.key}
-              />
-            </Field>
-            <div className="grid grid-cols-2 gap-4">
-              <Field label="Price (₹)">
-                <FieldInput name={`item_${i}_price`} type="number" min={0} step={1} />
+              </div>
+              <Field label="Name">
+                <FieldInput
+                  name={`item_${i}_name`}
+                  placeholder="What you ordered"
+                  data-dish-key={dish.key}
+                />
               </Field>
-              <Field label="Rating">
-                <RatingSelect name={`item_${i}_rating`} />
+              <div className="grid grid-cols-2 gap-4">
+                <Field label="Price (₹)">
+                  <FieldInput name={`item_${i}_price`} type="number" min={0} step={1} />
+                </Field>
+                <Field label="Rating">
+                  <RatingSelect name={`item_${i}_rating`} />
+                </Field>
+              </div>
+              <Field label="Note">
+                <FieldTextarea name={`item_${i}_review`} rows={2} />
               </Field>
+              <ImagePicker name={`item_${i}_image`} />
             </div>
-            <Field label="Note">
-              <FieldTextarea name={`item_${i}_review`} rows={2} />
-            </Field>
-            <ImagePicker name={`item_${i}_image`} />
-          </div>
-        ))}
+          ))
+        )}
       </div>
     </SubmitForm>
   );

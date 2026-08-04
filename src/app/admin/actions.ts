@@ -6,6 +6,7 @@ import { and, eq, ne } from "drizzle-orm";
 import { isAdminEmail, requireAdminEmail, requireUser } from "@/lib/auth";
 import { db } from "@/db/client";
 import { cities, items, places, visits } from "@/db/schema";
+import { createPlaceCore, uniquePlaceSlug } from "@/lib/create-place";
 import { itemHref, placeHref, slugify, visitHref } from "@/lib/links";
 import { parseMapsUrl } from "@/lib/maps";
 import { uploadImage } from "@/lib/storage";
@@ -45,32 +46,6 @@ function file(formData: FormData, key: string): File | null {
   const f = formData.get(key);
   if (f instanceof File && f.size > 0) return f;
   return null;
-}
-
-async function uniquePlaceSlug(
-  cityId: number,
-  name: string,
-  excludeId?: number,
-): Promise<string> {
-  const base = slugify(name) || "place";
-  let slug = base;
-  let i = 2;
-  for (;;) {
-    const [existing] = await db
-      .select({ id: places.id })
-      .from(places)
-      .where(
-        and(
-          eq(places.cityId, cityId),
-          eq(places.slug, slug),
-          excludeId != null ? ne(places.id, excludeId) : undefined,
-        ),
-      )
-      .limit(1);
-    if (!existing) return slug;
-    slug = `${base}-${i}`;
-    i += 1;
-  }
 }
 
 async function uniqueCitySlug(name: string, excludeId?: number): Promise<string> {
@@ -120,40 +95,18 @@ export async function createPlace(
   await requireUser();
 
   const cityId = int(formData, "cityId");
-  const name = str(formData, "name");
-  const address = str(formData, "address");
-  const mapsUrl = parseMapsUrl(str(formData, "mapsUrl"));
-
   if (!cityId) return { error: "Pick a city." };
-  if (!name) return { error: "Place name is required." };
-  if (!address) return { error: "Address is required." };
-  if (!mapsUrl) return { error: "Paste a valid Google Maps link." };
 
-  const [city] = await db.select().from(cities).where(eq(cities.id, cityId)).limit(1);
-  if (!city) return { error: "City not found." };
+  const result = await createPlaceCore({
+    cityId,
+    name: str(formData, "name"),
+    address: str(formData, "address"),
+    mapsUrlRaw: str(formData, "mapsUrl"),
+    image: file(formData, "image"),
+  });
 
-  try {
-    const slug = await uniquePlaceSlug(cityId, name);
-    const image = await uploadImage(file(formData, "image"), `places/${slug}`);
-
-    const [place] = await db
-      .insert(places)
-      .values({
-        name,
-        slug,
-        address,
-        cityId,
-        mapsUrl,
-        image,
-      })
-      .returning();
-
-    revalidateCatalog("places", "cities", "home", `city:${cityId}`, `place:${place.id}`);
-    redirect(`/admin?created=place&id=${place.id}`);
-  } catch (e) {
-    unstable_rethrow(e);
-    return { error: e instanceof Error ? e.message : "Failed to create place." };
-  }
+  if (!result.ok) return { error: result.error };
+  redirect(`/admin?created=place&id=${result.place.id}`);
 }
 
 async function resolveVisitVisibility(
@@ -293,22 +246,17 @@ export async function createVisitWithItems(
   try {
     if (mode === "new") {
       const cityId = int(formData, "cityId");
-      const name = str(formData, "placeName");
-      const address = str(formData, "address");
-      const mapsUrl = parseMapsUrl(str(formData, "mapsUrl"));
-
       if (!cityId) return { error: "Pick a city for the new place." };
-      if (!name) return { error: "Place name is required." };
-      if (!address) return { error: "Address is required." };
-      if (!mapsUrl) return { error: "Paste a valid Google Maps link." };
 
-      const slug = await uniquePlaceSlug(cityId, name);
-      const image = await uploadImage(file(formData, "placeImage"), `places/${slug}`);
-      const [place] = await db
-        .insert(places)
-        .values({ name, slug, address, cityId, mapsUrl, image })
-        .returning();
-      placeId = place.id;
+      const created = await createPlaceCore({
+        cityId,
+        name: str(formData, "placeName"),
+        address: str(formData, "address"),
+        mapsUrlRaw: str(formData, "mapsUrl"),
+        image: file(formData, "placeImage"),
+      });
+      if (!created.ok) return { error: created.error };
+      placeId = created.place.id;
     }
 
     if (!placeId) return { error: "Pick or create a place." };

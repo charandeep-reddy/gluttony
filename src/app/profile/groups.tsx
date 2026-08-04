@@ -162,25 +162,37 @@ function CreateGroupForm({
   );
 
   return (
-    <form action={action} className="tile space-y-4 p-4 sm:p-5">
+    <form action={action} className="tile space-y-4 p-4 sm:p-5" aria-busy={pending}>
       <div className="flex items-center justify-between gap-2">
         <p className="meta">New group</p>
-        <Button type="button" variant="ghost" size="icon-sm" onClick={onCancel} aria-label="Cancel">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          onClick={onCancel}
+          disabled={pending}
+          aria-label="Cancel"
+        >
           <X className="size-3.5" />
         </Button>
       </div>
-      <Field label="Name">
-        <FieldInput name="name" required maxLength={40} placeholder="Friday crew" />
-      </Field>
-      <Field label="Members">
-        <UsernamePicker
-          name="members"
-          mode="multi"
-          exclude={[selfUsername]}
-          placeholder="Search username…"
-          disabled={pending}
-        />
-      </Field>
+      <fieldset
+        disabled={pending}
+        className="m-0 min-w-0 space-y-4 border-0 p-0 disabled:opacity-70"
+      >
+        <Field label="Name">
+          <FieldInput name="name" required maxLength={40} placeholder="Friday crew" />
+        </Field>
+        <Field label="Members">
+          <UsernamePicker
+            name="members"
+            mode="multi"
+            exclude={[selfUsername]}
+            placeholder="Search username…"
+            disabled={pending}
+          />
+        </Field>
+      </fieldset>
       <FormError message={state.error} />
       <Button type="submit" disabled={pending}>
         {pending ? "Creating…" : "Create group"}
@@ -210,32 +222,48 @@ function EditGroupForm({
   );
 
   return (
-    <form action={action} className="tile space-y-4 p-4 sm:p-5 ring-2 ring-primary/40">
+    <form
+      action={action}
+      className="tile space-y-4 p-4 sm:p-5 ring-2 ring-primary/40"
+      aria-busy={pending}
+    >
       <input type="hidden" name="groupId" value={group.id} />
       <div className="flex items-center justify-between gap-2">
         <p className="meta">Edit group</p>
-        <Button type="button" variant="ghost" size="icon-sm" onClick={onCancel} aria-label="Cancel">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          onClick={onCancel}
+          disabled={pending}
+          aria-label="Cancel"
+        >
           <X className="size-3.5" />
         </Button>
       </div>
-      <Field label="Name">
-        <FieldInput
-          name="name"
-          required
-          maxLength={40}
-          defaultValue={group.name}
-        />
-      </Field>
-      <Field label="Members">
-        <UsernamePicker
-          name="members"
-          mode="multi"
-          exclude={[selfUsername]}
-          defaultSelected={group.members.map((m) => m.username)}
-          placeholder="Search username…"
-          disabled={pending}
-        />
-      </Field>
+      <fieldset
+        disabled={pending}
+        className="m-0 min-w-0 space-y-4 border-0 p-0 disabled:opacity-70"
+      >
+        <Field label="Name">
+          <FieldInput
+            name="name"
+            required
+            maxLength={40}
+            defaultValue={group.name}
+          />
+        </Field>
+        <Field label="Members">
+          <UsernamePicker
+            name="members"
+            mode="multi"
+            exclude={[selfUsername]}
+            defaultSelected={group.members.map((m) => m.username)}
+            placeholder="Search username…"
+            disabled={pending}
+          />
+        </Field>
+      </fieldset>
       <FormError message={state.error} />
       <Button type="submit" disabled={pending}>
         {pending ? "Saving…" : "Save group"}

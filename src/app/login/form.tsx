@@ -21,9 +21,10 @@ export function LoginForm({ next }: { next: string }) {
             key={m}
             type="button"
             onClick={() => setMode(m)}
+            disabled={pending}
             aria-pressed={mode === m}
             className={cn(
-              "flex-1 rounded-full py-2 text-sm font-semibold transition-colors",
+              "flex-1 rounded-full py-2 text-sm font-semibold transition-colors disabled:opacity-70",
               mode === m
                 ? "bg-primary text-primary-foreground"
                 : "text-muted-foreground hover:text-foreground",
@@ -34,48 +35,53 @@ export function LoginForm({ next }: { next: string }) {
         ))}
       </div>
 
-      <form action={formAction} className="space-y-5" key={mode}>
+      <form action={formAction} className="space-y-5" key={mode} aria-busy={pending}>
         <input type="hidden" name="next" value={next} />
 
-        <Field label="Email">
-          <FieldInput
-            type="email"
-            name="email"
-            required
-            autoComplete="email"
-            placeholder="you@example.com"
-            aria-invalid={state.error ? true : undefined}
-            aria-describedby={state.error ? "login-form-error" : undefined}
-          />
-        </Field>
+        <fieldset
+          disabled={pending}
+          className="m-0 min-w-0 space-y-5 border-0 p-0 disabled:opacity-70"
+        >
+          <Field label="Email">
+            <FieldInput
+              type="email"
+              name="email"
+              required
+              autoComplete="email"
+              placeholder="you@example.com"
+              aria-invalid={state.error ? true : undefined}
+              aria-describedby={state.error ? "login-form-error" : undefined}
+            />
+          </Field>
 
-        <Field label="Password">
-          <FieldInput
-            type="password"
-            name="password"
-            required
-            autoComplete={mode === "login" ? "current-password" : "new-password"}
-            minLength={6}
-            placeholder="••••••••"
-            aria-invalid={state.error ? true : undefined}
-            aria-describedby={state.error ? "login-form-error" : undefined}
-          />
-        </Field>
-
-        {mode === "signup" && (
-          <Field label="Confirm password">
+          <Field label="Password">
             <FieldInput
               type="password"
-              name="confirmPassword"
+              name="password"
               required
-              autoComplete="new-password"
+              autoComplete={mode === "login" ? "current-password" : "new-password"}
               minLength={6}
               placeholder="••••••••"
               aria-invalid={state.error ? true : undefined}
               aria-describedby={state.error ? "login-form-error" : undefined}
             />
           </Field>
-        )}
+
+          {mode === "signup" && (
+            <Field label="Confirm password">
+              <FieldInput
+                type="password"
+                name="confirmPassword"
+                required
+                autoComplete="new-password"
+                minLength={6}
+                placeholder="••••••••"
+                aria-invalid={state.error ? true : undefined}
+                aria-describedby={state.error ? "login-form-error" : undefined}
+              />
+            </Field>
+          )}
+        </fieldset>
 
         <FormError message={state.error} id="login-form-error" />
 

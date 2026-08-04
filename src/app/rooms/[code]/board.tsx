@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import type { RealtimeChannel } from "@supabase/supabase-js";
-import { Copy, Check } from "lucide-react";
+import { Check, Share2, MapPin } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { MediaImage } from "@/components/media-image";
 import { createClient } from "@/lib/supabase/client";
@@ -12,12 +12,14 @@ import {
   closeRoom,
   inviteByUsername,
   inviteGroup,
+  trackRoomClientEvent,
   type RoomActionState,
 } from "../actions";
 import { DeleteRoomButton } from "../delete-room-button";
 import { UsernamePicker } from "@/components/username-picker";
 import { InstallNudge } from "@/components/install-nudge";
 import { logVisitHref, placeHref } from "@/lib/links";
+import { mapsDirectionsHref } from "@/lib/maps";
 import { cn } from "@/lib/utils";
 
 type GroupOpt = {
@@ -41,6 +43,7 @@ type OptionRow = {
   citySlug: string;
   placeSlug: string;
   address: string;
+  mapsUrl: string | null;
   votes: number;
   selected: boolean;
   isWinner: boolean;
@@ -183,6 +186,7 @@ export function RoomBoard({
   const [displayName, setDisplayName] = useState(displayNameHint);
   const [inviteMsg, setInviteMsg] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [shareLabel, setShareLabel] = useState<"Share" | "Copied">("Share");
   const [invitePending, startInvite] = useTransition();
   const [voterKey, setVoterKey] = useState(initialVoterKey ?? "");
 
@@ -510,11 +514,53 @@ export function RoomBoard({
     scheduleFlush();
   };
 
-  const copyLink = async () => {
+  const shareLink = async () => {
     const url = `${window.location.origin}/rooms/${code}`;
-    await navigator.clipboard.writeText(url);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+    const text = `Vote on tonight: ${title}`;
+    const canNativeShare =
+      typeof navigator.share === "function" &&
+      (!navigator.canShare || navigator.canShare({ title, text, url }));
+
+    if (canNativeShare) {
+      try {
+        await navigator.share({ title, text, url });
+        void trackRoomClientEvent("room_share", {
+          roomId,
+          code,
+          method: "native",
+        });
+        return;
+      } catch (err) {
+        // User cancelled share sheet — don't fall through to copy noise.
+        if (err instanceof DOMException && err.name === "AbortError") return;
+      }
+    }
+
+    try {
+      await navigator.clipboard.writeText(url);
+      setShareLabel("Copied");
+      setCopied(true);
+      setTimeout(() => {
+        setShareLabel("Share");
+        setCopied(false);
+      }, 1500);
+      void trackRoomClientEvent("room_share", {
+        roomId,
+        code,
+        method: "copy",
+      });
+    } catch {
+      setInviteMsg("Couldn’t copy the link — copy it from the address bar.");
+    }
+  };
+
+  const openWinnerMaps = () => {
+    if (!winner) return;
+    void trackRoomClientEvent("winner_maps_open", {
+      roomId,
+      code,
+      placeId: winner.placeId,
+    });
   };
 
   const invite = (username: string) => {
@@ -580,9 +626,9 @@ export function RoomBoard({
   return (
     <div className="space-y-8 pt-6">
       <div className="flex flex-wrap items-center gap-2.5">
-        <Button type="button" variant="outline" size="sm" onClick={copyLink}>
-          {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-          {copied ? "Copied" : "Copy link"}
+        <Button type="button" variant="outline" size="sm" onClick={shareLink}>
+          {copied ? <Check className="size-3.5" /> : <Share2 className="size-3.5" />}
+          {shareLabel}
         </Button>
         {isHost && open && (
           <form action={closeRoom}>
@@ -675,13 +721,21 @@ export function RoomBoard({
               </div>
               <span className="chip-live shrink-0">Winner</span>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <Link
-                href={placeHref(winner.citySlug, winner.placeSlug)}
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href={mapsDirectionsHref({
+                  mapsUrl: winner.mapsUrl,
+                  name: winner.placeName,
+                  address: winner.address,
+                })}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={openWinnerMaps}
                 className={cn(buttonVariants({ size: "sm" }))}
               >
-                Open place
-              </Link>
+                <MapPin className="size-3.5" />
+                Open in Maps
+              </a>
               <Link
                 href={
                   isSignedIn
@@ -691,6 +745,15 @@ export function RoomBoard({
                 className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
               >
                 {isSignedIn ? "Save to journal" : "Sign in to log"}
+              </Link>
+              <Link
+                href={placeHref(winner.citySlug, winner.placeSlug)}
+                className={cn(
+                  buttonVariants({ variant: "ghost", size: "sm" }),
+                  "text-muted-foreground",
+                )}
+              >
+                Place page
               </Link>
             </div>
           </div>

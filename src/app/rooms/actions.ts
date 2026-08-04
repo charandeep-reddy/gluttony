@@ -18,12 +18,14 @@ import {
 } from "@/db/schema";
 import {
   getProfile,
+  getUser,
   normalizeUsername,
   requireProfile,
   requireUser,
   resolveVoter,
 } from "@/lib/auth";
-import { trackEvent } from "@/lib/events";
+import { createPlaceCore } from "@/lib/create-place";
+import { trackEvent, type ProductEventName } from "@/lib/events";
 import { listMyGroups } from "@/app/profile/actions";
 
 export type RoomActionState = {
@@ -169,6 +171,16 @@ export async function createRoom(
         )
         .onConflictDoNothing();
     }
+
+    await trackEvent("room_created", {
+      userId: user.id,
+      properties: {
+        roomId: room.id,
+        code: room.code,
+        placeCount: uniquePlaces.length,
+        inviteCount: inviteUserIds.size,
+      },
+    });
 
     redirect(`/rooms/${room.code}`);
   } catch (e) {
@@ -348,10 +360,26 @@ export async function closeRoom(formData: FormData) {
   if (!room || room.hostUserId !== user.id) {
     throw new Error("Only the host can close this room.");
   }
+
+  const roomOptionIds = db
+    .select({ id: pollOptions.id })
+    .from(pollOptions)
+    .where(eq(pollOptions.roomId, room.id));
+  const [voteStats] = await db
+    .select({
+      voterCount: sql<number>`count(distinct ${pollVotes.voterKey})`,
+    })
+    .from(pollVotes)
+    .where(inArray(pollVotes.optionId, roomOptionIds));
+
   await db.update(pollRooms).set({ status: "closed" }).where(eq(pollRooms.id, room.id));
   await trackEvent("room_closed", {
     userId: user.id,
-    properties: { roomId: room.id, code },
+    properties: {
+      roomId: room.id,
+      code,
+      voterCount: Number(voteStats?.voterCount ?? 0),
+    },
   });
   redirect(`/rooms/${code}`);
 }
@@ -459,4 +487,61 @@ export async function searchProfiles(query: string, exclude: string[] = []) {
 
 export async function placesForPicker() {
   return getPlacesForPicker();
+}
+
+export type CreatePlaceInlineState = {
+  error?: string;
+  place?: { id: number; name: string; cityId: number; cityName: string };
+};
+
+export async function createPlaceInline(
+  _prev: CreatePlaceInlineState,
+  formData: FormData,
+): Promise<CreatePlaceInlineState> {
+  await requireUser();
+
+  const cityId = Number(formData.get("cityId"));
+  if (!Number.isInteger(cityId) || cityId <= 0) {
+    return { error: "Pick a city." };
+  }
+
+  const imageFile = formData.get("image");
+  const image =
+    imageFile instanceof File && imageFile.size > 0 ? imageFile : null;
+
+  const result = await createPlaceCore({
+    cityId,
+    name: String(formData.get("name") ?? ""),
+    address: String(formData.get("address") ?? ""),
+    mapsUrlRaw: String(formData.get("mapsUrl") ?? ""),
+    image,
+  });
+
+  if (!result.ok) return { error: result.error };
+
+  return {
+    place: {
+      id: result.place.id,
+      name: result.place.name,
+      cityId: result.place.cityId,
+      cityName: result.cityName,
+    },
+  };
+}
+
+const CLIENT_ROOM_EVENTS = new Set<ProductEventName>([
+  "room_share",
+  "winner_maps_open",
+]);
+
+export async function trackRoomClientEvent(
+  name: ProductEventName,
+  properties?: Record<string, unknown>,
+) {
+  if (!CLIENT_ROOM_EVENTS.has(name)) return;
+  const user = await getUser();
+  await trackEvent(name, {
+    userId: user?.id ?? null,
+    properties,
+  });
 }

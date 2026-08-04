@@ -170,6 +170,7 @@ async function RoomBoardSection({
         citySlug: o.city.slug,
         placeSlug: o.place.slug,
         address: o.place.address,
+        mapsUrl: o.place.mapsUrl,
         votes: Number(o.votes),
         selected: mySelected.has(o.option.id),
         isWinner: winnerId === o.option.id,

@@ -1,3 +1,6 @@
+import { asc } from "drizzle-orm";
+import { db } from "@/db/client";
+import { cities } from "@/db/schema";
 import { requireProfile } from "@/lib/auth";
 import { listMyGroups, placesForPicker } from "../actions";
 import { NewRoomForm } from "./form";
@@ -6,9 +9,10 @@ import { PathCrumbs } from "@/components/path-crumbs";
 export const metadata = { title: "New room — Gluttony" };
 
 export default async function NewRoomPage() {
-  const [{ user, profile }, placeRows] = await Promise.all([
+  const [{ user, profile }, placeRows, cityRows] = await Promise.all([
     requireProfile(),
     placesForPicker(),
+    db.select({ id: cities.id, name: cities.name }).from(cities).orderBy(asc(cities.name)),
   ]);
   const groups = await listMyGroups(user.id);
 
@@ -23,11 +27,13 @@ export default async function NewRoomPage() {
         />
         <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">New room</h1>
         <p className="lede mt-3 max-w-md">
-          Name the night, pick at least two places from the journal, invite usernames or groups.
+          Name the night, pick at least two places, invite usernames or groups. Add a
+          place here if it’s not in the journal yet.
         </p>
       </header>
       <NewRoomForm
         selfUsername={profile.username}
+        cities={cityRows}
         groups={groups.map((g) => ({
           id: g.id,
           name: g.name,

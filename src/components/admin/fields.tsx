@@ -15,7 +15,7 @@ const selectClass =
   "w-full appearance-none rounded-xl border border-border bg-card py-2.5 pl-3.5 pr-11 text-base outline-none transition-colors focus:border-primary/50 focus:ring-2 focus:ring-primary/20 disabled:opacity-50 aria-invalid:border-destructive/50 aria-invalid:ring-2 aria-invalid:ring-destructive/20";
 
 const areaClass =
-  "w-full resize-y rounded-xl border border-border bg-card px-3.5 py-2.5 text-base leading-7 outline-none transition-colors placeholder:text-muted-foreground focus:border-primary/50 focus:ring-2 focus:ring-primary/20 aria-invalid:border-destructive/50 aria-invalid:ring-2 aria-invalid:ring-destructive/20";
+  "w-full resize-y rounded-xl border border-border bg-card px-3.5 py-2.5 text-base leading-7 outline-none transition-colors placeholder:text-muted-foreground focus:border-primary/50 focus:ring-2 focus:ring-primary/20 disabled:opacity-50 aria-invalid:border-destructive/50 aria-invalid:ring-2 aria-invalid:ring-destructive/20";
 
 function errorIdFor(label: string) {
   return `field-error-${label.replace(/\W+/g, "-").toLowerCase()}`;

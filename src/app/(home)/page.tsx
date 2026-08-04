@@ -110,18 +110,19 @@ async function SignedInHome({ userId, username }: { userId: string; username: st
         />
         <p className="meta mb-3 relative">Your journal</p>
         <h1 className="relative max-w-[18ch] font-heading text-[2.4rem] font-bold leading-[1.05] tracking-[-0.03em] sm:text-5xl">
-          Log tonight. Decide together.
+          Decide together. Log if you want.
         </h1>
         <p className="lede relative mt-4 max-w-md">
-          Save what you ate — then spin or open a room when the crew can’t choose.
+          Open a room or spin when nobody can choose — save the meal after, not before.
         </p>
         <div className="relative mt-7 flex flex-wrap gap-2 sm:gap-2.5">
           <Link
-            href="/admin/visit/new"
+            href="/rooms"
+            prefetch
             className={cn(buttonVariants({ size: "sm" }), "sm:h-11 sm:gap-2 sm:px-5")}
           >
-            <Plus className="size-4" />
-            Log a visit
+            <Users className="size-4" />
+            Start a room
           </Link>
           <Link
             href="/pick"
@@ -132,12 +133,11 @@ async function SignedInHome({ userId, username }: { userId: string; username: st
             Pick tonight
           </Link>
           <Link
-            href="/rooms"
-            prefetch
+            href="/admin/visit/new"
             className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "sm:h-11 sm:gap-2 sm:px-5")}
           >
-            <Users className="size-4" />
-            Start a room
+            <Plus className="size-4" />
+            Log a visit
           </Link>
         </div>
         <p className="relative mt-4 text-sm text-muted-foreground">

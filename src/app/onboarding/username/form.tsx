@@ -11,25 +11,30 @@ export function UsernameForm() {
   const [state, action, pending] = useActionState(claimUsername, initial);
 
   return (
-    <form action={action} className="space-y-5">
-      <Field label="Username">
-        <FieldInput
-          name="username"
-          required
-          minLength={3}
-          maxLength={20}
-          pattern="[a-z0-9_]{3,20}"
-          className="font-mono lowercase"
-          placeholder="hungry_charan"
-        />
-      </Field>
-      <Field label="Display name">
-        <FieldInput
-          name="displayName"
-          maxLength={40}
-          placeholder="How you show up in rooms"
-        />
-      </Field>
+    <form action={action} className="space-y-5" aria-busy={pending}>
+      <fieldset
+        disabled={pending}
+        className="m-0 min-w-0 space-y-5 border-0 p-0 disabled:opacity-70"
+      >
+        <Field label="Username">
+          <FieldInput
+            name="username"
+            required
+            minLength={3}
+            maxLength={20}
+            pattern="[a-z0-9_]{3,20}"
+            className="font-mono lowercase"
+            placeholder="hungry_charan"
+          />
+        </Field>
+        <Field label="Display name">
+          <FieldInput
+            name="displayName"
+            maxLength={40}
+            placeholder="How you show up in rooms"
+          />
+        </Field>
+      </fieldset>
       <FormError message={state.error} id="username-form-error" />
       <Button type="submit" disabled={pending} className="w-full">
         {pending ? "Saving…" : "Continue"}
