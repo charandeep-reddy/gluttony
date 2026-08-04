@@ -20,6 +20,7 @@ import { DeleteRoomButton } from "../delete-room-button";
 import { UsernamePicker } from "@/components/username-picker";
 import { InstallNudge } from "@/components/install-nudge";
 import { ProfileLinkHint } from "@/components/profile-link-hint";
+import { APP_RESUME_EVENT } from "@/lib/app-resume";
 import { logVisitHref, placeHref } from "@/lib/links";
 import { mapsDirectionsHref } from "@/lib/maps";
 import { cn } from "@/lib/utils";
@@ -198,6 +199,7 @@ export function RoomBoard({
   const [shareLabel, setShareLabel] = useState<"Share" | "Copied">("Share");
   const [invitePending, startInvite] = useTransition();
   const [voterKey, setVoterKey] = useState(initialVoterKey ?? "");
+  const [realtimeKey, setRealtimeKey] = useState(0);
 
   const voterKeyRef = useRef(voterKey);
   const optionIdsRef = useRef(new Set(initialOptions.map((o) => o.optionId)));
@@ -247,6 +249,12 @@ export function RoomBoard({
   useEffect(() => {
     setMemberList(members);
   }, [members]);
+
+  useEffect(() => {
+    const onResume = () => setRealtimeKey((k) => k + 1);
+    window.addEventListener(APP_RESUME_EVENT, onResume);
+    return () => window.removeEventListener(APP_RESUME_EVENT, onResume);
+  }, []);
 
   useEffect(() => {
     const supabase = createClient();
@@ -354,7 +362,7 @@ export function RoomBoard({
       channelRef.current = null;
       void supabase.removeChannel(channel);
     };
-  }, [code]);
+  }, [code, realtimeKey]);
 
   useEffect(() => {
     return () => {

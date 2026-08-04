@@ -4,6 +4,7 @@ import { SiteShell } from "@/components/site-shell";
 import { ThemeSync, themeInitScript } from "@/components/theme-sync";
 import { SerwistProvider } from "@/components/serwist-provider";
 import { AuthSessionRecovery } from "@/components/auth-session-recovery";
+import { AppResumeRecovery } from "@/components/app-resume-recovery";
 import { cn } from "@/lib/utils";
 import "./globals.css";
 
@@ -73,6 +74,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className="flex min-h-full flex-col">
         <SerwistProvider>
           <AuthSessionRecovery />
+          <AppResumeRecovery />
           <ThemeSync />
           <SiteShell>{children}</SiteShell>
         </SerwistProvider>
