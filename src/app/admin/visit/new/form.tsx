@@ -129,8 +129,6 @@ export function VisitForm({
         </div>
       )}
 
-      <div className="rule pt-2" />
-
       <Field label="Visit date">
         <FieldInput
           name="date"

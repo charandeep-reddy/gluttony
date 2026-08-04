@@ -96,8 +96,6 @@
   --sidebar-border: #c9c3b8;
   --sidebar-ring: #d92f1f;
   --glow-primary: 0 0 36px rgb(217 47 31 / 0.14);
-  --mesh-a: rgb(217 47 31 / 0.07);
-  --mesh-b: rgb(15 118 110 / 0.05);
 }
 
 /* Dark (.dark): warm ink + chili accent */
@@ -140,8 +138,6 @@
   --sidebar-border: #35302b;
   --sidebar-ring: #ff4b3a;
   --glow-primary: 0 0 40px rgb(255 75 58 / 0.18);
-  --mesh-a: rgb(255 75 58 / 0.08);
-  --mesh-b: rgb(46 196 182 / 0.05);
 }
 
 @layer base {
@@ -156,9 +152,6 @@
 
   body {
     @apply bg-background text-foreground antialiased;
-    background-image:
-      radial-gradient(ellipse 80% 50% at 10% -10%, var(--mesh-a), transparent 55%),
-      radial-gradient(ellipse 60% 40% at 95% 5%, var(--mesh-b), transparent 50%);
   }
 
   ::selection {
