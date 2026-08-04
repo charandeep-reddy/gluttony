@@ -18,11 +18,12 @@ function highlightExcerpt(text: string | null, term: string) {
 }
 
 const typeLabel = {
+  people: "People",
   city: "City",
   place: "Place",
   visit: "Visit",
   dish: "Dish",
-};
+} as const;
 
 export function SearchResults({
   term,
@@ -42,7 +43,7 @@ export function SearchResults({
       <EmptyState
         className="mt-8 py-10 sm:mt-10 sm:py-14"
         title="Start typing"
-        description="Look up dishes, places, cities, or words from your reviews."
+        description="Look up people, dishes, places, cities, or words from reviews."
       />
     );
   }
@@ -73,7 +74,7 @@ export function SearchResults({
           <section key={type}>
             <div className="section-head mb-3">
               <h2 className="text-lg font-semibold tracking-tight sm:text-xl">
-                {typeLabel[type]}s
+                {type === "people" ? "People" : `${typeLabel[type]}s`}
               </h2>
               <span className="chip shrink-0">{items.length}</span>
             </div>
@@ -89,7 +90,9 @@ export function SearchResults({
                         <p className="line-clamp-2 min-w-0 font-heading text-base font-semibold leading-snug sm:line-clamp-1 sm:text-lg">
                           {r.label}
                         </p>
-                        <Rating value={r.rating ?? 0} size="compact" className="mt-0.5" />
+                        {r.type !== "people" && (
+                          <Rating value={r.rating ?? 0} size="compact" className="mt-0.5" />
+                        )}
                       </div>
                       <p className="meta mt-1 truncate">
                         {r.subtitle}

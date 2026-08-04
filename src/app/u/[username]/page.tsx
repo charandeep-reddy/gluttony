@@ -10,13 +10,14 @@ import {
   getProfileVisits,
   isFollowing,
 } from "@/db/social";
-import { profileHref, visitHref } from "@/lib/links";
+import { profileHref, profileFollowersHref, profileFollowingHref, visitHref } from "@/lib/links";
 import { Rating } from "@/components/rating";
 import { EmptyState } from "@/components/empty-state";
 import { PathCrumbs } from "@/components/path-crumbs";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { FollowButton } from "../follow-button";
+import { CopyProfileLink } from "../copy-profile-link";
 
 type PageProps = { params: Promise<{ username: string }> };
 
@@ -57,6 +58,13 @@ export default async function PublicProfilePage({ params }: PageProps) {
     }),
   ]);
 
+  const empty = emptyVisitsCopy({
+    isOwner,
+    viewerFollows,
+    canFollow: !!viewerProfile && !isOwner,
+    username: profile.username,
+  });
+
   return (
     <main className="shell max-w-3xl">
       <header className="mb-8">
@@ -74,9 +82,24 @@ export default async function PublicProfilePage({ params }: PageProps) {
             </h1>
             <p className="mt-2 text-muted-foreground">@{profile.username}</p>
             <div className="mt-4 flex flex-wrap gap-2">
-              <span className="chip">{publicCount} public</span>
-              <span className="chip">{followers} followers</span>
-              <span className="chip">{following} following</span>
+              <span
+                className="chip"
+                title="Visits marked public — anyone can open them"
+              >
+                {publicCount} public visit{publicCount === 1 ? "" : "s"}
+              </span>
+              <Link
+                href={profileFollowersHref(profile.username)}
+                className="chip transition-colors hover:bg-accent hover:text-accent-foreground"
+              >
+                {followers} follower{followers === 1 ? "" : "s"}
+              </Link>
+              <Link
+                href={profileFollowingHref(profile.username)}
+                className="chip transition-colors hover:bg-accent hover:text-accent-foreground"
+              >
+                {following} following
+              </Link>
               {profile.isPro && <span className="chip-accent">Pro</span>}
             </div>
           </div>
@@ -102,32 +125,32 @@ export default async function PublicProfilePage({ params }: PageProps) {
                 Sign in to follow
               </Link>
             )}
+            <CopyProfileLink username={profile.username} />
           </div>
         </div>
         <p className="lede mt-4 max-w-md">
-          Short notes from tables they trust. Follow their palate — not a feed.
+          {isOwner
+            ? "Your public journal. Share the link so people can follow your palate."
+            : viewerFollows
+              ? "You’re following this palate — public and circle notes show below."
+              : "Short notes from tables they trust. Follow to unlock circle visits."}
         </p>
       </header>
 
       <section>
         <div className="section-head">
           <h2 className="text-2xl sm:text-3xl">Visits</h2>
-          <span className="chip">{visibleCount}</span>
+          <span className="chip" title="Visits you can see on this profile">
+            {visibleCount} visible
+          </span>
         </div>
 
         {visits.length === 0 ? (
           <EmptyState
-            title={isOwner ? "No visits yet" : "Nothing visible here"}
-            description={
-              isOwner
-                ? "Log a meal after you leave the table."
-                : "This journal is private or empty."
-            }
-            action={
-              isOwner
-                ? { href: "/admin/visit/new", label: "Log a visit" }
-                : undefined
-            }
+            title={empty.title}
+            description={empty.description}
+            action={empty.action}
+            secondaryAction={empty.secondaryAction}
           />
         ) : (
           <ul className="space-y-3">
@@ -177,4 +200,53 @@ export default async function PublicProfilePage({ params }: PageProps) {
       )}
     </main>
   );
+}
+
+function emptyVisitsCopy(args: {
+  isOwner: boolean;
+  viewerFollows: boolean;
+  canFollow: boolean;
+  username: string;
+}) {
+  const { isOwner, viewerFollows, canFollow, username } = args;
+
+  if (isOwner) {
+    return {
+      title: "No visits yet",
+      description: "Log a meal after you leave the table — then share your profile link.",
+      action: { href: "/admin/visit/new", label: "Log a visit" },
+      secondaryAction: undefined as { href: string; label: string } | undefined,
+    };
+  }
+
+  if (viewerFollows) {
+    return {
+      title: "Nothing shared yet",
+      description:
+        "You’re following them, but there’s no public or circle visit to show. Try another palate.",
+      action: { href: "/search", label: "Search people" },
+      secondaryAction: undefined as { href: string; label: string } | undefined,
+    };
+  }
+
+  if (canFollow) {
+    return {
+      title: "Nothing visible here",
+      description:
+        "No public visits yet — follow their taste in case they share circle notes, or find someone else.",
+      action: { href: "/search", label: "Search people" },
+      secondaryAction: undefined as { href: string; label: string } | undefined,
+    };
+  }
+
+  return {
+    title: "Nothing visible here",
+    description:
+      "This journal has no public visits. Sign in to follow, or search for another palate.",
+    action: {
+      href: `/login?next=${encodeURIComponent(profileHref(username))}`,
+      label: "Sign in to follow",
+    },
+    secondaryAction: { href: "/search", label: "Search people" },
+  };
 }

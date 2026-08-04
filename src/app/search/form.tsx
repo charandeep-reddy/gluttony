@@ -139,7 +139,7 @@ export function SearchClient({
             autoComplete="off"
             autoCorrect="off"
             spellCheck={false}
-            placeholder="Places, dishes, cities…"
+            placeholder="People, places, dishes…"
             value={local}
             onChange={(e) => {
               const next = e.target.value;

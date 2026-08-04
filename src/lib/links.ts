@@ -27,6 +27,14 @@ export function profileHref(username: string): string {
   return `/u/${username.toLowerCase()}`;
 }
 
+export function profileFollowersHref(username: string): string {
+  return `${profileHref(username)}/followers`;
+}
+
+export function profileFollowingHref(username: string): string {
+  return `${profileHref(username)}/following`;
+}
+
 export function logVisitHref(opts?: { placeId?: number }): string {
   if (opts?.placeId) return `/admin/visit/new?placeId=${opts.placeId}`;
   return "/admin/visit/new";

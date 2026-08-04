@@ -1,11 +1,11 @@
 import { unstable_cache } from "next/cache";
-import { desc, eq, or, sql } from "drizzle-orm";
+import { asc, desc, eq, or, sql } from "drizzle-orm";
 import { db } from "@/db/client";
-import { cities, items, places, visits } from "@/db/schema";
-import { itemHref, placeHref, visitHref } from "@/lib/links";
+import { cities, items, places, profiles, visits } from "@/db/schema";
+import { itemHref, placeHref, profileHref, visitHref } from "@/lib/links";
 
 export interface SearchResult {
-  type: "city" | "place" | "visit" | "dish";
+  type: "city" | "place" | "visit" | "dish" | "people";
   label: string;
   href: string;
   subtitle: string;
@@ -28,8 +28,10 @@ function excerpt(text: string | null, term: string): string | null {
 
 async function searchUncached(q: string, ratingFloor: number): Promise<SearchResult[]> {
   const ilike = `%${q}%`;
+  const peopleQ = q.replace(/^@+/, "").trim();
+  const peopleIlike = peopleQ ? `%${peopleQ}%` : ilike;
 
-  const [cityRows, placeRows, visitRows, dishRows] = await Promise.all([
+  const [cityRows, placeRows, visitRows, dishRows, peopleRows] = await Promise.all([
     db
       .select({
         name: cities.name,
@@ -105,9 +107,45 @@ async function searchUncached(q: string, ratingFloor: number): Promise<SearchRes
       )
       .orderBy(desc(items.rating))
       .limit(8),
+
+    peopleQ
+      ? db
+          .select({
+            username: profiles.username,
+            displayName: profiles.displayName,
+            score: sql<number>`
+              CASE
+                WHEN ${profiles.username} ILIKE ${peopleQ} THEN 10
+                WHEN ${profiles.username} ILIKE ${peopleIlike} THEN 8
+                WHEN ${profiles.displayName} ILIKE ${peopleQ} THEN 6
+                ELSE 4
+              END as score`,
+          })
+          .from(profiles)
+          .where(
+            or(
+              sql`${profiles.username} ILIKE ${peopleIlike}`,
+              sql`${profiles.displayName} ILIKE ${peopleIlike}`,
+            ),
+          )
+          .orderBy(sql`score DESC`, asc(profiles.username))
+          .limit(8)
+      : Promise.resolve([]),
   ]);
 
   const results: SearchResult[] = [];
+
+  for (const row of peopleRows) {
+    results.push({
+      type: "people",
+      label: row.displayName,
+      href: profileHref(row.username),
+      subtitle: `@${row.username}`,
+      rating: null,
+      price: null,
+      matchExcerpt: null,
+    });
+  }
 
   for (const row of cityRows) {
     results.push({
@@ -158,7 +196,7 @@ async function searchUncached(q: string, ratingFloor: number): Promise<SearchRes
   }
 
   results.sort((a, b) => {
-    const order = { city: 3, place: 1, dish: 0, visit: 2 };
+    const order = { people: 4, city: 3, place: 1, dish: 0, visit: 2 };
     return order[a.type] - order[b.type];
   });
 

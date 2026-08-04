@@ -39,6 +39,36 @@ export const getFollowingCount = cache(async (userId: string) => {
   return Number(row?.n ?? 0);
 });
 
+export const getFollowers = cache(async (userId: string, limit = 100) => {
+  return db
+    .select({
+      username: profiles.username,
+      displayName: profiles.displayName,
+      isPro: profiles.isPro,
+      followedAt: follows.createdAt,
+    })
+    .from(follows)
+    .innerJoin(profiles, eq(follows.followerUserId, profiles.userId))
+    .where(eq(follows.followingUserId, userId))
+    .orderBy(desc(follows.createdAt))
+    .limit(limit);
+});
+
+export const getFollowing = cache(async (userId: string, limit = 100) => {
+  return db
+    .select({
+      username: profiles.username,
+      displayName: profiles.displayName,
+      isPro: profiles.isPro,
+      followedAt: follows.createdAt,
+    })
+    .from(follows)
+    .innerJoin(profiles, eq(follows.followingUserId, profiles.userId))
+    .where(eq(follows.followerUserId, userId))
+    .orderBy(desc(follows.createdAt))
+    .limit(limit);
+});
+
 export const isFollowing = cache(async (followerUserId: string, followingUserId: string) => {
   const [row] = await db
     .select({ id: follows.id })

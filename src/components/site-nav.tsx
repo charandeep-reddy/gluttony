@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Search, MapPin, Dices, Users, LayoutGrid, UserRound } from "lucide-react";
+import { profileHref } from "@/lib/links";
 import { cn } from "@/lib/utils";
 
 const DESKTOP_NAV = [
@@ -46,18 +47,27 @@ export function DesktopNav() {
   );
 }
 
-export function ProfileNavLink({ className }: { className?: string }) {
+export function ProfileNavLink({
+  username,
+  className,
+}: {
+  username?: string | null;
+  className?: string;
+}) {
   const pathname = usePathname();
-  const active = isActive(pathname, "/profile");
+  const href = username
+    ? profileHref(username)
+    : "/login?next=/onboarding/username";
+  const active = username ? isActive(pathname, profileHref(username)) : false;
 
   return (
     <Link
-      href="/profile"
+      href={href}
       className={cn(
         className,
         active && "bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary",
       )}
-      aria-label="Profile"
+      aria-label={username ? `Your journal @${username}` : "Sign in"}
     >
       <UserRound className="size-4" />
     </Link>

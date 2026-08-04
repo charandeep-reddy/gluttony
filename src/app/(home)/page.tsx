@@ -175,8 +175,9 @@ async function SignedInHome({ userId, username }: { userId: string; username: st
         {feed.length === 0 ? (
           <EmptyState
             title="Follow a palate"
-            description="Open someone’s profile from a room and tap Follow taste — their notes show up here."
-            action={{ href: "/rooms", label: "Open rooms" }}
+            description="Search for someone by username, or open a profile you already know — their notes show up here."
+            action={{ href: "/search", label: "Search people" }}
+            secondaryAction={{ href: "/rooms", label: "Open rooms" }}
           />
         ) : (
           <ul className="space-y-3">
@@ -186,31 +187,48 @@ async function SignedInHome({ userId, username }: { userId: string; username: st
                 day: "numeric",
                 month: "short",
               });
+              const visitUrl = visitHref(city.slug, place.slug, visit.id);
               return (
                 <li key={`${visit.id}-${visit.userId}`}>
-                  <Link
-                    href={visitHref(city.slug, place.slug, visit.id)}
-                    className="tile tile-lift flex items-center justify-between gap-3 p-4"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate font-heading text-lg font-semibold">{place.name}</p>
+                  <article className="tile tile-lift flex items-center justify-between gap-3 p-4">
+                    <div className="min-w-0 flex-1">
+                      <Link
+                        href={visitUrl}
+                        className="truncate font-heading text-lg font-semibold hover:text-primary"
+                      >
+                        {place.name}
+                      </Link>
                       <p className="meta mt-1 truncate">
                         {author ? (
                           <>
-                            @{author.username} · {city.name} · {dateLabel}
+                            <Link
+                              href={profileHref(author.username)}
+                              className="hover:text-foreground hover:underline"
+                            >
+                              @{author.username}
+                            </Link>
+                            {" · "}
                           </>
-                        ) : (
-                          <>
-                            {city.name} · {dateLabel}
-                          </>
-                        )}
+                        ) : null}
+                        <Link href={visitUrl} className="hover:text-foreground">
+                          {city.name} · {dateLabel}
+                        </Link>
                       </p>
                       {visit.review && (
-                        <p className="mt-2 line-clamp-2 text-sm text-foreground/80">{visit.review}</p>
+                        <Link
+                          href={visitUrl}
+                          className="mt-2 line-clamp-2 block text-sm text-foreground/80 hover:text-foreground"
+                        >
+                          {visit.review}
+                        </Link>
                       )}
                     </div>
-                    {visit.rating > 0 && <Rating value={visit.rating} size="compact" />}
-                  </Link>
+                    {visit.rating > 0 && (
+                      <Link href={visitUrl} className="shrink-0" aria-label="Open visit">
+                        <Rating value={visit.rating} size="compact" />
+                      </Link>
+                    )}
+                  </article>
                 </li>
               );
             })}

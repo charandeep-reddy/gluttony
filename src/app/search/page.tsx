@@ -16,7 +16,7 @@ export default async function SearchPage({
   return (
     <main className="shell">
       <header className="mb-4 sm:mb-6">
-        <p className="meta mb-2">Find anything</p>
+        <p className="meta mb-2">Find palates & places</p>
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Search</h1>
       </header>
 

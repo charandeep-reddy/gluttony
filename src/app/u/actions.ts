@@ -43,6 +43,9 @@ export async function followUser(
   });
 
   revalidatePath(profileHref(target.username));
+  revalidatePath(profileHref(profile.username));
+  revalidatePath(`${profileHref(target.username)}/followers`);
+  revalidatePath(`${profileHref(profile.username)}/following`);
   revalidatePath("/");
   return { ok: true, following: true };
 }
@@ -51,7 +54,7 @@ export async function unfollowUser(
   _prev: FollowActionState,
   formData: FormData,
 ): Promise<FollowActionState> {
-  const { user } = await requireProfile();
+  const { user, profile } = await requireProfile();
   const username = String(formData.get("username") ?? "")
     .trim()
     .toLowerCase();
@@ -76,6 +79,9 @@ export async function unfollowUser(
   });
 
   revalidatePath(profileHref(target.username));
+  revalidatePath(profileHref(profile.username));
+  revalidatePath(`${profileHref(target.username)}/followers`);
+  revalidatePath(`${profileHref(profile.username)}/following`);
   revalidatePath("/");
   return { ok: true, following: false };
 }

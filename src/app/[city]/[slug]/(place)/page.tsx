@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { notFound } from "next/navigation";
 import { getCityBySlug, getPlaceByCityIdSlug, getPlaceRating, getVisitsByPlace } from "@/db/queries";
-import { placeItemsHref, visitHref, logVisitHref } from "@/lib/links";
+import { placeItemsHref, visitHref, logVisitHref, profileHref } from "@/lib/links";
 import { canEdit, getUser } from "@/lib/auth";
 import { getProfilesByUserIds } from "@/db/social";
 import { MediaImage, MediaFallback } from "@/components/media-image";
@@ -144,35 +144,52 @@ export default async function PlacePage({ params }: PageProps) {
             {placeVisits.map((visit) => {
               const author = visit.userId ? authors.get(visit.userId) : null;
               return (
-              <li key={visit.id}>
-                <Link
-                  href={visitHref(city.slug, place.slug, visit.id)}
-                  className="tile tile-lift flex items-start justify-between gap-3 p-3.5 sm:gap-4 sm:p-5"
-                >
-                  <div className="min-w-0">
-                    <p className="font-mono text-sm tabular-nums text-foreground sm:text-base">
-                      {visit.date.toLocaleDateString("en-IN", {
-                        day: "numeric",
-                        month: "long",
-                        year: "numeric",
-                      })}
-                    </p>
-                    {author && (
-                      <p className="meta mt-1">
-                        @{author}
-                        {visit.visibility !== "public" ? ` · ${visit.visibility}` : ""}
-                      </p>
-                    )}
-                    {visit.review && (
-                      <p className="mt-2 line-clamp-2 text-sm leading-6 text-muted-foreground">
-                        {visit.review}
-                      </p>
-                    )}
-                  </div>
-                  <Rating value={visit.rating} size="compact" className="mt-0.5" />
-                </Link>
-              </li>
-            );
+                <li key={visit.id}>
+                  <article className="tile tile-lift flex items-start justify-between gap-3 p-3.5 sm:gap-4 sm:p-5">
+                    <div className="min-w-0 flex-1">
+                      <Link
+                        href={visitHref(city.slug, place.slug, visit.id)}
+                        className="font-mono text-sm tabular-nums text-foreground hover:text-primary sm:text-base"
+                      >
+                        {visit.date.toLocaleDateString("en-IN", {
+                          day: "numeric",
+                          month: "long",
+                          year: "numeric",
+                        })}
+                      </Link>
+                      {(author || visit.visibility !== "public") && (
+                        <p className="meta mt-1">
+                          {author && (
+                            <Link
+                              href={profileHref(author)}
+                              className="hover:text-foreground hover:underline"
+                            >
+                              @{author}
+                            </Link>
+                          )}
+                          {author && visit.visibility !== "public" ? " · " : null}
+                          {visit.visibility !== "public" ? visit.visibility : null}
+                        </p>
+                      )}
+                      {visit.review && (
+                        <Link
+                          href={visitHref(city.slug, place.slug, visit.id)}
+                          className="mt-2 line-clamp-2 block text-sm leading-6 text-muted-foreground hover:text-foreground"
+                        >
+                          {visit.review}
+                        </Link>
+                      )}
+                    </div>
+                    <Link
+                      href={visitHref(city.slug, place.slug, visit.id)}
+                      className="mt-0.5 shrink-0"
+                      aria-label="Open visit"
+                    >
+                      <Rating value={visit.rating} size="compact" />
+                    </Link>
+                  </article>
+                </li>
+              );
             })}
           </ul>
         )}
