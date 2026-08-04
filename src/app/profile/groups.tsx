@@ -52,14 +52,9 @@ export function GroupsSection({
   };
 
   return (
-    <section className="space-y-5">
+    <section id="groups" className="scroll-mt-24 space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">Groups</h2>
-          <p className="lede mt-2 max-w-md">
-            Save crews so you can invite everyone to a room in one tap.
-          </p>
-        </div>
+        <h3 className="text-xl font-semibold tracking-tight sm:text-2xl">Groups</h3>
         {!creating && editingId === null && (
           <Button type="button" variant="outline" size="sm" onClick={() => setCreating(true)}>
             Add group

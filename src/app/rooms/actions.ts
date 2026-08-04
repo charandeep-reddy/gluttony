@@ -311,7 +311,7 @@ export async function inviteCloseFriends(
 
   const friendIds = (await getCloseFriendIds(user.id)).filter((id) => id !== user.id);
   if (friendIds.length === 0) {
-    return { error: "No close friends to invite. Add some on your profile." };
+    return { error: "No close friends to invite. Add some in Settings." };
   }
 
   await db

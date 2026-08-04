@@ -1,5 +1,6 @@
 import { BrandMark } from "@/components/brand-mark";
-import { DesktopNav, ProfileNavLink } from "@/components/site-nav";
+import { DesktopNav } from "@/components/site-nav";
+import { ProfileNavMenu } from "@/components/profile-nav-menu";
 import { AnimatedThemeToggler } from "@/components/ui/animated-theme-toggler";
 import { getProfile, getUser } from "@/lib/auth";
 
@@ -17,7 +18,7 @@ export async function SiteHeader() {
         <div className="flex shrink-0 items-center gap-1">
           <DesktopNav />
           <AnimatedThemeToggler className={togglerClass} duration={450} />
-          <ProfileNavLink username={profile?.username} className={togglerClass} />
+          <ProfileNavMenu username={profile?.username} className={togglerClass} />
         </div>
       </div>
     </header>

@@ -29,7 +29,7 @@ export function DeleteAccountSection({ username }: { username: string }) {
   };
 
   return (
-    <section className="space-y-5">
+    <section id="danger-zone" className="scroll-mt-24 space-y-5">
       <div>
         <h2 className="text-2xl font-semibold tracking-tight text-destructive sm:text-3xl">
           Danger zone

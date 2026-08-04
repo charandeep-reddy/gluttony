@@ -252,7 +252,8 @@ export function NewRoomForm({
           {closeFriendsCount === 0 ? (
             <ProfileLinkHint
               message="No close friends yet."
-              linkText="Add them on your profile"
+              linkText="Add them in Settings"
+              href="/profile#close-friends"
             />
           ) : (
             <SelectableTile
@@ -270,7 +271,8 @@ export function NewRoomForm({
           {groups.length === 0 ? (
             <ProfileLinkHint
               message="No groups yet."
-              linkText="Create one on your profile"
+              linkText="Create one in Settings"
+              href="/profile#groups"
             />
           ) : (
             <ul className="grid gap-2 sm:grid-cols-2">

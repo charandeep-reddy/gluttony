@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getProfile, requireUser } from "@/lib/auth";
+import { profileHref } from "@/lib/links";
 import { listMyRooms } from "../actions";
 import { DeleteRoomButton } from "../delete-room-button";
 import { EmptyState } from "@/components/empty-state";
@@ -22,7 +23,7 @@ export default async function RoomsPage() {
       <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="meta mb-2">
-            <Link href="/profile" className="hover:text-primary">
+            <Link href={profileHref(profile.username)} className="hover:text-primary">
               @{profile.username}
             </Link>
           </p>

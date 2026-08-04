@@ -28,10 +28,10 @@ export function VisibilityField({
         <p className="text-sm text-muted-foreground">
           Manage who&apos;s on the list in{" "}
           <a
-            href="/profile"
+            href="/profile#close-friends"
             className="font-medium text-primary underline-offset-2 hover:underline"
           >
-            Profile → Close friends
+            Settings → Close friends
           </a>
           .
         </p>

@@ -89,16 +89,8 @@ export function CloseFriendsSection({
   };
 
   return (
-    <section className="space-y-5">
-      <div>
-        <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-          Close friends
-        </h2>
-        <p className="lede mt-2 max-w-md">
-          Only these people see visits you mark Close friends — not everyone who
-          follows you.
-        </p>
-      </div>
+    <section id="close-friends" className="scroll-mt-24 space-y-5">
+      <h3 className="text-xl font-semibold tracking-tight sm:text-2xl">Close friends</h3>
 
       <div className="space-y-3">
         <p className="meta">Add someone</p>

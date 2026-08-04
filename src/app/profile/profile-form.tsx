@@ -18,7 +18,7 @@ export function ProfileForm({
     <ActionForm
       action={updateProfile}
       gap="gap-5"
-      submitLabel="Save profile"
+      submitLabel="Save changes"
       errorId="profile-form-error"
       onSuccess={() => router.refresh()}
       footer={(state) =>

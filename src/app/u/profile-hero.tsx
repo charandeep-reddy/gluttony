@@ -117,7 +117,7 @@ export function ProfileHero({
               href="/profile"
               className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
             >
-              Edit profile
+              Settings
             </Link>
           ) : canFollow ? (
             <Button

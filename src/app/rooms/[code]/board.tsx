@@ -717,7 +717,8 @@ export function RoomBoard({
             {closeFriends.length === 0 ? (
               <ProfileLinkHint
                 message="No close friends yet."
-                linkText="Add them on your profile"
+                linkText="Add them in Settings"
+                href="/profile#close-friends"
               />
             ) : (
               <Button
@@ -739,7 +740,8 @@ export function RoomBoard({
             {groups.length === 0 ? (
               <ProfileLinkHint
                 message="No groups yet."
-                linkText="Create one on your profile"
+                linkText="Create one in Settings"
+                href="/profile#groups"
               />
             ) : (
               <ul className="flex flex-wrap gap-2">
