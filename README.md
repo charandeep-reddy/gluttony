@@ -36,13 +36,18 @@ create policy "images_auth_insert"
   with check (bucket_id = 'images');
 ```
 
-4. Realtime: migration `0006_poll_rooms.sql` adds `poll_votes` / `poll_options` to `supabase_realtime`. Migration `0007_poll_votes_replica_identity.sql` sets `REPLICA IDENTITY FULL` on `poll_votes` so DELETE payloads include `option_id` / `voter_key`. Confirm in Dashboard → Database → Publications.
+4. Realtime: migration `0002_poll_realtime.sql` adds `poll_votes` / `poll_options` to `supabase_realtime`, enables RLS read policies, and sets `REPLICA IDENTITY FULL` on `poll_votes` so DELETE payloads include `option_id` / `voter_key`. Confirm in Dashboard → Database → Publications.
 
-5. Apply migrations (through `0014_close_friends.sql`) / run seed as needed, then:
+5. Apply migrations / run seed as needed, then:
 
 ```bash
-npm install
-npm run dev
+pnpm install
+# empty DB: apply schema + search/realtime extras
+pnpm db:migrate
+# OR existing DB that already matches schema.ts (after a migration squash):
+# pnpm db:stamp
+pnpm seed   # optional; truncates journal tables
+pnpm dev
 ```
 
 ## Features

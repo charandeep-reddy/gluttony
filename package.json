@@ -8,7 +8,11 @@
     "start": "next start",
     "deploy": "next build && pm2 restart gluttony",
     "lint": "eslint",
-    "seed": "node --env-file=.env scripts/seed.mjs"
+    "seed": "node --env-file=.env scripts/seed.mjs",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:stamp": "node --env-file=.env scripts/stamp-migrations.mjs",
+    "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",

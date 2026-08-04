@@ -5,99 +5,22 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1785582977537,
-      "tag": "0000_flawless_bruce_banner",
+      "when": 1785847349497,
+      "tag": "0000_baseline",
       "breakpoints": true
     },
     {
       "idx": 1,
       "version": "7",
-      "when": 1785646613573,
-      "tag": "0001_place_slugs",
+      "when": 1785847352342,
+      "tag": "0001_search_trgm",
       "breakpoints": true
     },
     {
       "idx": 2,
       "version": "7",
-      "when": 1785647698004,
-      "tag": "0002_cities_table",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1785648000000,
-      "tag": "0003_places_city_id",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "7",
-      "when": 1785700000000,
-      "tag": "0004_search_trgm",
-      "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "7",
-      "when": 1785750000000,
-      "tag": "0005_places_maps_url",
-      "breakpoints": true
-    },
-    {
-      "idx": 6,
-      "version": "7",
-      "when": 1785800000000,
-      "tag": "0006_poll_rooms",
-      "breakpoints": true
-    },
-    {
-      "idx": 7,
-      "version": "7",
-      "when": 1785850000000,
-      "tag": "0007_poll_votes_replica_identity",
-      "breakpoints": true
-    },
-    {
-      "idx": 8,
-      "version": "7",
-      "when": 1785900000000,
-      "tag": "0008_poll_show_voters",
-      "breakpoints": true
-    },
-    {
-      "idx": 9,
-      "version": "7",
-      "when": 1785950000000,
-      "tag": "0009_cities_state_trgm",
-      "breakpoints": true
-    },
-    {
-      "idx": 10,
-      "version": "7",
-      "when": 1786000000000,
-      "tag": "0010_invite_groups",
-      "breakpoints": true
-    },
-    {
-      "idx": 11,
-      "version": "7",
-      "when": 1786050000000,
-      "tag": "0011_visit_ownership",
-      "breakpoints": true
-    },
-    {
-      "idx": 12,
-      "version": "7",
-      "when": 1786100000000,
-      "tag": "0012_visit_social_indexes",
-      "breakpoints": true
-    },
-    {
-      "idx": 13,
-      "version": "7",
-      "when": 1786150000000,
-      "tag": "0013_drop_pro",
+      "when": 1785847352853,
+      "tag": "0002_poll_realtime",
       "breakpoints": true
     }
   ]
