@@ -85,7 +85,7 @@ export function LoginForm({ next }: { next: string }) {
 
         <FormError message={state.error} id="login-form-error" />
 
-        <Button type="submit" disabled={pending} className="w-full">
+        <Button type="submit" disabled={pending} className="w-full mt-6">
           {pending
             ? mode === "login"
               ? "Signing in…"
