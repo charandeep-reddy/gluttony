@@ -35,12 +35,12 @@ export function LoginForm({ next }: { next: string }) {
         ))}
       </div>
 
-      <form action={formAction} className="space-y-5" key={mode} aria-busy={pending}>
+      <form action={formAction} className="flex flex-col gap-5" key={mode} aria-busy={pending}>
         <input type="hidden" name="next" value={next} />
 
         <fieldset
           disabled={pending}
-          className="m-0 min-w-0 space-y-5 border-0 p-0 disabled:opacity-70"
+          className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0 disabled:opacity-70"
         >
           <Field label="Email">
             <FieldInput
@@ -85,7 +85,7 @@ export function LoginForm({ next }: { next: string }) {
 
         <FormError message={state.error} id="login-form-error" />
 
-        <Button type="submit" disabled={pending} className="w-full mt-6">
+        <Button type="submit" disabled={pending} className="w-full">
           {pending
             ? mode === "login"
               ? "Signing in…"

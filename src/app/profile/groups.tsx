@@ -162,7 +162,7 @@ function CreateGroupForm({
   );
 
   return (
-    <form action={action} className="tile space-y-4 p-4 sm:p-5" aria-busy={pending}>
+    <form action={action} className="tile flex flex-col gap-4 p-4 sm:p-5" aria-busy={pending}>
       <div className="flex items-center justify-between gap-2">
         <p className="meta">New group</p>
         <Button
@@ -178,7 +178,7 @@ function CreateGroupForm({
       </div>
       <fieldset
         disabled={pending}
-        className="m-0 min-w-0 space-y-4 border-0 p-0 disabled:opacity-70"
+        className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0 disabled:opacity-70"
       >
         <Field label="Name">
           <FieldInput name="name" required maxLength={40} placeholder="Friday crew" />
@@ -224,7 +224,7 @@ function EditGroupForm({
   return (
     <form
       action={action}
-      className="tile space-y-4 p-4 sm:p-5 ring-2 ring-primary/40"
+      className="tile flex flex-col gap-4 p-4 sm:p-5 ring-2 ring-primary/40"
       aria-busy={pending}
     >
       <input type="hidden" name="groupId" value={group.id} />
@@ -243,7 +243,7 @@ function EditGroupForm({
       </div>
       <fieldset
         disabled={pending}
-        className="m-0 min-w-0 space-y-4 border-0 p-0 disabled:opacity-70"
+        className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0 disabled:opacity-70"
       >
         <Field label="Name">
           <FieldInput

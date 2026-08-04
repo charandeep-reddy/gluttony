@@ -31,10 +31,10 @@ export function SubmitForm({
   }, [state.error]);
 
   return (
-    <form action={formAction} className="space-y-6" aria-busy={pending}>
+    <form action={formAction} className="flex flex-col gap-6" aria-busy={pending}>
       <fieldset
         disabled={pending}
-        className="m-0 min-w-0 space-y-6 border-0 p-0 disabled:opacity-70"
+        className="m-0 flex min-w-0 flex-col gap-6 border-0 p-0 disabled:opacity-70"
       >
         {children}
       </fieldset>

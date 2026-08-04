@@ -115,7 +115,7 @@ export function NewRoomForm({
 
   return (
     <div className="space-y-8">
-      <form action={action} className="space-y-8" aria-busy={pending}>
+      <form action={action} className="flex flex-col gap-8" aria-busy={pending}>
         {selected.map((id) => (
           <input key={id} type="hidden" name="placeIds" value={id} />
         ))}
@@ -125,7 +125,7 @@ export function NewRoomForm({
 
         <fieldset
           disabled={busy}
-          className="m-0 min-w-0 space-y-8 border-0 p-0 disabled:opacity-70"
+          className="m-0 flex min-w-0 flex-col gap-8 border-0 p-0 disabled:opacity-70"
         >
           <Field label="Title">
             <FieldInput name="title" required placeholder="Friday dinner" />
@@ -322,7 +322,7 @@ export function NewRoomForm({
       {showNewPlace && (
         <form
           action={placeAction}
-          className="tile space-y-5 border-primary/20 p-4 sm:p-5"
+          className="tile flex flex-col gap-5 border-primary/20 p-4 sm:p-5"
           aria-busy={placePending}
         >
           <div>
@@ -346,7 +346,7 @@ export function NewRoomForm({
             <>
               <fieldset
                 disabled={busy}
-                className="m-0 min-w-0 space-y-5 border-0 p-0 disabled:opacity-70"
+                className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0 disabled:opacity-70"
               >
                 <Field label="City">
                   <FieldSelect

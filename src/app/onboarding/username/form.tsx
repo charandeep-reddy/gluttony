@@ -11,10 +11,10 @@ export function UsernameForm() {
   const [state, action, pending] = useActionState(claimUsername, initial);
 
   return (
-    <form action={action} className="space-y-5" aria-busy={pending}>
+    <form action={action} className="flex flex-col gap-5" aria-busy={pending}>
       <fieldset
         disabled={pending}
-        className="m-0 min-w-0 space-y-5 border-0 p-0 disabled:opacity-70"
+        className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0 disabled:opacity-70"
       >
         <Field label="Username">
           <FieldInput
