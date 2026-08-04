@@ -1,24 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getUser, getProfile } from "@/lib/auth";
-import {
-  countPublicVisitsByUser,
-  countVisibleProfileVisits,
-  getFollowerCount,
-  getFollowingCount,
-  getProfileByUsername,
-  getProfileVisits,
-  isCloseFriend,
-  isFollowing,
-} from "@/db/social";
-import {
-  countVisibleProfileSavedPlaces,
-  listProfileSavedPlaces,
-} from "@/db/saved-places";
-import {
-  countVisibleProfileSavedItems,
-  listProfileSavedItems,
-} from "@/db/saved-items";
+import { loadProfilePage } from "@/db/profile-page";
+import { getProfileByUsername } from "@/db/social";
 import { profileHref, visitHref } from "@/lib/links";
 import { visibilityLabel } from "@/lib/visibility";
 import { savedVisibilityLabel } from "@/lib/saved-visibility";
@@ -43,62 +26,26 @@ export async function generateMetadata({ params }: PageProps) {
 
 export default async function PublicProfilePage({ params }: PageProps) {
   const { username } = await params;
-  const profile = await getProfileByUsername(username);
-  if (!profile) notFound();
+  const data = await loadProfilePage(username);
+  if (!data) notFound();
 
-  const viewer = await getUser();
-  const viewerProfile = viewer ? await getProfile(viewer.id) : null;
-  const isOwner = viewer?.id === profile.userId;
-  const viewerFollows =
-    viewer && !isOwner ? await isFollowing(viewer.id, profile.userId) : false;
-  const viewerIsCloseFriend =
-    viewer && !isOwner ? await isCloseFriend(profile.userId, viewer.id) : isOwner;
-
-  const [
+  const {
+    profile,
+    viewer,
+    viewerProfile,
+    isOwner,
+    viewerFollows,
+    viewerIsCloseFriend,
     visits,
+    visibleCount,
     savedList,
+    savedCount,
     savedItemsList,
+    savedItemsCount,
     followers,
     following,
     publicCount,
-    visibleCount,
-    savedCount,
-    savedItemsCount,
-  ] = await Promise.all([
-    getProfileVisits({
-      profileUserId: profile.userId,
-      viewerUserId: viewer?.id ?? null,
-      viewerIsCloseFriend,
-    }),
-    listProfileSavedPlaces({
-      profileUserId: profile.userId,
-      viewerUserId: viewer?.id ?? null,
-      viewerIsCloseFriend,
-    }),
-    listProfileSavedItems({
-      profileUserId: profile.userId,
-      viewerUserId: viewer?.id ?? null,
-      viewerIsCloseFriend,
-    }),
-    getFollowerCount(profile.userId),
-    getFollowingCount(profile.userId),
-    countPublicVisitsByUser(profile.userId),
-    countVisibleProfileVisits({
-      profileUserId: profile.userId,
-      viewerUserId: viewer?.id ?? null,
-      viewerIsCloseFriend,
-    }),
-    countVisibleProfileSavedPlaces({
-      profileUserId: profile.userId,
-      viewerUserId: viewer?.id ?? null,
-      viewerIsCloseFriend,
-    }),
-    countVisibleProfileSavedItems({
-      profileUserId: profile.userId,
-      viewerUserId: viewer?.id ?? null,
-      viewerIsCloseFriend,
-    }),
-  ]);
+  } = data;
 
   const empty = emptyVisitsCopy({
     isOwner,

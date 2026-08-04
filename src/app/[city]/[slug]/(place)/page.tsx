@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { notFound } from "next/navigation";
-import { getCityBySlug, getPlaceByCityIdSlug, getPlaceRating, getVisitsByPlace } from "@/db/queries";
+import { getPlaceContextBySlugs, getPlaceRating, getVisitsByPlace } from "@/db/queries";
 import { getSavedPlaceForUser } from "@/db/saved-places";
 import { placeItemsHref, visitHref, logVisitHref, profileHref, placeHref } from "@/lib/links";
 import { canEdit, getUser } from "@/lib/auth";
@@ -20,21 +20,20 @@ type PageProps = { params: Promise<{ city: string; slug: string }> };
 
 export async function generateMetadata({ params }: PageProps) {
   const { city: citySlug, slug } = await params;
-  const city = await getCityBySlug(citySlug);
-  if (!city) return { title: "Place not found" };
-  const place = await getPlaceByCityIdSlug(city.id, slug);
-  if (!place) return { title: "Place not found" };
-  return { title: `${place.name} — ${city.name}` };
+  const ctx = await getPlaceContextBySlugs(citySlug, slug);
+  if (!ctx) return { title: "Place not found" };
+  return { title: `${ctx.place.name} — ${ctx.city.name}` };
 }
 
 export default async function PlacePage({ params }: PageProps) {
   const { city: citySlug, slug } = await params;
-  const city = await getCityBySlug(citySlug);
-  if (!city) notFound();
-  const place = await getPlaceByCityIdSlug(city.id, slug);
-  if (!place) notFound();
+  const [ctx, viewer] = await Promise.all([
+    getPlaceContextBySlugs(citySlug, slug),
+    getUser(),
+  ]);
+  if (!ctx) notFound();
+  const { city, place } = ctx;
 
-  const viewer = await getUser();
   const [placeVisits, placeRating, showEdit, savedRow] = await Promise.all([
     getVisitsByPlace(place.id, viewer?.id ?? null),
     getPlaceRating(place.id),

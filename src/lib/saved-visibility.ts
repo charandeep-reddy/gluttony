@@ -1,5 +1,5 @@
-import { and, eq, inArray, type SQL } from "drizzle-orm";
-import { savedItems, savedPlaces } from "@/db/schema";
+import { and, eq, inArray, or, sql, type SQL } from "drizzle-orm";
+import { closeFriends, savedItems, savedPlaces } from "@/db/schema";
 import { parseVisibility, type VisitVisibility } from "@/lib/visibility";
 
 export type SavedPlaceVisibility = VisitVisibility;
@@ -53,6 +53,70 @@ export function profileAuthorSavedItemsFilter(args: {
   }
 
   return and(ownedByAuthor, eq(savedItems.visibility, "public"))!;
+}
+
+function viewerIsCloseFriendExists(authorUserId: string, viewerUserId: string): SQL {
+  return sql`exists (
+    select 1 from ${closeFriends}
+    where ${closeFriends.ownerUserId} = ${authorUserId}
+      and ${closeFriends.friendUserId} = ${viewerUserId}
+  )`;
+}
+
+/** Like profileAuthorSavedFilter but resolves close-friend in SQL (no pre-query). */
+export function profileAuthorSavedFilterForViewer(args: {
+  authorUserId: string;
+  viewerUserId: string | null;
+}): SQL {
+  const { authorUserId, viewerUserId } = args;
+  const ownedByAuthor = eq(savedPlaces.userId, authorUserId);
+
+  if (viewerUserId && viewerUserId === authorUserId) {
+    return ownedByAuthor;
+  }
+
+  if (!viewerUserId) {
+    return and(ownedByAuthor, eq(savedPlaces.visibility, "public"))!;
+  }
+
+  return and(
+    ownedByAuthor,
+    or(
+      eq(savedPlaces.visibility, "public"),
+      and(
+        eq(savedPlaces.visibility, "close_friends"),
+        viewerIsCloseFriendExists(authorUserId, viewerUserId),
+      ),
+    )!,
+  )!;
+}
+
+/** Like profileAuthorSavedItemsFilter but resolves close-friend in SQL (no pre-query). */
+export function profileAuthorSavedItemsFilterForViewer(args: {
+  authorUserId: string;
+  viewerUserId: string | null;
+}): SQL {
+  const { authorUserId, viewerUserId } = args;
+  const ownedByAuthor = eq(savedItems.userId, authorUserId);
+
+  if (viewerUserId && viewerUserId === authorUserId) {
+    return ownedByAuthor;
+  }
+
+  if (!viewerUserId) {
+    return and(ownedByAuthor, eq(savedItems.visibility, "public"))!;
+  }
+
+  return and(
+    ownedByAuthor,
+    or(
+      eq(savedItems.visibility, "public"),
+      and(
+        eq(savedItems.visibility, "close_friends"),
+        viewerIsCloseFriendExists(authorUserId, viewerUserId),
+      ),
+    )!,
+  )!;
 }
 
 export function canViewSavedPlace(args: {

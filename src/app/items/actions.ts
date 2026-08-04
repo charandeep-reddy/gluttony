@@ -104,8 +104,8 @@ export async function unsaveItem(
   if (row) {
     revalidateItemPaths(row, profile.username);
   } else {
-    revalidatePath("/");
-    revalidatePath(profileHref(profile.username));
+    revalidatePath("/", "page");
+    revalidatePath(profileHref(profile.username), "page");
   }
 
   return { ok: true, saved: false };
@@ -122,8 +122,9 @@ function revalidateItemPaths(
 ) {
   revalidatePath(
     itemHref(row.city.slug, row.place.slug, row.visit.id, row.item.id),
+    "page",
   );
-  revalidatePath(placeHref(row.city.slug, row.place.slug));
-  revalidatePath("/");
-  revalidatePath(profileHref(username));
+  revalidatePath(placeHref(row.city.slug, row.place.slug), "page");
+  revalidatePath("/", "page");
+  revalidatePath(profileHref(username), "page");
 }

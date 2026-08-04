@@ -1,5 +1,5 @@
-import { and, eq, inArray, or, type SQL } from "drizzle-orm";
-import { visits } from "@/db/schema";
+import { and, eq, inArray, or, sql, type SQL } from "drizzle-orm";
+import { closeFriends, visits } from "@/db/schema";
 
 export const VISIBILITIES = ["public", "close_friends"] as const;
 export type VisitVisibility = (typeof VISIBILITIES)[number];
@@ -87,4 +87,40 @@ export function profileAuthorVisitsFilter(args: {
   }
 
   return and(ownedByAuthor, eq(visits.visibility, "public"))!;
+}
+
+function viewerIsCloseFriendExists(authorUserId: string, viewerUserId: string): SQL {
+  return sql`exists (
+    select 1 from ${closeFriends}
+    where ${closeFriends.ownerUserId} = ${authorUserId}
+      and ${closeFriends.friendUserId} = ${viewerUserId}
+  )`;
+}
+
+/** Like profileAuthorVisitsFilter but resolves close-friend in SQL (no pre-query). */
+export function profileAuthorVisitsFilterForViewer(args: {
+  authorUserId: string;
+  viewerUserId: string | null;
+}): SQL {
+  const { authorUserId, viewerUserId } = args;
+  const ownedByAuthor = eq(visits.userId, authorUserId);
+
+  if (viewerUserId && viewerUserId === authorUserId) {
+    return ownedByAuthor;
+  }
+
+  if (!viewerUserId) {
+    return and(ownedByAuthor, eq(visits.visibility, "public"))!;
+  }
+
+  return and(
+    ownedByAuthor,
+    or(
+      eq(visits.visibility, "public"),
+      and(
+        eq(visits.visibility, "close_friends"),
+        viewerIsCloseFriendExists(authorUserId, viewerUserId),
+      ),
+    )!,
+  )!;
 }

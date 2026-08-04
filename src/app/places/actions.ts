@@ -90,17 +90,17 @@ export async function unsavePlace(
   if (placeRow) {
     revalidatePlacePaths(placeRow.city.slug, placeRow.place.slug, profile.username);
   } else {
-    revalidatePath("/");
-    revalidatePath("/rooms/new");
-    revalidatePath(profileHref(profile.username));
+    revalidatePath("/", "page");
+    revalidatePath("/rooms/new", "page");
+    revalidatePath(profileHref(profile.username), "page");
   }
 
   return { ok: true, saved: false };
 }
 
 function revalidatePlacePaths(citySlug: string, placeSlug: string, username: string) {
-  revalidatePath(placeHref(citySlug, placeSlug));
-  revalidatePath("/");
-  revalidatePath("/rooms/new");
-  revalidatePath(profileHref(username));
+  revalidatePath(placeHref(citySlug, placeSlug), "page");
+  revalidatePath("/", "page");
+  revalidatePath("/rooms/new", "page");
+  revalidatePath(profileHref(username), "page");
 }

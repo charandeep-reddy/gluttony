@@ -108,6 +108,25 @@ export const getPlaceByCityIdSlug = cache(async (cityId: number, slug: string) =
   )();
 });
 
+/** City + place in one round-trip (by slugs). */
+export const getPlaceContextBySlugs = cache(async (citySlug: string, placeSlug: string) => {
+  const cityKey = citySlug.toLowerCase();
+  const placeKey = placeSlug.toLowerCase();
+  return unstable_cache(
+    async () => {
+      const [row] = await db
+        .select({ city: cities, place: places })
+        .from(places)
+        .innerJoin(cities, eq(places.cityId, cities.id))
+        .where(and(eq(cities.slug, cityKey), eq(places.slug, placeKey)))
+        .limit(1);
+      return row ?? null;
+    },
+    ["place-context-by-slugs", cityKey, placeKey],
+    { revalidate: 600, tags: ["places", "cities"] },
+  )();
+});
+
 export const getVisitsByPlace = cache(async (placeId: number, viewerUserId?: string | null) => {
   const closeFriendOwnerIds = viewerUserId
     ? await getOwnerIdsWhoListedViewer(viewerUserId)

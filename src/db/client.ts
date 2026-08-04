@@ -12,7 +12,7 @@ function createDb() {
     );
   }
   const client = postgres(url, {
-    max: 5,
+    max: 10,
     connect_timeout: 10,
     idle_timeout: 20,
     max_lifetime: 60 * 30,
