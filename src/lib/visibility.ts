@@ -1,19 +1,24 @@
 import { and, eq, inArray, or, type SQL } from "drizzle-orm";
 import { visits } from "@/db/schema";
 
-export const VISIBILITIES = ["public", "circle"] as const;
+export const VISIBILITIES = ["public", "close_friends"] as const;
 export type VisitVisibility = (typeof VISIBILITIES)[number];
 
 export function isVisitVisibility(value: string): value is VisitVisibility {
   return (VISIBILITIES as readonly string[]).includes(value);
 }
 
-/** Stale "private" (and anything unknown) becomes circle — followers-only. */
+/** Map legacy circle/private → close_friends. Unknown → public. */
 export function parseVisibility(raw: string | null | undefined): VisitVisibility {
   const v = (raw ?? "public").trim().toLowerCase();
   if (v === "public") return "public";
-  if (v === "circle" || v === "private") return "circle";
+  if (v === "close_friends" || v === "circle" || v === "private") return "close_friends";
   return isVisitVisibility(v) ? v : "public";
+}
+
+export function visibilityLabel(visibility: string): string {
+  const v = parseVisibility(visibility);
+  return v === "close_friends" ? "Close friends" : "Public";
 }
 
 /** Public catalog rows (legacy + explicit public). */
@@ -25,19 +30,22 @@ export function publicVisitsFilter(): SQL {
  * Visits the viewer may see:
  * - own visits (any visibility)
  * - public visits
- * - circle visits from people they follow
+ * - close_friends visits from owners who listed the viewer
  */
 export function visibleVisitsFilter(
   viewerUserId: string | null,
-  followingUserIds: string[] = [],
+  closeFriendOwnerIds: string[] = [],
 ): SQL {
   if (!viewerUserId) return publicVisitsFilter();
 
   const parts: SQL[] = [eq(visits.visibility, "public"), eq(visits.userId, viewerUserId)];
 
-  if (followingUserIds.length > 0) {
+  if (closeFriendOwnerIds.length > 0) {
     parts.push(
-      and(eq(visits.visibility, "circle"), inArray(visits.userId, followingUserIds))!,
+      and(
+        eq(visits.visibility, "close_friends"),
+        inArray(visits.userId, closeFriendOwnerIds),
+      )!,
     );
   }
 
@@ -48,33 +56,34 @@ export function canViewVisit(args: {
   visibility: string;
   ownerUserId: string | null;
   viewerUserId: string | null;
-  viewerFollowsOwner: boolean;
+  viewerIsCloseFriend: boolean;
 }): boolean {
-  const { visibility, ownerUserId, viewerUserId, viewerFollowsOwner } = args;
+  const { visibility, ownerUserId, viewerUserId, viewerIsCloseFriend } = args;
   if (viewerUserId && ownerUserId && viewerUserId === ownerUserId) return true;
-  if (visibility === "public") return true;
-  if (visibility === "circle") return viewerFollowsOwner;
+  const v = parseVisibility(visibility);
+  if (v === "public") return true;
+  if (v === "close_friends") return viewerIsCloseFriend;
   return false;
 }
 
 /**
  * Visits on a specific author's profile the viewer may see.
- * Owner: all. Follower: public + circle. Else: public only.
+ * Owner: all. Close friend: public + close_friends. Else: public only.
  */
 export function profileAuthorVisitsFilter(args: {
   authorUserId: string;
   viewerUserId: string | null;
-  viewerFollowsAuthor: boolean;
+  viewerIsCloseFriend: boolean;
 }): SQL {
-  const { authorUserId, viewerUserId, viewerFollowsAuthor } = args;
+  const { authorUserId, viewerUserId, viewerIsCloseFriend } = args;
   const ownedByAuthor = eq(visits.userId, authorUserId);
 
   if (viewerUserId && viewerUserId === authorUserId) {
     return ownedByAuthor;
   }
 
-  if (viewerFollowsAuthor) {
-    return and(ownedByAuthor, inArray(visits.visibility, ["public", "circle"]))!;
+  if (viewerIsCloseFriend) {
+    return and(ownedByAuthor, inArray(visits.visibility, ["public", "close_friends"]))!;
   }
 
   return and(ownedByAuthor, eq(visits.visibility, "public"))!;

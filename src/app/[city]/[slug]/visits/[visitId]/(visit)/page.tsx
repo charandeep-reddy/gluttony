@@ -2,10 +2,10 @@ import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { notFound } from "next/navigation";
 import { getCityBySlug, getPlaceByCityIdSlug, getItemsByVisit, getVisitById } from "@/db/queries";
-import { getVisitAuthor, isFollowing } from "@/db/social";
+import { getVisitAuthor, isCloseFriend } from "@/db/social";
 import { itemHref, placeHref, profileHref } from "@/lib/links";
 import { canEdit, getUser } from "@/lib/auth";
-import { canViewVisit } from "@/lib/visibility";
+import { canViewVisit, visibilityLabel } from "@/lib/visibility";
 import { MediaImage, MediaFallback } from "@/components/media-image";
 import { Rating } from "@/components/rating";
 import { PathCrumbs } from "@/components/path-crumbs";
@@ -38,9 +38,9 @@ export default async function VisitPage({ params }: PageProps) {
   const [visit, showEdit] = await Promise.all([getVisitById(id), canEdit()]);
   if (!visit || visit.placeId !== place.id) notFound();
 
-  const viewerFollowsOwner =
+  const viewerIsCloseFriend =
     viewer && visit.userId && viewer.id !== visit.userId
-      ? await isFollowing(viewer.id, visit.userId)
+      ? await isCloseFriend(visit.userId, viewer.id)
       : false;
 
   if (
@@ -48,7 +48,7 @@ export default async function VisitPage({ params }: PageProps) {
       visibility: visit.visibility,
       ownerUserId: visit.userId,
       viewerUserId: viewer?.id ?? null,
-      viewerFollowsOwner,
+      viewerIsCloseFriend,
     })
   ) {
     notFound();
@@ -95,7 +95,7 @@ export default async function VisitPage({ params }: PageProps) {
               @{author.username}
             </Link>
             {visit.visibility !== "public" && (
-              <span className="meta ml-2">{visit.visibility}</span>
+              <span className="meta ml-2">{visibilityLabel(visit.visibility)}</span>
             )}
           </p>
         )}

@@ -1,11 +1,11 @@
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { cities, items, places, visits } from "@/db/schema";
 import { computePlaceRating, type PlaceRating } from "@/lib/rating";
 import { publicVisitsFilter, visibleVisitsFilter } from "@/lib/visibility";
-import { getFollowingIds } from "@/db/social";
+import { getFollowingIds, getOwnerIdsWhoListedViewer } from "@/db/social";
 
 type Row = Record<string, unknown>;
 
@@ -107,8 +107,13 @@ export const getPlaceByCityIdSlug = cache(async (cityId: number, slug: string) =
 });
 
 export const getVisitsByPlace = cache(async (placeId: number, viewerUserId?: string | null) => {
-  const followingIds = viewerUserId ? await getFollowingIds(viewerUserId) : [];
-  const filter = and(eq(visits.placeId, placeId), visibleVisitsFilter(viewerUserId ?? null, followingIds));
+  const closeFriendOwnerIds = viewerUserId
+    ? await getOwnerIdsWhoListedViewer(viewerUserId)
+    : [];
+  const filter = and(
+    eq(visits.placeId, placeId),
+    visibleVisitsFilter(viewerUserId ?? null, closeFriendOwnerIds),
+  );
 
   const rows = await db
     .select()
@@ -274,9 +279,33 @@ export async function getHomeData() {
   };
 }
 
-/** Signed-in home: your recent visits + circle feed. */
+/** Signed-in home: your recent visits + feed (public from following + CF notes). */
 export async function getPersonalizedHome(userId: string) {
-  const followingIds = await getFollowingIds(userId);
+  const [followingIds, closeFriendOwnerIds] = await Promise.all([
+    getFollowingIds(userId),
+    getOwnerIdsWhoListedViewer(userId),
+  ]);
+
+  const feedParts = [];
+  if (followingIds.length > 0) {
+    feedParts.push(
+      and(inArray(visits.userId, followingIds), eq(visits.visibility, "public")),
+    );
+  }
+  if (closeFriendOwnerIds.length > 0) {
+    feedParts.push(
+      and(
+        inArray(visits.userId, closeFriendOwnerIds),
+        eq(visits.visibility, "close_friends"),
+      ),
+    );
+  }
+  const feedFilter =
+    feedParts.length === 0
+      ? null
+      : feedParts.length === 1
+        ? feedParts[0]!
+        : or(...feedParts);
 
   const [myVisits, feed, cityRows, [placeCount], [myVisitCount]] = await Promise.all([
     db
@@ -291,9 +320,8 @@ export async function getPersonalizedHome(userId: string) {
       .where(eq(visits.userId, userId))
       .orderBy(desc(visits.date))
       .limit(8),
-    followingIds.length === 0
-      ? Promise.resolve([])
-      : db
+    feedFilter
+      ? db
           .select({
             visit: visits,
             place: places,
@@ -302,14 +330,10 @@ export async function getPersonalizedHome(userId: string) {
           .from(visits)
           .innerJoin(places, eq(visits.placeId, places.id))
           .innerJoin(cities, eq(places.cityId, cities.id))
-          .where(
-            and(
-              inArray(visits.userId, followingIds),
-              inArray(visits.visibility, ["public", "circle"]),
-            ),
-          )
+          .where(feedFilter)
           .orderBy(desc(visits.date))
-          .limit(12),
+          .limit(12)
+      : Promise.resolve([]),
     db.select().from(cities).orderBy(asc(cities.name)),
     db.select({ n: sql<number>`count(*)::int` }).from(places),
     db

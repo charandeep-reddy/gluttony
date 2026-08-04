@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import { db } from "@/db/client";
 import {
+  closeFriends,
   inviteGroupMembers,
   inviteGroups,
   pollMembers,
@@ -21,10 +22,19 @@ import {
 } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { listCloseFriends } from "@/db/social";
+import { profileHref } from "@/lib/links";
 
 export type ProfileActionState = {
   error?: string;
   ok?: boolean;
+};
+
+export type CloseFriendActionState = {
+  error?: string;
+  ok?: boolean;
+  member?: { username: string; displayName: string };
+  removedUsername?: string;
 };
 
 export type InviteGroupSummary = {
@@ -142,6 +152,85 @@ async function resolveMemberUserIds(
       .map((r) => r.userId)
       .filter((id) => id !== ownerUserId),
   };
+}
+
+export async function listMyCloseFriends(userId: string) {
+  return listCloseFriends(userId);
+}
+
+function revalidateCloseFriends(ownerUsername: string) {
+  revalidatePath("/profile");
+  revalidatePath("/");
+  revalidatePath("/rooms/new");
+  revalidatePath(profileHref(ownerUsername));
+}
+
+export async function addCloseFriend(
+  _prev: CloseFriendActionState,
+  formData: FormData,
+): Promise<CloseFriendActionState> {
+  const { user, profile } = await requireProfile();
+  const username = normalizeUsername(String(formData.get("username") ?? ""));
+  if (!username) return { error: "Pick a username." };
+  if (username === profile.username) {
+    return { error: "You can’t add yourself." };
+  }
+
+  const [target] = await db
+    .select()
+    .from(profiles)
+    .where(eq(profiles.username, username))
+    .limit(1);
+  if (!target) return { error: "No user with that username." };
+
+  try {
+    await db
+      .insert(closeFriends)
+      .values({
+        ownerUserId: user.id,
+        friendUserId: target.userId,
+      })
+      .onConflictDoNothing();
+  } catch {
+    return { error: "Could not add close friend." };
+  }
+
+  revalidateCloseFriends(profile.username);
+  return {
+    ok: true,
+    member: {
+      username: target.username,
+      displayName: target.displayName,
+    },
+  };
+}
+
+export async function removeCloseFriend(
+  _prev: CloseFriendActionState,
+  formData: FormData,
+): Promise<CloseFriendActionState> {
+  const { user, profile } = await requireProfile();
+  const username = normalizeUsername(String(formData.get("username") ?? ""));
+  if (!username) return { error: "Missing username." };
+
+  const [target] = await db
+    .select()
+    .from(profiles)
+    .where(eq(profiles.username, username))
+    .limit(1);
+  if (!target) return { error: "No user with that username." };
+
+  await db
+    .delete(closeFriends)
+    .where(
+      and(
+        eq(closeFriends.ownerUserId, user.id),
+        eq(closeFriends.friendUserId, target.userId),
+      ),
+    );
+
+  revalidateCloseFriends(profile.username);
+  return { ok: true, removedUsername: target.username };
 }
 
 export async function createGroup(

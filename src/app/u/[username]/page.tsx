@@ -8,9 +8,11 @@ import {
   getFollowingCount,
   getProfileByUsername,
   getProfileVisits,
+  isCloseFriend,
   isFollowing,
 } from "@/db/social";
 import { profileHref, visitHref } from "@/lib/links";
+import { visibilityLabel } from "@/lib/visibility";
 import { Rating } from "@/components/rating";
 import { EmptyState } from "@/components/empty-state";
 import { PathCrumbs } from "@/components/path-crumbs";
@@ -38,12 +40,14 @@ export default async function PublicProfilePage({ params }: PageProps) {
   const isOwner = viewer?.id === profile.userId;
   const viewerFollows =
     viewer && !isOwner ? await isFollowing(viewer.id, profile.userId) : false;
+  const viewerIsCloseFriend =
+    viewer && !isOwner ? await isCloseFriend(profile.userId, viewer.id) : isOwner;
 
   const [visits, followers, following, publicCount, visibleCount] = await Promise.all([
     getProfileVisits({
       profileUserId: profile.userId,
       viewerUserId: viewer?.id ?? null,
-      viewerFollows,
+      viewerIsCloseFriend,
     }),
     getFollowerCount(profile.userId),
     getFollowingCount(profile.userId),
@@ -51,13 +55,14 @@ export default async function PublicProfilePage({ params }: PageProps) {
     countVisibleProfileVisits({
       profileUserId: profile.userId,
       viewerUserId: viewer?.id ?? null,
-      viewerFollows,
+      viewerIsCloseFriend,
     }),
   ]);
 
   const empty = emptyVisitsCopy({
     isOwner,
     viewerFollows,
+    viewerIsCloseFriend,
     canFollow: !!viewerProfile && !isOwner,
     username: profile.username,
   });
@@ -85,10 +90,12 @@ export default async function PublicProfilePage({ params }: PageProps) {
         />
         <p className="lede mt-4 max-w-md">
           {isOwner
-            ? "Your public journal. Share the link so people can follow your palate."
-            : viewerFollows
-              ? "You’re following this palate — public and circle notes show below."
-              : "Short notes from tables they trust. Follow to unlock circle visits."}
+            ? "Your journal. Public notes are for everyone; Close friends notes stay private."
+            : viewerIsCloseFriend
+              ? "You’re on their Close friends list — public and private notes show below."
+              : viewerFollows
+                ? "You’re following this palate — public notes show below."
+                : "Short public notes from tables they trust. Follow for their public feed."}
         </p>
       </header>
 
@@ -125,7 +132,8 @@ export default async function PublicProfilePage({ params }: PageProps) {
                       <p className="truncate font-heading text-lg font-semibold">{place.name}</p>
                       <p className="meta mt-1 truncate">
                         {city.name} · {dateLabel}
-                        {visit.visibility !== "public" && ` · ${visit.visibility}`}
+                        {visit.visibility !== "public" &&
+                          ` · ${visibilityLabel(visit.visibility)}`}
                       </p>
                       {visit.review && (
                         <p className="mt-2 line-clamp-2 text-sm text-foreground/80">{visit.review}</p>
@@ -160,10 +168,11 @@ export default async function PublicProfilePage({ params }: PageProps) {
 function emptyVisitsCopy(args: {
   isOwner: boolean;
   viewerFollows: boolean;
+  viewerIsCloseFriend: boolean;
   canFollow: boolean;
   username: string;
 }) {
-  const { isOwner, viewerFollows, canFollow, username } = args;
+  const { isOwner, viewerFollows, viewerIsCloseFriend, canFollow, username } = args;
 
   if (isOwner) {
     return {
@@ -174,11 +183,21 @@ function emptyVisitsCopy(args: {
     };
   }
 
-  if (viewerFollows) {
+  if (viewerIsCloseFriend) {
     return {
       title: "Nothing shared yet",
       description:
-        "You’re following them, but there’s no public or circle visit to show. Try another palate.",
+        "You’re on their Close friends list, but there’s no visit to show. Try another palate.",
+      action: { href: "/search", label: "Search people" },
+      secondaryAction: undefined as { href: string; label: string } | undefined,
+    };
+  }
+
+  if (viewerFollows) {
+    return {
+      title: "No public visits yet",
+      description:
+        "You’re following them, but they haven’t posted a public visit. Close friends notes stay private.",
       action: { href: "/search", label: "Search people" },
       secondaryAction: undefined as { href: string; label: string } | undefined,
     };
@@ -188,7 +207,7 @@ function emptyVisitsCopy(args: {
     return {
       title: "Nothing visible here",
       description:
-        "No public visits yet — follow their taste in case they share circle notes, or find someone else.",
+        "No public visits yet — follow for their public feed, or find someone else.",
       action: { href: "/search", label: "Search people" },
       secondaryAction: undefined as { href: string; label: string } | undefined,
     };

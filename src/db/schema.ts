@@ -45,7 +45,7 @@ export const visits = pgTable(
       .references(() => places.id, { onDelete: "cascade" })
       .notNull(),
     userId: text("user_id"),
-    /** public | circle — legacy rows stay public with null owner */
+    /** public | close_friends — legacy circle/private migrated to close_friends */
     visibility: text("visibility").notNull().default("public"),
     date: timestamp("date").notNull(),
     review: text("review"),
@@ -93,7 +93,7 @@ export const profiles = pgTable(
   (table) => [uniqueIndex("profiles_username_unique").on(table.username)],
 );
 
-/** Taste follows: follower sees following's circle-visibility visits */
+/** Taste follows: public journal signal — does not unlock close_friends visits */
 export const follows = pgTable(
   "follows",
   {
@@ -113,6 +113,29 @@ export const follows = pgTable(
     ),
     index("follows_follower_user_id_idx").on(table.followerUserId),
     index("follows_following_user_id_idx").on(table.followingUserId),
+  ],
+);
+
+/** Owner-curated Close Friends list — gates close_friends visit visibility */
+export const closeFriends = pgTable(
+  "close_friends",
+  {
+    id: serial("id").primaryKey(),
+    ownerUserId: text("owner_user_id")
+      .references(() => profiles.userId, { onDelete: "cascade" })
+      .notNull(),
+    friendUserId: text("friend_user_id")
+      .references(() => profiles.userId, { onDelete: "cascade" })
+      .notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("close_friends_owner_friend_unique").on(
+      table.ownerUserId,
+      table.friendUserId,
+    ),
+    index("close_friends_owner_user_id_idx").on(table.ownerUserId),
+    index("close_friends_friend_user_id_idx").on(table.friendUserId),
   ],
 );
 

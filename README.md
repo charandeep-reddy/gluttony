@@ -38,7 +38,7 @@ create policy "images_auth_insert"
 
 4. Realtime: migration `0006_poll_rooms.sql` adds `poll_votes` / `poll_options` to `supabase_realtime`. Migration `0007_poll_votes_replica_identity.sql` sets `REPLICA IDENTITY FULL` on `poll_votes` so DELETE payloads include `option_id` / `voter_key`. Confirm in Dashboard → Database → Publications.
 
-5. Apply migrations / run seed as needed, then:
+5. Apply migrations (through `0014_close_friends.sql`) / run seed as needed, then:
 
 ```bash
 npm install
@@ -47,14 +47,15 @@ npm run dev
 
 ## Features
 
-- **Your journal:** cities, places, visits, dishes (`/admin`) — visits are owned with visibility (`public` | `circle`)
-- **Public profiles:** `/u/[username]` — follow a palate
-- **Circle feed:** signed-in home shows visits from people you follow
+- **Your journal:** cities, places, visits, dishes (`/admin`) — visits are owned with visibility (`public` | `close_friends`)
+- **Close friends:** curated list on `/profile` — only they see `close_friends` visits (followers do **not** unlock private notes)
+- **Public profiles:** `/u/[username]` — follow a palate for their public feed
+- **Home feed:** public visits from people you follow, plus close-friends notes from owners who listed you
 - **Random picker:** `/pick` — equal odds for every place
-- **Poll rooms:** `/rooms` — create room, invite by **username**, share link, live percentages; after close → save winner to journal
+- **Poll rooms:** `/rooms` — create room, invite by username / Close friends / groups, share link, live percentages; after close → Maps + journal
 
 ## Accounts
 
 - `/login` — sign in or sign up
 - `/onboarding/username` — claim a unique username for invites
-- `/profile` — edit identity, invite groups, **Delete account** (removes Auth user, profile, groups, votes, memberships, and rooms you host; journal content stays)
+- `/profile` — edit identity, Close friends, invite groups, **Delete account** (removes Auth user, profile, groups, votes, memberships, and rooms you host; journal content stays)

@@ -27,6 +27,7 @@ import {
 import { createPlaceCore } from "@/lib/create-place";
 import { trackEvent, type ProductEventName } from "@/lib/events";
 import { listMyGroups } from "@/app/profile/actions";
+import { getCloseFriendIds, listCloseFriends } from "@/db/social";
 
 export type RoomActionState = {
   error?: string;
@@ -87,6 +88,7 @@ export async function createRoom(
     .getAll("groupIds")
     .map((v) => Number(v))
     .filter((n) => Number.isInteger(n) && n > 0);
+  const inviteCloseFriends = formData.get("inviteCloseFriends") === "1";
   const showVoters = formData.get("showVoters") === "1";
 
   if (!title) return { error: "Give the room a title." };
@@ -157,6 +159,13 @@ export async function createRoom(
     const fromGroups = await memberUserIdsFromOwnedGroups(user.id, groupIds);
     for (const id of fromGroups) {
       if (id !== user.id) inviteUserIds.add(id);
+    }
+
+    if (inviteCloseFriends) {
+      const cfIds = await getCloseFriendIds(user.id);
+      for (const id of cfIds) {
+        if (id !== user.id) inviteUserIds.add(id);
+      }
     }
 
     if (inviteUserIds.size > 0) {
@@ -283,7 +292,56 @@ export async function inviteGroup(
   };
 }
 
-export { listMyGroups };
+export async function inviteCloseFriends(
+  _prev: RoomActionState,
+  formData: FormData,
+): Promise<RoomActionState> {
+  const { user } = await requireProfile();
+  const code = String(formData.get("code") ?? "").trim();
+  if (!code) return { error: "Missing room." };
+
+  const [room] = await db.select().from(pollRooms).where(eq(pollRooms.code, code)).limit(1);
+  if (!room) return { error: "Room not found." };
+  if (room.hostUserId !== user.id) return { error: "Only the host can invite." };
+  if (room.status !== "open") return { error: "Room is closed." };
+
+  const friendIds = (await getCloseFriendIds(user.id)).filter((id) => id !== user.id);
+  if (friendIds.length === 0) {
+    return { error: "No close friends to invite. Add some on your profile." };
+  }
+
+  await db
+    .insert(pollMembers)
+    .values(
+      friendIds.map((userId) => ({
+        roomId: room.id,
+        userId,
+        role: "member" as const,
+      })),
+    )
+    .onConflictDoNothing();
+
+  const invited = await db
+    .select({
+      username: profiles.username,
+      displayName: profiles.displayName,
+    })
+    .from(profiles)
+    .where(inArray(profiles.userId, friendIds))
+    .orderBy(asc(profiles.username));
+
+  return {
+    ok: true,
+    invitedCount: invited.length,
+    members: invited.map((m) => ({
+      username: m.username,
+      displayName: m.displayName,
+      role: "member",
+    })),
+  };
+}
+
+export { listMyGroups, listCloseFriends };
 
 export async function castVote(
   _prev: RoomActionState,

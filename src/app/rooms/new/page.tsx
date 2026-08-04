@@ -2,7 +2,7 @@ import { asc } from "drizzle-orm";
 import { db } from "@/db/client";
 import { cities } from "@/db/schema";
 import { requireProfile } from "@/lib/auth";
-import { listMyGroups, placesForPicker } from "../actions";
+import { listCloseFriends, listMyGroups, placesForPicker } from "../actions";
 import { NewRoomForm } from "./form";
 import { PathCrumbs } from "@/components/path-crumbs";
 
@@ -14,7 +14,10 @@ export default async function NewRoomPage() {
     placesForPicker(),
     db.select({ id: cities.id, name: cities.name }).from(cities).orderBy(asc(cities.name)),
   ]);
-  const groups = await listMyGroups(user.id);
+  const [groups, closeFriends] = await Promise.all([
+    listMyGroups(user.id),
+    listCloseFriends(user.id),
+  ]);
 
   return (
     <main className="shell max-w-3xl">
@@ -27,13 +30,14 @@ export default async function NewRoomPage() {
         />
         <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">New room</h1>
         <p className="lede mt-3 max-w-md">
-          Name the night, pick at least two places, invite usernames or groups. Add a
-          place here if it’s not in the journal yet.
+          Name the night, pick at least two places, invite usernames, Close friends, or
+          groups. Add a place here if it’s not in the journal yet.
         </p>
       </header>
       <NewRoomForm
         selfUsername={profile.username}
         cities={cityRows}
+        closeFriendsCount={closeFriends.length}
         groups={groups.map((g) => ({
           id: g.id,
           name: g.name,

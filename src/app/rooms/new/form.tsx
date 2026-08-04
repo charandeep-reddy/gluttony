@@ -24,11 +24,13 @@ export function NewRoomForm({
   places: initialPlaces,
   cities: cityOptions,
   groups,
+  closeFriendsCount,
   selfUsername,
 }: {
   places: PlaceOpt[];
   cities: CityOpt[];
   groups: GroupOpt[];
+  closeFriendsCount: number;
   selfUsername: string;
 }) {
   const [state, action, pending] = useActionState(createRoom, initial);
@@ -39,6 +41,7 @@ export function NewRoomForm({
   const [places, setPlaces] = useState(initialPlaces);
   const [selected, setSelected] = useState<number[]>([]);
   const [selectedGroups, setSelectedGroups] = useState<number[]>([]);
+  const [inviteCloseFriends, setInviteCloseFriends] = useState(false);
   const [showNewPlace, setShowNewPlace] = useState(false);
   const [placeFlash, setPlaceFlash] = useState<string | null>(null);
   const [, startSelect] = useTransition();
@@ -206,6 +209,46 @@ export function NewRoomForm({
               disabled={busy}
             />
           </Field>
+
+          <div className="space-y-3">
+            <p className="meta">Close friends</p>
+            {closeFriendsCount === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No close friends yet.{" "}
+                <Link
+                  href="/profile"
+                  className="font-medium text-primary underline-offset-2 hover:underline"
+                >
+                  Add them on your profile
+                </Link>
+                .
+              </p>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setInviteCloseFriends((v) => !v)}
+                disabled={busy}
+                className={cn(
+                  "tile flex w-full items-center justify-between gap-3 p-4 text-left transition-all disabled:opacity-70",
+                  inviteCloseFriends && "ring-2 ring-primary/70",
+                )}
+              >
+                <div className="min-w-0">
+                  <p className="font-heading font-semibold">Invite Close friends</p>
+                  <p className="meta mt-1">
+                    {closeFriendsCount}{" "}
+                    {closeFriendsCount === 1 ? "person" : "people"}
+                  </p>
+                </div>
+                <span className={inviteCloseFriends ? "chip-accent" : "chip"}>
+                  {inviteCloseFriends ? "In" : "Add"}
+                </span>
+              </button>
+            )}
+            {inviteCloseFriends && (
+              <input type="hidden" name="inviteCloseFriends" value="1" />
+            )}
+          </div>
 
           <div className="space-y-3">
             <p className="meta">Invite groups (optional)</p>

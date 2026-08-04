@@ -5,6 +5,7 @@ import { getCityBySlug, getPlaceByCityIdSlug, getPlaceRating, getVisitsByPlace }
 import { placeItemsHref, visitHref, logVisitHref, profileHref } from "@/lib/links";
 import { canEdit, getUser } from "@/lib/auth";
 import { getProfilesByUserIds } from "@/db/social";
+import { visibilityLabel } from "@/lib/visibility";
 import { MediaImage, MediaFallback } from "@/components/media-image";
 import { Rating } from "@/components/rating";
 import { PathCrumbs } from "@/components/path-crumbs";
@@ -168,7 +169,9 @@ export default async function PlacePage({ params }: PageProps) {
                             </Link>
                           )}
                           {author && visit.visibility !== "public" ? " · " : null}
-                          {visit.visibility !== "public" ? visit.visibility : null}
+                          {visit.visibility !== "public"
+                            ? visibilityLabel(visit.visibility)
+                            : null}
                         </p>
                       )}
                       {visit.review && (

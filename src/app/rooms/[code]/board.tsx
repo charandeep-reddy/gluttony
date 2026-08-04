@@ -11,6 +11,7 @@ import {
   castVote,
   closeRoom,
   inviteByUsername,
+  inviteCloseFriends,
   inviteGroup,
   trackRoomClientEvent,
   type RoomActionState,
@@ -27,6 +28,11 @@ type GroupOpt = {
   name: string;
   memberCount: number;
   members: { username: string; displayName: string }[];
+};
+
+type CloseFriendOpt = {
+  username: string;
+  displayName: string;
 };
 
 type VoterEntry = {
@@ -153,6 +159,7 @@ export function RoomBoard({
   options: initialOptions,
   members,
   groups = [],
+  closeFriends = [],
   displayNameHint,
   title,
 }: {
@@ -167,6 +174,7 @@ export function RoomBoard({
   options: OptionRow[];
   members: MemberRow[];
   groups?: GroupOpt[];
+  closeFriends?: CloseFriendOpt[];
   displayNameHint: string;
   title: string;
 }) {
@@ -623,6 +631,36 @@ export function RoomBoard({
     });
   };
 
+  const inviteAllCloseFriends = () => {
+    const optimistic = closeFriends.map((m) => ({
+      username: m.username,
+      displayName: m.displayName,
+      role: "member",
+    }));
+    startInvite(async () => {
+      if (optimistic.length) addOptimisticMembers(optimistic);
+      setInviteMsg("Inviting Close friends…");
+      const fd = new FormData();
+      fd.set("code", code);
+      const res = await inviteCloseFriends({}, fd);
+      if (res.error) {
+        setInviteMsg(res.error);
+        return;
+      }
+      const count = res.invitedCount ?? res.members?.length ?? optimistic.length;
+      setInviteMsg(`Invited Close friends (${count})`);
+      if (res.members?.length) {
+        setMemberList((prev) => {
+          const next = [...prev];
+          for (const m of res.members!) {
+            if (!next.some((x) => x.username === m.username)) next.push(m);
+          }
+          return next;
+        });
+      }
+    });
+  };
+
   return (
     <div className="space-y-8 pt-6">
       <div className="flex flex-wrap items-center gap-2.5">
@@ -664,6 +702,34 @@ export function RoomBoard({
               disabled={invitePending}
               placeholder="Search username…"
             />
+          </div>
+          <div className="space-y-3">
+            <p className="meta">Close friends</p>
+            {closeFriends.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No close friends yet.{" "}
+                <Link
+                  href="/profile"
+                  className="font-medium text-primary underline-offset-2 hover:underline"
+                >
+                  Add them on your profile
+                </Link>
+                .
+              </p>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={invitePending}
+                onClick={inviteAllCloseFriends}
+              >
+                Invite Close friends
+                <span className="meta ml-1.5 normal-case tracking-normal">
+                  ({closeFriends.length})
+                </span>
+              </Button>
+            )}
           </div>
           <div className="space-y-3">
             <p className="meta">Invite a group</p>

@@ -164,9 +164,16 @@ export function VisitForm({
       <Field label="Who can see this">
         <FieldSelect name="visibility" defaultValue="public">
           <option value="public">Public — on your profile</option>
-          <option value="circle">Circle — only people who follow you</option>
+          <option value="close_friends">Close friends — only your list</option>
         </FieldSelect>
       </Field>
+      <p className="text-sm text-muted-foreground">
+        Manage who&apos;s on the list in{" "}
+        <a href="/profile" className="font-medium text-primary underline-offset-2 hover:underline">
+          Profile → Close friends
+        </a>
+        .
+      </p>
 
       <div className="rule" />
 

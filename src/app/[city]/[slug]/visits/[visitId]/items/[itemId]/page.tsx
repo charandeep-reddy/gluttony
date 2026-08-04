@@ -6,7 +6,7 @@ import {
   getItemById,
   getVisitById,
 } from "@/db/queries";
-import { isFollowing } from "@/db/social";
+import { isCloseFriend } from "@/db/social";
 import { placeHref, visitHref } from "@/lib/links";
 import { canEdit, getUser } from "@/lib/auth";
 import { canViewVisit } from "@/lib/visibility";
@@ -26,16 +26,16 @@ async function assertCanViewVisit(visit: {
   userId: string | null;
 }) {
   const viewer = await getUser();
-  const viewerFollowsOwner =
+  const viewerIsCloseFriend =
     viewer && visit.userId && viewer.id !== visit.userId
-      ? await isFollowing(viewer.id, visit.userId)
+      ? await isCloseFriend(visit.userId, viewer.id)
       : false;
 
   return canViewVisit({
     visibility: visit.visibility,
     ownerUserId: visit.userId,
     viewerUserId: viewer?.id ?? null,
-    viewerFollowsOwner,
+    viewerIsCloseFriend,
   });
 }
 

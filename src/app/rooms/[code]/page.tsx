@@ -4,7 +4,7 @@ import { after } from "next/server";
 import { notFound } from "next/navigation";
 import { getUser, getProfile, getGuestVoterKey, type AuthUser } from "@/lib/auth";
 import { profileHref } from "@/lib/links";
-import { getRoomBoard, getRoomMeta, joinRoomAsMember, listMyGroups } from "../actions";
+import { getRoomBoard, getRoomMeta, joinRoomAsMember, listCloseFriends, listMyGroups } from "../actions";
 import { RoomBoardSkeleton } from "@/components/page-skeleton";
 import { RoomBoard } from "./board";
 
@@ -83,10 +83,11 @@ async function RoomBoardSection({
 
   const isHost = user?.id === board.room.hostUserId;
 
-  const [profile, guestKey, hostGroups] = await Promise.all([
+  const [profile, guestKey, hostGroups, hostCloseFriends] = await Promise.all([
     user ? getProfile(user.id) : Promise.resolve(null),
     user ? Promise.resolve(null as string | null) : getGuestVoterKey(),
     isHost && user ? listMyGroups(user.id) : Promise.resolve([]),
+    isHost && user ? listCloseFriends(user.id) : Promise.resolve([]),
   ]);
 
   if (user && profile && board.room.status === "open") {
@@ -178,6 +179,10 @@ async function RoomBoardSection({
       }))}
       members={members}
       groups={groups}
+      closeFriends={hostCloseFriends.map((f) => ({
+        username: f.username,
+        displayName: f.displayName,
+      }))}
       displayNameHint={profile?.displayName ?? ""}
       title={board.room.title}
     />

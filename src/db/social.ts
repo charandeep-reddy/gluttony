@@ -1,7 +1,7 @@
 import { cache } from "react";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db/client";
-import { cities, follows, places, profiles, visits } from "@/db/schema";
+import { cities, closeFriends, follows, places, profiles, visits } from "@/db/schema";
 import { profileAuthorVisitsFilter, publicVisitsFilter } from "@/lib/visibility";
 
 type Row = Record<string, unknown>;
@@ -21,6 +21,56 @@ export const getFollowingIds = cache(async (userId: string): Promise<string[]> =
     .from(follows)
     .where(eq(follows.followerUserId, userId));
   return rows.map((r) => r.id);
+});
+
+/** Friend user ids on the owner's Close Friends list. */
+export const getCloseFriendIds = cache(async (ownerUserId: string): Promise<string[]> => {
+  const rows = await db
+    .select({ id: closeFriends.friendUserId })
+    .from(closeFriends)
+    .where(eq(closeFriends.ownerUserId, ownerUserId));
+  return rows.map((r) => r.id);
+});
+
+/** Owners who listed this viewer as a close friend (reverse lookup for feeds). */
+export const getOwnerIdsWhoListedViewer = cache(
+  async (viewerUserId: string): Promise<string[]> => {
+    const rows = await db
+      .select({ id: closeFriends.ownerUserId })
+      .from(closeFriends)
+      .where(eq(closeFriends.friendUserId, viewerUserId));
+    return rows.map((r) => r.id);
+  },
+);
+
+export const isCloseFriend = cache(
+  async (ownerUserId: string, friendUserId: string): Promise<boolean> => {
+    if (ownerUserId === friendUserId) return true;
+    const [row] = await db
+      .select({ id: closeFriends.id })
+      .from(closeFriends)
+      .where(
+        and(
+          eq(closeFriends.ownerUserId, ownerUserId),
+          eq(closeFriends.friendUserId, friendUserId),
+        ),
+      )
+      .limit(1);
+    return !!row;
+  },
+);
+
+export const listCloseFriends = cache(async (ownerUserId: string) => {
+  return db
+    .select({
+      userId: profiles.userId,
+      username: profiles.username,
+      displayName: profiles.displayName,
+    })
+    .from(closeFriends)
+    .innerJoin(profiles, eq(closeFriends.friendUserId, profiles.userId))
+    .where(eq(closeFriends.ownerUserId, ownerUserId))
+    .orderBy(asc(profiles.username));
 });
 
 export const getFollowerCount = cache(async (userId: string) => {
@@ -90,10 +140,10 @@ export const getProfileByUsername = cache(async (username: string) => {
 export async function getProfileVisits(args: {
   profileUserId: string;
   viewerUserId: string | null;
-  viewerFollows: boolean;
+  viewerIsCloseFriend: boolean;
   limit?: number;
 }) {
-  const { profileUserId, viewerUserId, viewerFollows, limit = 40 } = args;
+  const { profileUserId, viewerUserId, viewerIsCloseFriend, limit = 40 } = args;
 
   const rows = await db
     .select({
@@ -108,7 +158,7 @@ export async function getProfileVisits(args: {
       profileAuthorVisitsFilter({
         authorUserId: profileUserId,
         viewerUserId,
-        viewerFollowsAuthor: viewerFollows,
+        viewerIsCloseFriend,
       }),
     )
     .orderBy(desc(visits.date))
@@ -123,7 +173,7 @@ export async function getProfileVisits(args: {
 export async function countVisibleProfileVisits(args: {
   profileUserId: string;
   viewerUserId: string | null;
-  viewerFollows: boolean;
+  viewerIsCloseFriend: boolean;
 }) {
   const [row] = await db
     .select({ n: sql<number>`count(*)::int` })
@@ -132,7 +182,7 @@ export async function countVisibleProfileVisits(args: {
       profileAuthorVisitsFilter({
         authorUserId: args.profileUserId,
         viewerUserId: args.viewerUserId,
-        viewerFollowsAuthor: args.viewerFollows,
+        viewerIsCloseFriend: args.viewerIsCloseFriend,
       }),
     );
   return Number(row?.n ?? 0);

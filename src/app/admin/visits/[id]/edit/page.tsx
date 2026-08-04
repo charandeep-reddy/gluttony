@@ -82,7 +82,7 @@ export default async function EditVisitPage({ params }: PageProps) {
             defaultValue={parseVisibility(visit.visibility)}
           >
             <option value="public">Public — on your profile</option>
-            <option value="circle">Circle — only people who follow you</option>
+            <option value="close_friends">Close friends — only your list</option>
           </FieldSelect>
         </Field>
       </SubmitForm>

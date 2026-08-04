@@ -170,12 +170,12 @@ async function SignedInHome({ userId, username }: { userId: string; username: st
 
       <section className="mt-10 pb-2">
         <div className="section-head">
-          <h2 className="text-2xl sm:text-3xl">Circle feed</h2>
+          <h2 className="text-2xl sm:text-3xl">From people you follow</h2>
         </div>
         {feed.length === 0 ? (
           <EmptyState
             title="Follow a palate"
-            description="Search for someone by username, or open a profile you already know — their notes show up here."
+            description="Search for someone by username — their public notes show up here. Close friends notes appear if they listed you."
             action={{ href: "/search", label: "Search people" }}
             secondaryAction={{ href: "/rooms", label: "Open rooms" }}
           />
