@@ -10,14 +10,11 @@ import {
   getProfileVisits,
   isFollowing,
 } from "@/db/social";
-import { profileHref, profileFollowersHref, profileFollowingHref, visitHref } from "@/lib/links";
+import { profileHref, visitHref } from "@/lib/links";
 import { Rating } from "@/components/rating";
 import { EmptyState } from "@/components/empty-state";
 import { PathCrumbs } from "@/components/path-crumbs";
-import { buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import { FollowButton } from "../follow-button";
-import { CopyProfileLink } from "../copy-profile-link";
+import { ProfileHero } from "../profile-hero";
 
 type PageProps = { params: Promise<{ username: string }> };
 
@@ -74,59 +71,18 @@ export default async function PublicProfilePage({ params }: PageProps) {
             { label: `@${profile.username}` },
           ]}
         />
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p className="meta mb-2">Food memory</p>
-            <h1 className="font-heading text-4xl font-bold tracking-tight sm:text-5xl">
-              {profile.displayName}
-            </h1>
-            <p className="mt-2 text-muted-foreground">@{profile.username}</p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <span
-                className="chip"
-                title="Visits marked public — anyone can open them"
-              >
-                {publicCount} public visit{publicCount === 1 ? "" : "s"}
-              </span>
-              <Link
-                href={profileFollowersHref(profile.username)}
-                className="chip transition-colors hover:bg-accent hover:text-accent-foreground"
-              >
-                {followers} follower{followers === 1 ? "" : "s"}
-              </Link>
-              <Link
-                href={profileFollowingHref(profile.username)}
-                className="chip transition-colors hover:bg-accent hover:text-accent-foreground"
-              >
-                {following} following
-              </Link>
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {isOwner ? (
-              <Link href="/profile" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
-                Edit profile
-              </Link>
-            ) : viewerProfile ? (
-              <FollowButton username={profile.username} initiallyFollowing={viewerFollows} />
-            ) : viewer ? (
-              <Link
-                href="/onboarding/username"
-                className={cn(buttonVariants({ size: "sm" }))}
-              >
-                Claim username to follow
-              </Link>
-            ) : (
-              <Link
-                href={`/login?next=${encodeURIComponent(profileHref(profile.username))}`}
-                className={cn(buttonVariants({ size: "sm" }))}
-              >
-                Sign in to follow
-              </Link>
-            )}
-            <CopyProfileLink username={profile.username} />
-          </div>
-        </div>
+        <ProfileHero
+          username={profile.username}
+          displayName={profile.displayName}
+          publicCount={publicCount}
+          initialFollowers={followers}
+          followingCount={following}
+          isOwner={isOwner}
+          canFollow={!!viewerProfile && !isOwner}
+          initiallyFollowing={viewerFollows}
+          viewerNeedsUsername={!!viewer && !viewerProfile && !isOwner}
+          signedOut={!viewer}
+        />
         <p className="lede mt-4 max-w-md">
           {isOwner
             ? "Your public journal. Share the link so people can follow your palate."
