@@ -11,11 +11,22 @@ import {
   isCloseFriend,
   isFollowing,
 } from "@/db/social";
+import {
+  countVisibleProfileSavedPlaces,
+  listProfileSavedPlaces,
+} from "@/db/saved-places";
+import {
+  countVisibleProfileSavedItems,
+  listProfileSavedItems,
+} from "@/db/saved-items";
 import { profileHref, visitHref } from "@/lib/links";
 import { visibilityLabel } from "@/lib/visibility";
+import { savedVisibilityLabel } from "@/lib/saved-visibility";
 import { Rating } from "@/components/rating";
 import { EmptyState } from "@/components/empty-state";
 import { PathCrumbs } from "@/components/path-crumbs";
+import { SavedPlaceCard } from "@/components/saved-place-card";
+import { SavedItemCard } from "@/components/saved-item-card";
 import { ProfileHero } from "../profile-hero";
 
 type PageProps = { params: Promise<{ username: string }> };
@@ -43,8 +54,28 @@ export default async function PublicProfilePage({ params }: PageProps) {
   const viewerIsCloseFriend =
     viewer && !isOwner ? await isCloseFriend(profile.userId, viewer.id) : isOwner;
 
-  const [visits, followers, following, publicCount, visibleCount] = await Promise.all([
+  const [
+    visits,
+    savedList,
+    savedItemsList,
+    followers,
+    following,
+    publicCount,
+    visibleCount,
+    savedCount,
+    savedItemsCount,
+  ] = await Promise.all([
     getProfileVisits({
+      profileUserId: profile.userId,
+      viewerUserId: viewer?.id ?? null,
+      viewerIsCloseFriend,
+    }),
+    listProfileSavedPlaces({
+      profileUserId: profile.userId,
+      viewerUserId: viewer?.id ?? null,
+      viewerIsCloseFriend,
+    }),
+    listProfileSavedItems({
       profileUserId: profile.userId,
       viewerUserId: viewer?.id ?? null,
       viewerIsCloseFriend,
@@ -53,6 +84,16 @@ export default async function PublicProfilePage({ params }: PageProps) {
     getFollowingCount(profile.userId),
     countPublicVisitsByUser(profile.userId),
     countVisibleProfileVisits({
+      profileUserId: profile.userId,
+      viewerUserId: viewer?.id ?? null,
+      viewerIsCloseFriend,
+    }),
+    countVisibleProfileSavedPlaces({
+      profileUserId: profile.userId,
+      viewerUserId: viewer?.id ?? null,
+      viewerIsCloseFriend,
+    }),
+    countVisibleProfileSavedItems({
       profileUserId: profile.userId,
       viewerUserId: viewer?.id ?? null,
       viewerIsCloseFriend,
@@ -90,14 +131,86 @@ export default async function PublicProfilePage({ params }: PageProps) {
         />
         <p className="lede mt-4 max-w-md">
           {isOwner
-            ? "Your journal. Public notes are for everyone; Close friends notes stay private."
+            ? "Your journal and shortlist. Public saves and visits are for everyone; Close friends items stay private."
             : viewerIsCloseFriend
               ? "You’re on their Close friends list — public and private notes show below."
               : viewerFollows
-                ? "You’re following this palate — public notes show below."
+                ? "You’re following this palate — public notes and saves show below."
                 : "Short public notes from tables they trust. Follow for their public feed."}
         </p>
       </header>
+
+      {(savedList.length > 0 || isOwner) && (
+        <section className="mb-10">
+          <div className="section-head">
+            <h2 className="text-2xl sm:text-3xl">Visit next</h2>
+            <span className="chip" title="Places saved for a future visit">
+              {savedCount}
+            </span>
+          </div>
+          {savedList.length === 0 ? (
+            <EmptyState
+              title="No saved places yet"
+              description="Tap Visit next on any place page — pick Public or Close friends and it saves instantly."
+              action={{ href: "/places", label: "Browse places" }}
+            />
+          ) : (
+            <ul className="grid grid-cols-2 gap-3 sm:gap-4">
+              {savedList.map(({ saved, place, city }, index) => (
+                <li key={saved.id} className="min-w-0">
+                  <SavedPlaceCard
+                    place={place}
+                    city={city}
+                    priority={index < 2}
+                    meta={
+                      isOwner && saved.visibility !== "public"
+                        ? savedVisibilityLabel(saved.visibility)
+                        : undefined
+                    }
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {(savedItemsList.length > 0 || isOwner) && (
+        <section className="mb-10">
+          <div className="section-head">
+            <h2 className="text-2xl sm:text-3xl">Want to try</h2>
+            <span className="chip" title="Dishes saved to order later">
+              {savedItemsCount}
+            </span>
+          </div>
+          {savedItemsList.length === 0 ? (
+            <EmptyState
+              title="No saved dishes yet"
+              description="Tap Want to try on any dish page — pick who can see it and you're done."
+              action={{ href: "/places", label: "Browse places" }}
+            />
+          ) : (
+            <ul className="grid grid-cols-2 gap-3 sm:gap-4">
+              {savedItemsList.map(({ saved, item, place, city, visit }, index) => (
+                <li key={saved.id} className="min-w-0">
+                  <SavedItemCard
+                    item={item}
+                    place={place}
+                    city={city}
+                    visitId={visit.id}
+                    priority={index < 2}
+                    meta={
+                      isOwner && saved.visibility !== "public"
+                        ? savedVisibilityLabel(saved.visibility)
+                        : undefined
+                    }
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       <section>
         <div className="section-head">

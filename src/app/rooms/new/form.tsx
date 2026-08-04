@@ -25,12 +25,14 @@ export function NewRoomForm({
   cities: cityOptions,
   groups,
   closeFriendsCount,
+  savedPlaces: initialSavedPlaces,
   selfUsername,
 }: {
   places: PlaceOpt[];
   cities: CityOpt[];
   groups: GroupOpt[];
   closeFriendsCount: number;
+  savedPlaces: PlaceOpt[];
   selfUsername: string;
 }) {
   const [state, action, pending] = useActionState(createRoom, initial);
@@ -78,10 +80,26 @@ export function NewRoomForm({
     return () => clearTimeout(t);
   }, [placeState.place]);
 
-  const visiblePlaces = useMemo(() => {
-    if (cityId === "") return places;
-    return places.filter((p) => p.cityId === cityId);
-  }, [places, cityId]);
+  const savedForCity = useMemo(() => {
+    if (cityId === "") return [];
+    return initialSavedPlaces.filter((p) => p.cityId === cityId);
+  }, [initialSavedPlaces, cityId]);
+
+  const savedIdsForCity = useMemo(
+    () => new Set(savedForCity.map((p) => p.id)),
+    [savedForCity],
+  );
+
+  const catalogPlaces = useMemo(() => {
+    let list = places;
+    if (cityId !== "") {
+      list = list.filter((p) => p.cityId === cityId);
+    }
+    return list.filter((p) => !savedIdsForCity.has(p.id));
+  }, [places, cityId, savedIdsForCity]);
+
+  const currentCityName =
+    cityId !== "" ? citiesFromPlaces.find((c) => c.id === cityId)?.name : undefined;
 
   const busy = pending || placePending;
 
@@ -146,9 +164,44 @@ export function NewRoomForm({
             </Field>
           )}
 
+          {savedForCity.length > 0 && (
+            <div className="space-y-3">
+              <p className="meta">
+                From visit next
+                {currentCityName ? ` · ${currentCityName}` : null}
+              </p>
+              <ul className="grid gap-2 sm:grid-cols-2">
+                {savedForCity.map((p) => {
+                  const on = selected.includes(p.id);
+                  return (
+                    <li key={`saved-${p.id}`}>
+                      <button
+                        type="button"
+                        onClick={() => toggle(p.id)}
+                        disabled={busy}
+                        className={cn(
+                          "tile flex w-full items-center justify-between gap-3 p-4 text-left transition-all disabled:opacity-70",
+                          on && "ring-2 ring-primary/70",
+                        )}
+                      >
+                        <div className="min-w-0">
+                          <p className="font-heading font-semibold">{p.name}</p>
+                          <p className="meta mt-1">{p.cityName}</p>
+                        </div>
+                        <span className={on ? "chip-accent" : "chip"}>
+                          {on ? "In" : "Add"}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+
           <div className="space-y-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <p className="meta">Places ({selected.length} selected)</p>
+              <p className="meta">More places ({selected.length} selected)</p>
               <Button
                 type="button"
                 variant="outline"
@@ -169,11 +222,15 @@ export function NewRoomForm({
               <p className="lede">
                 No places yet — add one here so you can start a room.
               </p>
-            ) : visiblePlaces.length === 0 && !showNewPlace ? (
+            ) : catalogPlaces.length === 0 && savedForCity.length === 0 && !showNewPlace ? (
               <p className="lede">No places in this city yet — add one below.</p>
+            ) : catalogPlaces.length === 0 && !showNewPlace ? (
+              <p className="text-sm text-muted-foreground">
+                All places in this city are from your visit next list above.
+              </p>
             ) : (
               <ul className="grid gap-2 sm:grid-cols-2">
-                {visiblePlaces.map((p) => {
+                {catalogPlaces.map((p) => {
                   const on = selected.includes(p.id);
                   return (
                     <li key={p.id}>

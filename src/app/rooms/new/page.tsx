@@ -2,6 +2,7 @@ import { asc } from "drizzle-orm";
 import { db } from "@/db/client";
 import { cities } from "@/db/schema";
 import { requireProfile } from "@/lib/auth";
+import { listUserSavedPlaces } from "@/db/saved-places";
 import { listCloseFriends, listMyGroups, placesForPicker } from "../actions";
 import { NewRoomForm } from "./form";
 import { PathCrumbs } from "@/components/path-crumbs";
@@ -14,9 +15,10 @@ export default async function NewRoomPage() {
     placesForPicker(),
     db.select({ id: cities.id, name: cities.name }).from(cities).orderBy(asc(cities.name)),
   ]);
-  const [groups, closeFriends] = await Promise.all([
+  const [groups, closeFriends, savedRows] = await Promise.all([
     listMyGroups(user.id),
     listCloseFriends(user.id),
+    listUserSavedPlaces(user.id, 50),
   ]);
 
   return (
@@ -48,6 +50,12 @@ export default async function NewRoomPage() {
           name: place.name,
           cityId: place.cityId,
           cityName,
+        }))}
+        savedPlaces={savedRows.map(({ place, city }) => ({
+          id: place.id,
+          name: place.name,
+          cityId: place.cityId,
+          cityName: city.name,
         }))}
       />
     </main>

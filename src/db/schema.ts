@@ -139,6 +139,51 @@ export const closeFriends = pgTable(
   ],
 );
 
+/** Visit next — places to visit later; public | close_friends visibility */
+export const savedPlaces = pgTable(
+  "saved_places",
+  {
+    id: serial("id").primaryKey(),
+    userId: text("user_id")
+      .references(() => profiles.userId, { onDelete: "cascade" })
+      .notNull(),
+    placeId: integer("place_id")
+      .references(() => places.id, { onDelete: "cascade" })
+      .notNull(),
+    visibility: text("visibility").notNull().default("public"),
+    note: text("note"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("saved_places_user_place_unique").on(table.userId, table.placeId),
+    index("saved_places_user_id_idx").on(table.userId),
+    index("saved_places_place_id_idx").on(table.placeId),
+    index("saved_places_user_id_visibility_idx").on(table.userId, table.visibility),
+  ],
+);
+
+/** Want to try — dishes to order later; public | close_friends visibility */
+export const savedItems = pgTable(
+  "saved_items",
+  {
+    id: serial("id").primaryKey(),
+    userId: text("user_id")
+      .references(() => profiles.userId, { onDelete: "cascade" })
+      .notNull(),
+    itemId: integer("item_id")
+      .references(() => items.id, { onDelete: "cascade" })
+      .notNull(),
+    visibility: text("visibility").notNull().default("public"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("saved_items_user_item_unique").on(table.userId, table.itemId),
+    index("saved_items_user_id_idx").on(table.userId),
+    index("saved_items_item_id_idx").on(table.itemId),
+    index("saved_items_user_id_visibility_idx").on(table.userId, table.visibility),
+  ],
+);
+
 /** Lightweight first-party activation / funnel events */
 export const productEvents = pgTable(
   "product_events",

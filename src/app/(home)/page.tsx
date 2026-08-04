@@ -8,6 +8,8 @@ import { placeHref, profileHref, visitHref } from "@/lib/links";
 import { Rating } from "@/components/rating";
 import { MediaImage, MediaFallback } from "@/components/media-image";
 import { EmptyState } from "@/components/empty-state";
+import { SavedPlaceCard } from "@/components/saved-place-card";
+import { SavedItemCard } from "@/components/saved-item-card";
 import { PrefetchLikelyRoutes } from "@/components/prefetch-likely-routes";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -93,7 +95,8 @@ async function GuestHome() {
 }
 
 async function SignedInHome({ userId, username }: { userId: string; username: string }) {
-  const { cities: cityRows, myVisits, feed, stats } = await getPersonalizedHome(userId);
+  const { cities: cityRows, myVisits, feed, savedPlaces, savedItems, stats } =
+    await getPersonalizedHome(userId);
 
   const authorIds = [
     ...new Set(feed.map((f) => f.visit.userId).filter((id): id is string => !!id)),
@@ -160,6 +163,9 @@ async function SignedInHome({ userId, username }: { userId: string; username: st
           </div>
         ))}
       </section>
+
+      <SavedPlacesGrid savedPlaces={savedPlaces} username={username} />
+      <SavedItemsGrid savedItems={savedItems} username={username} />
 
       <VisitGrid
         title="Your visits"
@@ -268,6 +274,112 @@ function CitiesStrip({
                 <p className="font-heading text-xl font-semibold tracking-tight">{city.name}</p>
                 {city.state && <p className="meta mt-1.5">{city.state}</p>}
               </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function SavedPlacesGrid({
+  savedPlaces,
+  username,
+}: {
+  savedPlaces: {
+    saved: { visibility: string };
+    place: { name: string; slug: string; image: string | null };
+    city: { name: string; slug: string };
+  }[];
+  username: string;
+}) {
+  return (
+    <section className="mt-10 pb-2">
+      <div className="section-head">
+        <h2 className="text-2xl sm:text-3xl">Visit next</h2>
+        <div className="flex flex-wrap items-center gap-3">
+          {savedPlaces.length > 0 && (
+            <>
+              <Link
+                href="/rooms/new"
+                className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+              >
+                <Users className="size-3.5" />
+                Start a room
+              </Link>
+              <Link
+                href={profileHref(username)}
+                className="text-sm font-medium text-primary hover:underline"
+              >
+                All on profile
+              </Link>
+            </>
+          )}
+        </div>
+      </div>
+      {savedPlaces.length === 0 ? (
+        <EmptyState
+          title="No places saved yet"
+          description="Tap Visit next on a place page — pick Public or Close friends, and it saves instantly."
+          action={{ href: "/places", label: "Browse places" }}
+          secondaryAction={{ href: "/rooms/new", label: "Start a room" }}
+        />
+      ) : (
+        <ul className="grid grid-cols-2 gap-3 sm:gap-4">
+          {savedPlaces.map(({ place, city }, index) => (
+            <li key={`${city.slug}-${place.slug}`} className="min-w-0">
+              <SavedPlaceCard place={place} city={city} priority={index < 2} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function SavedItemsGrid({
+  savedItems,
+  username,
+}: {
+  savedItems: {
+    saved: { visibility: string };
+    item: { id: number; name: string; image: string | null };
+    visit: { id: number };
+    place: { name: string; slug: string };
+    city: { name: string; slug: string };
+  }[];
+  username: string;
+}) {
+  return (
+    <section className="mt-10 pb-2">
+      <div className="section-head">
+        <h2 className="text-2xl sm:text-3xl">Want to try</h2>
+        {savedItems.length > 0 && (
+          <Link
+            href={profileHref(username)}
+            className="text-sm font-medium text-primary hover:underline"
+          >
+            All on profile
+          </Link>
+        )}
+      </div>
+      {savedItems.length === 0 ? (
+        <EmptyState
+          title="No dishes saved yet"
+          description="Tap Want to try on any dish page — pick who can see it and you're done."
+          action={{ href: "/places", label: "Browse places" }}
+        />
+      ) : (
+        <ul className="grid grid-cols-2 gap-3 sm:gap-4">
+          {savedItems.map(({ item, place, city, visit }, index) => (
+            <li key={item.id} className="min-w-0">
+              <SavedItemCard
+                item={item}
+                place={place}
+                city={city}
+                visitId={visit.id}
+                priority={index < 2}
+              />
             </li>
           ))}
         </ul>

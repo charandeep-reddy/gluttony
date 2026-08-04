@@ -10,6 +10,10 @@ export type ProductEventName =
   | "winner_maps_open"
   | "follow"
   | "unfollow"
+  | "place_saved"
+  | "place_unsaved"
+  | "item_saved"
+  | "item_unsaved"
   | "pick_spin"
   | "signup_claimed";
 

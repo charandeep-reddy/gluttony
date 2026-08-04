@@ -7,13 +7,15 @@ import {
   getVisitById,
 } from "@/db/queries";
 import { isCloseFriend } from "@/db/social";
-import { placeHref, visitHref } from "@/lib/links";
+import { getSavedItemForUser } from "@/db/saved-items";
+import { placeHref, visitHref, itemHref } from "@/lib/links";
 import { canEdit, getUser } from "@/lib/auth";
-import { canViewVisit } from "@/lib/visibility";
+import { canViewVisit, parseVisibility } from "@/lib/visibility";
 import { MediaImage } from "@/components/media-image";
 import { Rating } from "@/components/rating";
 import { PathCrumbs } from "@/components/path-crumbs";
 import { AdminEditLink } from "@/components/admin/admin-edit-link";
+import { WantToTryItemButton } from "@/components/want-to-try-item-button";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -74,10 +76,12 @@ export default async function ItemPage({ params }: PageProps) {
   const iId = Number(itemId);
   if (!Number.isInteger(vId) || !Number.isInteger(iId)) notFound();
 
-  const [visit, item, showEdit] = await Promise.all([
+  const viewer = await getUser();
+  const [visit, item, showEdit, savedRow] = await Promise.all([
     getVisitById(vId),
     getItemById(iId),
     canEdit(),
+    viewer ? getSavedItemForUser(viewer.id, iId) : Promise.resolve(null),
   ]);
   if (!visit || visit.placeId !== place.id) notFound();
   if (!item || item.visitId !== visit.id) notFound();
@@ -125,6 +129,15 @@ export default async function ItemPage({ params }: PageProps) {
           )}
 
           <div className="mt-6 flex flex-wrap gap-2.5">
+            <WantToTryItemButton
+              itemId={item.id}
+              initiallySaved={!!savedRow}
+              initialVisibility={
+                savedRow ? parseVisibility(savedRow.visibility) : "public"
+              }
+              loginNext={itemHref(city.slug, place.slug, visit.id, item.id)}
+              signedOut={!viewer}
+            />
             {place.mapsUrl && (
               <a
                 href={place.mapsUrl}

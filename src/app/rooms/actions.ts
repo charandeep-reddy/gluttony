@@ -28,6 +28,7 @@ import { createPlaceCore } from "@/lib/create-place";
 import { trackEvent, type ProductEventName } from "@/lib/events";
 import { listMyGroups } from "@/app/profile/actions";
 import { getCloseFriendIds, listCloseFriends } from "@/db/social";
+import { countSavedPlacesFromList } from "@/db/saved-places";
 
 export type RoomActionState = {
   error?: string;
@@ -181,6 +182,8 @@ export async function createRoom(
         .onConflictDoNothing();
     }
 
+    const savedPlaceCount = await countSavedPlacesFromList(user.id, uniquePlaces);
+
     await trackEvent("room_created", {
       userId: user.id,
       properties: {
@@ -188,6 +191,7 @@ export async function createRoom(
         code: room.code,
         placeCount: uniquePlaces.length,
         inviteCount: inviteUserIds.size,
+        fromSavedCount: savedPlaceCount,
       },
     });
 

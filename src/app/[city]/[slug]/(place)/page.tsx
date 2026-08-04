@@ -2,15 +2,17 @@ import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { notFound } from "next/navigation";
 import { getCityBySlug, getPlaceByCityIdSlug, getPlaceRating, getVisitsByPlace } from "@/db/queries";
-import { placeItemsHref, visitHref, logVisitHref, profileHref } from "@/lib/links";
+import { getSavedPlaceForUser } from "@/db/saved-places";
+import { placeItemsHref, visitHref, logVisitHref, profileHref, placeHref } from "@/lib/links";
 import { canEdit, getUser } from "@/lib/auth";
 import { getProfilesByUserIds } from "@/db/social";
-import { visibilityLabel } from "@/lib/visibility";
+import { visibilityLabel, parseVisibility } from "@/lib/visibility";
 import { MediaImage, MediaFallback } from "@/components/media-image";
 import { Rating } from "@/components/rating";
 import { PathCrumbs } from "@/components/path-crumbs";
 import { EmptyState } from "@/components/empty-state";
 import { AdminEditLink } from "@/components/admin/admin-edit-link";
+import { VisitNextButton } from "@/components/visit-next-button";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -33,10 +35,11 @@ export default async function PlacePage({ params }: PageProps) {
   if (!place) notFound();
 
   const viewer = await getUser();
-  const [placeVisits, placeRating, showEdit] = await Promise.all([
+  const [placeVisits, placeRating, showEdit, savedRow] = await Promise.all([
     getVisitsByPlace(place.id, viewer?.id ?? null),
     getPlaceRating(place.id),
     canEdit(),
+    viewer ? getSavedPlaceForUser(viewer.id, place.id) : Promise.resolve(null),
   ]);
 
   const authorIds = [
@@ -122,6 +125,15 @@ export default async function PlacePage({ params }: PageProps) {
           >
             Log a visit
           </Link>
+          <VisitNextButton
+            placeId={place.id}
+            initiallySaved={!!savedRow}
+            initialVisibility={
+              savedRow ? parseVisibility(savedRow.visibility) : "public"
+            }
+            loginNext={placeHref(city.slug, place.slug)}
+            signedOut={!viewer}
+          />
           {showEdit && (
             <AdminEditLink href={`/admin/places/${place.id}/edit`} allowed />
           )}

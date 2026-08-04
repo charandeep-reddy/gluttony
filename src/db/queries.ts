@@ -6,6 +6,8 @@ import { cities, items, places, visits } from "@/db/schema";
 import { computePlaceRating, type PlaceRating } from "@/lib/rating";
 import { publicVisitsFilter, visibleVisitsFilter } from "@/lib/visibility";
 import { getFollowingIds, getOwnerIdsWhoListedViewer } from "@/db/social";
+import { listUserSavedItems } from "@/db/saved-items";
+import { listUserSavedPlaces } from "@/db/saved-places";
 
 type Row = Record<string, unknown>;
 
@@ -307,7 +309,8 @@ export async function getPersonalizedHome(userId: string) {
         ? feedParts[0]!
         : or(...feedParts);
 
-  const [myVisits, feed, cityRows, [placeCount], [myVisitCount]] = await Promise.all([
+  const [myVisits, feed, savedPlaces, savedItems, cityRows, [placeCount], [myVisitCount]] =
+    await Promise.all([
     db
       .select({
         visit: visits,
@@ -334,6 +337,8 @@ export async function getPersonalizedHome(userId: string) {
           .orderBy(desc(visits.date))
           .limit(12)
       : Promise.resolve([]),
+    listUserSavedPlaces(userId, 5),
+    listUserSavedItems(userId, 5),
     db.select().from(cities).orderBy(asc(cities.name)),
     db.select({ n: sql<number>`count(*)::int` }).from(places),
     db
@@ -352,6 +357,8 @@ export async function getPersonalizedHome(userId: string) {
       ...r,
       visit: reviveDates(r.visit, ["date", "createdAt"]),
     })),
+    savedPlaces,
+    savedItems,
     stats: {
       places: Number(placeCount?.n ?? 0),
       visits: Number(myVisitCount?.n ?? 0),
