@@ -27,28 +27,30 @@ export default async function AdminPage({ searchParams }: PageProps) {
         <p className="lede mt-3 max-w-md">
           Save visits to your food memory. Places stay shared — the notes are yours.
         </p>
-        <div className="mt-6 grid grid-cols-2 gap-3 sm:max-w-lg">
-          <Link href="/admin/visit/new" className={cn(buttonVariants(), "justify-center")}>
+        <div className="mt-6 space-y-3 sm:max-w-lg">
+          <Link href="/admin/visit/new" className={cn(buttonVariants(), "flex w-full justify-center")}>
             Log a visit
           </Link>
-          <Link
-            href={profileHref(profile.username)}
-            className={cn(buttonVariants({ variant: "outline" }), "justify-center")}
-          >
-            View profile
-          </Link>
-          <Link
-            href="/admin/places/new"
-            className={cn(buttonVariants({ variant: "outline" }), "justify-center")}
-          >
-            New place
-          </Link>
-          <Link
-            href="/admin/cities/new"
-            className={cn(buttonVariants({ variant: "outline" }), "justify-center")}
-          >
-            New city
-          </Link>
+          <div className="grid grid-cols-3 gap-2">
+            <Link
+              href={profileHref(profile.username)}
+              className={cn(buttonVariants({ variant: "outline" }), "justify-center px-2 text-center text-xs sm:text-sm")}
+            >
+              Profile
+            </Link>
+            <Link
+              href="/admin/places/new"
+              className={cn(buttonVariants({ variant: "outline" }), "justify-center px-2 text-center text-xs sm:text-sm")}
+            >
+              Place
+            </Link>
+            <Link
+              href="/admin/cities/new"
+              className={cn(buttonVariants({ variant: "outline" }), "justify-center px-2 text-center text-xs sm:text-sm")}
+            >
+              City
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -86,23 +88,26 @@ export default async function AdminPage({ searchParams }: PageProps) {
               });
               return (
                 <li key={visit.id}>
-                  <article className="tile flex items-center justify-between gap-3 p-4">
-                    <div className="min-w-0 flex-1">
-                      <Link
-                        href={visitHref(city.slug, place.slug, visit.id)}
-                        className="truncate font-heading text-lg font-semibold hover:text-primary"
-                      >
+                  <article className="tile relative flex items-center gap-3 p-4">
+                    <Link
+                      href={visitHref(city.slug, place.slug, visit.id)}
+                      className="min-w-0 flex-1 after:absolute after:inset-0"
+                    >
+                      <p className="truncate font-heading text-lg font-semibold hover:text-primary">
                         {place.name}
-                      </Link>
+                      </p>
                       <p className="meta mt-1 truncate">
                         {city.name} · {dateLabel}
                       </p>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
+                    </Link>
+                    <div className="relative z-10 flex shrink-0 items-center gap-2">
                       {visit.rating > 0 && <Rating value={visit.rating} size="compact" />}
                       <Link
                         href={`/admin/visits/${visit.id}/edit`}
-                        className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}
+                        className={cn(
+                          buttonVariants({ variant: "ghost" }),
+                          "min-h-11 px-3 md:h-9 md:min-h-0",
+                        )}
                       >
                         Edit
                       </Link>

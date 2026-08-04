@@ -78,7 +78,10 @@ export function SaveVisibilityButton({
     return (
       <Link
         href={`/login?next=${encodeURIComponent(loginNext)}`}
-        className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+        className={cn(
+          buttonVariants({ variant: "outline" }),
+          "md:h-9 md:px-3.5 md:text-sm",
+        )}
       >
         <Icon className="size-3.5" />
         {label}
@@ -134,11 +137,11 @@ export function SaveVisibilityButton({
         <Button
           type="button"
           variant={optimistic.saved ? "default" : "outline"}
-          size="sm"
           disabled={pending}
           onClick={openMenu}
           aria-haspopup="dialog"
           aria-expanded={menuOpen}
+          className="md:h-9 md:px-3.5 md:text-sm"
         >
           <ActiveIcon className="size-3.5" />
           {label}

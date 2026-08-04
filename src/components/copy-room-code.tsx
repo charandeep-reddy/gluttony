@@ -26,7 +26,7 @@ export function CopyRoomCode({ code }: { code: string }) {
         void copy();
       }}
       className={cn(
-        "chip inline-flex items-center gap-1 font-mono tabular-nums transition-colors hover:bg-accent",
+        "chip inline-flex min-h-11 min-w-11 items-center justify-center gap-1 px-3.5 font-mono tabular-nums transition-colors hover:bg-accent",
         copied && "text-live",
       )}
       aria-label={copied ? "Room code copied" : `Copy room code ${code}`}

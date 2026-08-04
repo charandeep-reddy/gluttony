@@ -3,14 +3,14 @@ import { profileHref } from "@/lib/links";
 import { PathCrumbs } from "@/components/path-crumbs";
 import { SettingsHashScroll } from "@/components/settings-hash-scroll";
 import { SettingsNav } from "@/components/settings-nav";
-import { logout } from "@/app/login/actions";
 import { listMyCloseFriends, listMyGroups } from "./actions";
 import { ProfileForm } from "./profile-form";
 import { CloseFriendsSection } from "./close-friends";
 import { GroupsSection } from "./groups";
 import { DeleteAccountSection } from "./delete-account";
+import { LogoutButton } from "@/components/logout-button";
 import Link from "next/link";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Settings — Gluttony" };
@@ -52,7 +52,7 @@ export default async function ProfilePage() {
       <div className="md:grid md:grid-cols-[10rem_minmax(0,1fr)] md:gap-10">
         <SettingsNav />
         <div className="space-y-12 min-w-0">
-        <section id="identity" className="scroll-mt-24 space-y-5">
+        <section id="identity" className="scroll-mt-32 space-y-5">
           <div>
             <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">Identity</h2>
             <p className="lede mt-2 max-w-md">
@@ -64,7 +64,7 @@ export default async function ProfilePage() {
 
         <SettingsDivider />
 
-        <section id="people" className="scroll-mt-24 space-y-10">
+        <section id="people" className="scroll-mt-32 space-y-10">
           <div>
             <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">People</h2>
             <p className="lede mt-2 max-w-md">
@@ -84,7 +84,7 @@ export default async function ProfilePage() {
 
         <SettingsDivider />
 
-        <section id="account" className="scroll-mt-24 space-y-5">
+        <section id="account" className="scroll-mt-32 space-y-5">
           <div>
             <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">Account</h2>
             <p className="lede mt-2 max-w-md">Signed-in email and session.</p>
@@ -97,11 +97,7 @@ export default async function ProfilePage() {
                 <p className="meta mt-1">Site admin</p>
               ) : null}
             </div>
-            <form action={logout}>
-              <Button type="submit" variant="outline" size="sm">
-                Log out
-              </Button>
-            </form>
+            <LogoutButton variant="outline" size="sm" className="min-h-11 md:h-9 md:min-h-0" />
           </div>
         </section>
 

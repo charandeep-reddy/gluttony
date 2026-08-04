@@ -52,7 +52,7 @@ export function GroupsSection({
   };
 
   return (
-    <section id="groups" className="scroll-mt-24 space-y-5">
+    <section id="groups" className="scroll-mt-32 space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h3 className="text-xl font-semibold tracking-tight sm:text-2xl">Groups</h3>
         {!creating && editingId === null && (

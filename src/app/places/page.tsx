@@ -42,7 +42,7 @@ export default async function PlacesPage() {
           <PlacesCityNav cities={cityNav} />
           <div className="space-y-12">
           {[...byCity.entries()].map(([cityName, cityPlaces]) => (
-            <section key={cityName} id={`city-${cityPlaces[0]!.citySlug}`} className="scroll-mt-28">
+            <section key={cityName} id={`city-${cityPlaces[0]!.citySlug}`} className="scroll-mt-32">
               <div className="section-head">
                 <Link href={`/${cityPlaces[0]!.citySlug}`} className="group min-w-0">
                   <h2 className="truncate text-2xl group-hover:text-primary sm:text-3xl">{cityName}</h2>

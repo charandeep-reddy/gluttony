@@ -198,7 +198,9 @@ export function RoomBoard({
   const [copied, setCopied] = useState(false);
   const [shareLabel, setShareLabel] = useState<"Share" | "Copied">("Share");
   const [invitePending, startInvite] = useTransition();
+  const [inviteOpen, setInviteOpen] = useState(false);
   const [voterKey, setVoterKey] = useState(initialVoterKey ?? "");
+  const voteListRef = useRef<HTMLElement | null>(null);
   const [realtimeKey, setRealtimeKey] = useState(0);
 
   const voterKeyRef = useRef(voterKey);
@@ -679,8 +681,15 @@ export function RoomBoard({
           <span className="meta">Enter your name to vote</span>
           <input
             value={displayName}
-            onChange={(e) => setDisplayName(e.target.value)}
-            className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-base outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20"
+            onChange={(e) => {
+              setDisplayName(e.target.value);
+              if (e.target.value.trim().length > 0) {
+                requestAnimationFrame(() => {
+                  voteListRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                });
+              }
+            }}
+            className="min-h-11 w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-base outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20"
             placeholder="What should we call you?"
             autoFocus
           />
@@ -693,89 +702,20 @@ export function RoomBoard({
       )}
 
       <div className="flex flex-wrap items-center gap-2.5">
-        <Button type="button" variant="outline" size="sm" onClick={shareLink}>
+        <Button type="button" variant="outline" onClick={shareLink} className="min-h-11 md:h-9 md:min-h-0">
           {copied ? <Check className="size-3.5" /> : <Share2 className="size-3.5" />}
           {shareLabel}
         </Button>
         {isHost && open && (
           <form action={closeRoom}>
             <input type="hidden" name="code" value={code} />
-            <Button type="submit" variant="secondary" size="sm">
+            <Button type="submit" variant="secondary" className="min-h-11 md:h-9 md:min-h-0">
               Close poll
             </Button>
           </form>
         )}
         {isHost && <DeleteRoomButton code={code} title={title} />}
       </div>
-
-      {isHost && open && (
-        <div className="tile space-y-4 p-4 sm:p-5">
-          <div className="space-y-3">
-            <p className="meta">Invite by username</p>
-            <UsernamePicker
-              mode="single"
-              exclude={optimisticMembers.map((m) => m.username)}
-              onPick={invite}
-              disabled={invitePending}
-              placeholder="Search username…"
-            />
-          </div>
-          <div className="space-y-3">
-            <p className="meta">Close friends</p>
-            {closeFriends.length === 0 ? (
-              <ProfileLinkHint
-                message="No close friends yet."
-                linkText="Add them in Settings"
-                href="/profile#close-friends"
-              />
-            ) : (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={invitePending}
-                onClick={inviteAllCloseFriends}
-              >
-                Invite Close friends
-                <span className="meta ml-1.5 normal-case tracking-normal">
-                  ({closeFriends.length})
-                </span>
-              </Button>
-            )}
-          </div>
-          <div className="space-y-3">
-            <p className="meta">Invite a group</p>
-            {groups.length === 0 ? (
-              <ProfileLinkHint
-                message="No groups yet."
-                linkText="Create one in Settings"
-                href="/profile#groups"
-              />
-            ) : (
-              <ul className="flex flex-wrap gap-2">
-                {groups.map((g) => (
-                  <li key={g.id}>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={invitePending}
-                      onClick={() => inviteWholeGroup(g.id, g.name)}
-                    >
-                      {g.name}
-                      <span className="meta ml-1.5 normal-case tracking-normal">
-                        ({g.memberCount})
-                      </span>
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
-      )}
-
-      {inviteMsg && <p className="text-sm text-muted-foreground">{inviteMsg}</p>}
 
       {!open && winner && (
         <section className="space-y-3">
@@ -792,10 +732,10 @@ export function RoomBoard({
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="meta mb-1">Tonight’s pick</p>
-                  <h2 className="truncate font-heading text-2xl font-bold tracking-tight sm:text-3xl">
+                  <h2 className="break-words font-heading text-2xl font-bold tracking-tight sm:text-3xl">
                     {winner.placeName}
                   </h2>
-                  <p className="meta mt-1 truncate">
+                  <p className="meta mt-1 line-clamp-2">
                     {winner.cityName}
                     {" · "}
                     {winner.address}
@@ -803,48 +743,51 @@ export function RoomBoard({
                 </div>
                 <span className="chip-live shrink-0">Winner</span>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-              <a
-                href={mapsDirectionsHref({
-                  mapsUrl: winner.mapsUrl,
-                  name: winner.placeName,
-                  address: winner.address,
-                })}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={openWinnerMaps}
-                className={cn(buttonVariants({ size: "sm" }))}
-              >
-                <MapPin className="size-3.5" />
-                Open in Maps
-              </a>
-              <Link
-                href={
-                  isSignedIn
-                    ? logVisitHref({ placeId: winner.placeId })
-                    : `/login?next=${encodeURIComponent(logVisitHref({ placeId: winner.placeId }))}`
-                }
-                className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-              >
-                {isSignedIn ? "Save to journal" : "Sign in to log"}
-              </Link>
-              <Link
-                href={placeHref(winner.citySlug, winner.placeSlug)}
-                className={cn(
-                  buttonVariants({ variant: "ghost", size: "sm" }),
-                  "text-muted-foreground",
-                )}
-              >
-                Place page
-              </Link>
-            </div>
+              <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                <a
+                  href={mapsDirectionsHref({
+                    mapsUrl: winner.mapsUrl,
+                    name: winner.placeName,
+                    address: winner.address,
+                  })}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={openWinnerMaps}
+                  className={cn(buttonVariants(), "w-full justify-center sm:w-auto")}
+                >
+                  <MapPin className="size-3.5" />
+                  Open in Maps
+                </a>
+                <Link
+                  href={
+                    isSignedIn
+                      ? logVisitHref({ placeId: winner.placeId })
+                      : `/login?next=${encodeURIComponent(logVisitHref({ placeId: winner.placeId }))}`
+                  }
+                  className={cn(
+                    buttonVariants({ variant: "outline" }),
+                    "w-full justify-center sm:w-auto",
+                  )}
+                >
+                  {isSignedIn ? "Save to journal" : "Sign in to log"}
+                </Link>
+                <Link
+                  href={placeHref(winner.citySlug, winner.placeSlug)}
+                  className={cn(
+                    buttonVariants({ variant: "ghost" }),
+                    "w-full justify-center text-muted-foreground sm:w-auto",
+                  )}
+                >
+                  Place page
+                </Link>
+              </div>
             </div>
           </div>
           <InstallNudge trigger="room" />
         </section>
       )}
 
-      <section>
+      <section ref={voteListRef} className="scroll-mt-24">
         <div className="section-head">
           <h2 className="text-2xl sm:text-3xl">The table</h2>
           <span className="chip">
@@ -871,7 +814,6 @@ export function RoomBoard({
                     opt.isWinner && "border-live/70",
                   )}
                 >
-                  {/* Vote fill — YouTube-style; never changes row height */}
                   <span
                     aria-hidden
                     className={cn(
@@ -881,8 +823,7 @@ export function RoomBoard({
                     style={{ width: showResults ? `${pct}%` : 0 }}
                   />
 
-                  <span className="relative flex items-center gap-3 px-3 py-2.5 sm:gap-3.5 sm:px-3.5 sm:py-3">
-                    {/* Fixed radio slot — empty ↔ check, same size */}
+                  <span className="relative flex min-h-14 items-center gap-3 px-3 py-3 sm:gap-3.5 sm:px-3.5">
                     <span
                       className={cn(
                         "inline-flex size-5 shrink-0 items-center justify-center rounded-full border-2",
@@ -927,7 +868,6 @@ export function RoomBoard({
                       ) : null}
                     </span>
 
-                    {/* Fixed % slot — invisible until results, still reserves width */}
                     <span
                       className={cn(
                         "score w-10 shrink-0 text-right text-sm font-semibold sm:w-11",
@@ -943,6 +883,93 @@ export function RoomBoard({
           })}
         </ul>
       </section>
+
+      {isHost && open && (
+        <div className="tile space-y-3 p-4 sm:p-5">
+          <button
+            type="button"
+            className="flex min-h-11 w-full items-center justify-between gap-3 text-left"
+            aria-expanded={inviteOpen}
+            onClick={() => setInviteOpen((v) => !v)}
+          >
+            <span>
+              <span className="block font-heading text-base font-semibold">Invite people</span>
+              <span className="meta mt-0.5 block">
+                {optimisticMembers.length} member{optimisticMembers.length === 1 ? "" : "s"}
+              </span>
+            </span>
+            <span className="chip shrink-0">{inviteOpen ? "Hide" : "Show"}</span>
+          </button>
+          {inviteOpen ? (
+            <div className="space-y-4 border-t border-border/50 pt-4">
+              <div className="space-y-3">
+                <p className="meta">Invite by username</p>
+                <UsernamePicker
+                  mode="single"
+                  exclude={optimisticMembers.map((m) => m.username)}
+                  onPick={invite}
+                  disabled={invitePending}
+                  placeholder="Search username…"
+                />
+              </div>
+              <div className="space-y-3">
+                <p className="meta">Close friends</p>
+                {closeFriends.length === 0 ? (
+                  <ProfileLinkHint
+                    message="No close friends yet."
+                    linkText="Add them in Settings"
+                    href="/profile#close-friends"
+                  />
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={invitePending}
+                    onClick={inviteAllCloseFriends}
+                    className="min-h-11 md:h-9 md:min-h-0"
+                  >
+                    Invite Close friends
+                    <span className="meta ml-1.5 normal-case tracking-normal">
+                      ({closeFriends.length})
+                    </span>
+                  </Button>
+                )}
+              </div>
+              <div className="space-y-3">
+                <p className="meta">Invite a group</p>
+                {groups.length === 0 ? (
+                  <ProfileLinkHint
+                    message="No groups yet."
+                    linkText="Create one in Settings"
+                    href="/profile#groups"
+                  />
+                ) : (
+                  <ul className="flex flex-wrap gap-2">
+                    {groups.map((g) => (
+                      <li key={g.id}>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={invitePending}
+                          onClick={() => inviteWholeGroup(g.id, g.name)}
+                          className="min-h-11 md:h-9 md:min-h-0"
+                        >
+                          {g.name}
+                          <span className="meta ml-1.5 normal-case tracking-normal">
+                            ({g.memberCount})
+                          </span>
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          ) : null}
+        </div>
+      )}
+
+      {inviteMsg && <p className="text-sm text-muted-foreground">{inviteMsg}</p>}
 
       <section>
         <h2 className="mb-3 text-2xl">Members</h2>

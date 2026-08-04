@@ -89,7 +89,7 @@ export function CloseFriendsSection({
   };
 
   return (
-    <section id="close-friends" className="scroll-mt-24 space-y-5">
+    <section id="close-friends" className="scroll-mt-32 space-y-5">
       <h3 className="text-xl font-semibold tracking-tight sm:text-2xl">Close friends</h3>
 
       <div className="space-y-3">

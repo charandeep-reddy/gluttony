@@ -48,22 +48,22 @@ async function GuestHome() {
         <p className="lede relative mt-4 max-w-md">
           Short notes from tables you trust. When nobody can decide — spin or start a room.
         </p>
-        <div className="relative mt-7 flex flex-wrap gap-2 sm:gap-2.5">
-          <Link href="/pick" prefetch className={cn(buttonVariants({ size: "sm" }), "sm:h-11 sm:gap-2 sm:px-5")}>
+        <div className="relative mt-7 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-2.5">
+          <Link href="/pick" prefetch className={cn(buttonVariants(), "w-full justify-center sm:w-auto")}>
             <Dices className="size-4" />
             Pick tonight
           </Link>
           <Link
             href="/rooms"
             prefetch
-            className={cn(buttonVariants({ variant: "outline", size: "sm" }), "sm:h-11 sm:gap-2 sm:px-5")}
+            className={cn(buttonVariants({ variant: "outline" }), "w-full justify-center sm:w-auto")}
           >
             <Users className="size-4" />
             Start a room
           </Link>
           <Link
             href="/login?next=/admin/visit/new"
-            className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "sm:h-11 sm:gap-2 sm:px-5")}
+            className={cn(buttonVariants({ variant: "ghost" }), "w-full justify-center sm:w-auto")}
           >
             <Plus className="size-4" />
             Log a visit
@@ -119,11 +119,11 @@ async function SignedInHome({ userId, username }: { userId: string; username: st
         <p className="lede relative mt-4 max-w-md">
           Open a room or spin when nobody can choose — save the meal after, not before.
         </p>
-        <div className="relative mt-7 flex flex-wrap gap-2 sm:gap-2.5">
+        <div className="relative mt-7 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-2.5">
           <Link
             href="/rooms"
             prefetch
-            className={cn(buttonVariants({ size: "sm" }), "sm:h-11 sm:gap-2 sm:px-5")}
+            className={cn(buttonVariants(), "w-full justify-center sm:w-auto")}
           >
             <Users className="size-4" />
             Start a room
@@ -131,14 +131,14 @@ async function SignedInHome({ userId, username }: { userId: string; username: st
           <Link
             href="/pick"
             prefetch
-            className={cn(buttonVariants({ variant: "outline", size: "sm" }), "sm:h-11 sm:gap-2 sm:px-5")}
+            className={cn(buttonVariants({ variant: "outline" }), "w-full justify-center sm:w-auto")}
           >
             <Dices className="size-4" />
             Pick tonight
           </Link>
           <Link
             href="/admin/visit/new"
-            className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "sm:h-11 sm:gap-2 sm:px-5")}
+            className={cn(buttonVariants({ variant: "ghost" }), "w-full justify-center sm:w-auto")}
           >
             <Plus className="size-4" />
             Log a visit
@@ -227,20 +227,9 @@ function FeedSection({
                   rating={visit.rating}
                   review={visit.review}
                   meta={
-                    <>
-                      {author ? (
-                        <>
-                          <Link
-                            href={profileHref(author.username)}
-                            className="hover:text-foreground hover:underline"
-                          >
-                            @{author.username}
-                          </Link>
-                          {" · "}
-                        </>
-                      ) : null}
-                      {city.name} · {dateLabel}
-                    </>
+                    author
+                      ? `@${author.username} · ${city.name} · ${dateLabel}`
+                      : `${city.name} · ${dateLabel}`
                   }
                 />
               </li>
@@ -272,7 +261,8 @@ function CitiesStrip({
           action={{ href: "/admin/cities/new", label: "Add a city" }}
         />
       ) : (
-        <ul className="flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden sm:grid sm:snap-none sm:grid-cols-2 sm:overflow-visible lg:grid-cols-3">
+        <div className="relative -mx-4 sm:mx-0">
+          <ul className="flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain px-4 pb-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:grid sm:snap-none sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3">
           {cityRows.map((city) => (
             <li key={city.id} className="min-w-[70%] shrink-0 snap-start sm:min-w-0 sm:shrink">
               <Link href={`/${city.slug}`} className="tile tile-lift block p-4 sm:p-5">
@@ -281,7 +271,12 @@ function CitiesStrip({
               </Link>
             </li>
           ))}
-        </ul>
+          </ul>
+          <div
+            className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-background to-transparent sm:hidden"
+            aria-hidden
+          />
+        </div>
       )}
     </section>
   );

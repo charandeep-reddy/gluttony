@@ -37,6 +37,7 @@ export function SearchClient({
   const [activeTerm, setActiveTerm] = useState(initialQuery.trim());
   const [activeRating, setActiveRating] = useState(initialRating);
   const [pending, setPending] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(initialR.length > 0);
 
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const requestId = useRef(0);
@@ -116,7 +117,7 @@ export function SearchClient({
   return (
     <>
       <form
-        className="sticky top-14 z-30 -mx-4 space-y-3 border-b border-border/50 bg-background/95 px-4 py-3 sm:static sm:z-auto sm:mx-0 sm:space-y-4 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0"
+        className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-30 -mx-4 border-b border-border/50 bg-background/95 px-4 py-3 sm:static sm:z-auto sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0"
         onSubmit={(e) => {
           e.preventDefault();
           flush(local, rating);
@@ -154,49 +155,87 @@ export function SearchClient({
             <button
               type="button"
               onClick={clearQuery}
-              className="inline-flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
               aria-label="Clear search"
             >
               <X className="size-4" />
             </button>
           )}
         </div>
+      </form>
 
+      <div className="mt-3 space-y-2 sm:mt-4">
         <div className="flex items-center gap-2">
-          <div
-            className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto overscroll-x-contain pb-0.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
-            role="group"
-            aria-label="Minimum dish rating"
+          <button
+            type="button"
+            onClick={() => setFiltersOpen((v) => !v)}
+            aria-expanded={filtersOpen}
+            className={cn(
+              "inline-flex h-11 items-center rounded-full px-3.5 text-sm font-semibold transition-colors sm:hidden",
+              hasRating || filtersOpen
+                ? "bg-primary text-primary-foreground"
+                : "bg-secondary text-secondary-foreground",
+            )}
           >
-            {["", "1", "2", "3", "4", "5"].map((v) => (
-              <button
-                key={v || "any"}
-                type="button"
-                onClick={() => toggleRating(v)}
-                aria-pressed={rating === v}
-                className={cn(
-                  "inline-flex h-10 min-w-11 shrink-0 items-center justify-center rounded-full px-3.5 text-xs font-semibold transition-colors",
-                  rating === v
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-secondary text-secondary-foreground hover:bg-accent",
-                )}
-              >
-                {v ? `${v}+` : "Any"}
-              </button>
-            ))}
-          </div>
+            {hasRating ? `Dish ${rating}+` : "Filter dishes"}
+          </button>
           {hasRating && (
             <button
               type="button"
               onClick={resetFilters}
-              className="meta shrink-0 hover:text-foreground"
+              className="meta shrink-0 hover:text-foreground sm:hidden"
             >
               Reset
             </button>
           )}
         </div>
-        <p className="text-xs text-muted-foreground">Filters dish results only.</p>
-      </form>
+
+        <div
+          className={cn(
+            "relative",
+            !filtersOpen && "hidden sm:block",
+          )}
+        >
+          <div className="flex items-center gap-2">
+            <div
+              className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto overscroll-x-contain pb-0.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+              role="group"
+              aria-label="Minimum dish rating"
+            >
+              {["", "1", "2", "3", "4", "5"].map((v) => (
+                <button
+                  key={v || "any"}
+                  type="button"
+                  onClick={() => toggleRating(v)}
+                  aria-pressed={rating === v}
+                  className={cn(
+                    "inline-flex h-11 min-w-11 shrink-0 items-center justify-center rounded-full px-3.5 text-xs font-semibold transition-colors",
+                    rating === v
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-secondary text-secondary-foreground hover:bg-accent",
+                  )}
+                >
+                  {v ? `${v}+` : "Any"}
+                </button>
+              ))}
+            </div>
+            {hasRating && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="meta hidden shrink-0 hover:text-foreground sm:inline"
+              >
+                Reset
+              </button>
+            )}
+          </div>
+          <div
+            className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-background to-transparent sm:hidden"
+            aria-hidden
+          />
+          <p className="mt-1.5 text-xs text-muted-foreground">Filters dish results only.</p>
+        </div>
+      </div>
 
       <div
         className={cn(

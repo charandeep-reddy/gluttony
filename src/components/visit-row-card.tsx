@@ -14,6 +14,7 @@ type VisitRowCardProps = {
   className?: string;
 };
 
+/** Single primary link — keep meta as plain text/spans, not nested anchors. */
 export function VisitRowCard({
   href,
   placeName,
@@ -24,10 +25,9 @@ export function VisitRowCard({
   className,
 }: VisitRowCardProps) {
   return (
-    <Link
-      href={href}
+    <article
       className={cn(
-        "tile tile-lift flex items-center gap-3 p-4",
+        "tile tile-lift relative flex items-center gap-3 p-4",
         className,
       )}
     >
@@ -46,15 +46,20 @@ export function VisitRowCard({
         />
       )}
       <div className="min-w-0 flex-1">
-        <p className="truncate font-heading text-lg font-semibold">{placeName}</p>
-        <p className="meta mt-1 truncate">{meta}</p>
+        <Link
+          href={href}
+          className="font-heading text-lg font-semibold after:absolute after:inset-0 hover:text-primary"
+        >
+          <span className="line-clamp-2 sm:truncate">{placeName}</span>
+        </Link>
+        <p className="meta relative z-10 mt-1 truncate">{meta}</p>
         {review ? (
-          <p className="mt-2 line-clamp-2 text-sm text-foreground/80">{review}</p>
+          <p className="relative z-10 mt-2 line-clamp-2 text-sm text-foreground/80">{review}</p>
         ) : null}
       </div>
       {rating > 0 ? (
-        <Rating value={rating} size="compact" className="shrink-0" />
+        <Rating value={rating} size="compact" className="relative z-10 shrink-0" />
       ) : null}
-    </Link>
+    </article>
   );
 }

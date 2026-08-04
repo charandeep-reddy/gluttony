@@ -128,8 +128,70 @@ export function NewRoomForm({
     setSelected((prev) => prev.filter((id) => allowed.has(id)));
   };
 
+  const submitNewPlace = () => {
+    const root = document.getElementById("inline-new-place-fields");
+    if (!root) return;
+    const fd = new FormData();
+    root.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
+      "input[name], select[name], textarea[name]",
+    ).forEach((el) => {
+      if (el instanceof HTMLInputElement && el.type === "checkbox" && !el.checked) return;
+      fd.set(el.name, el.value);
+    });
+    placeAction(fd);
+  };
+
+  const newPlaceBlock = showNewPlace ? (
+    <div
+      id="inline-new-place-fields"
+      className="tile flex flex-col gap-5 border-primary/20 p-4 sm:p-5"
+      aria-busy={placePending}
+    >
+      <div>
+        <p className="meta mb-1">New place</p>
+        <p className="text-sm text-muted-foreground">
+          Added to the journal and selected for this room.
+        </p>
+      </div>
+      {cityOptions.length === 0 ? (
+        <p className="lede">
+          Add a city in the{" "}
+          <Link
+            href="/admin/cities/new"
+            className="font-medium text-primary underline-offset-2 hover:underline"
+          >
+            journal
+          </Link>{" "}
+          first.
+        </p>
+      ) : (
+        <>
+          <fieldset
+            disabled={placePending}
+            className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0 disabled:opacity-70"
+          >
+            <PlaceFields
+              cities={cityOptions}
+              showImage={false}
+              cityDefault={cityId === "" ? cityOptions[0]!.id : cityId}
+            />
+          </fieldset>
+          <FormError message={placeState.error} />
+          <Button
+            type="button"
+            disabled={placePending}
+            onClick={submitNewPlace}
+            className="min-h-11 md:h-9 md:min-h-0"
+          >
+            {placePending ? "Adding…" : "Add place"}
+          </Button>
+        </>
+      )}
+    </div>
+  ) : null;
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 pb-24 md:pb-0">
       <ActionForm
         action={createRoom}
         gap="gap-8"
@@ -137,6 +199,8 @@ export function NewRoomForm({
         pendingLabel="Creating…"
         submitDisabled={selected.length < 2}
         fieldsetDisabled={busy}
+        hideSubmit
+        className="pb-2"
         hiddenFields={
           <>
             {selected.map((id) => (
@@ -150,6 +214,24 @@ export function NewRoomForm({
             ) : null}
           </>
         }
+        footer={(state, pending) => (
+          <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 border-t border-border/60 bg-background/95 px-4 py-3 backdrop-blur-md md:static md:z-auto md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
+            <div className="mx-auto flex max-w-xl items-center gap-3">
+              <p className="meta min-w-0 flex-1 truncate">
+                {selected.length < 2
+                  ? "Pick at least 2 places"
+                  : `${selected.length} places selected`}
+              </p>
+              <Button
+                type="submit"
+                disabled={busy || pending || selected.length < 2}
+                className="min-h-11 shrink-0"
+              >
+                {pending ? "Creating…" : "Create room"}
+              </Button>
+            </div>
+          </div>
+        )}
       >
         <Field label="Title">
           <FieldInput name="title" required placeholder="Friday dinner" />
@@ -193,14 +275,14 @@ export function NewRoomForm({
         )}
 
         <div className="space-y-3">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="meta">More places ({selected.length} selected)</p>
             <Button
               type="button"
               variant="outline"
-              size="sm"
               disabled={busy || cityOptions.length === 0}
               onClick={() => setShowNewPlace((v) => !v)}
+              className="min-h-11 md:h-9 md:min-h-0"
             >
               {showNewPlace ? "Cancel new place" : "New place"}
             </Button>
@@ -211,12 +293,13 @@ export function NewRoomForm({
           {placeFlash && (
             <p className="text-sm font-medium text-primary">{placeFlash}</p>
           )}
+          {newPlaceBlock}
           {places.length === 0 && !showNewPlace ? (
             <p className="lede">
               No places yet — add one here so you can start a room.
             </p>
           ) : catalogPlaces.length === 0 && savedForCity.length === 0 && !showNewPlace ? (
-            <p className="lede">No places in this city yet — add one below.</p>
+            <p className="lede">No places in this city yet — add one above.</p>
           ) : catalogPlaces.length === 0 && !showNewPlace ? (
             <p className="text-sm text-muted-foreground">
               All places in this city are from your visit next list above.
@@ -306,50 +389,6 @@ export function NewRoomForm({
           </span>
         </label>
       </ActionForm>
-
-      {showNewPlace && (
-        <form
-          action={placeAction}
-          className="tile flex flex-col gap-5 border-primary/20 p-4 sm:p-5"
-          aria-busy={placePending}
-        >
-          <div>
-            <p className="meta mb-1">New place</p>
-            <p className="text-sm text-muted-foreground">
-              Added to the journal and selected for this room.
-            </p>
-          </div>
-          {cityOptions.length === 0 ? (
-            <p className="lede">
-              Add a city in the{" "}
-              <Link
-                href="/admin/cities/new"
-                className="font-medium text-primary underline-offset-2 hover:underline"
-              >
-                desk
-              </Link>{" "}
-              first.
-            </p>
-          ) : (
-            <>
-              <fieldset
-                disabled={placePending}
-                className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0 disabled:opacity-70"
-              >
-                <PlaceFields
-                  cities={cityOptions}
-                  showImage={false}
-                  cityDefault={cityId === "" ? cityOptions[0]!.id : cityId}
-                />
-              </fieldset>
-              <FormError message={placeState.error} />
-              <Button type="submit" size="sm" disabled={placePending}>
-                {placePending ? "Adding…" : "Add place"}
-              </Button>
-            </>
-          )}
-        </form>
-      )}
     </div>
   );
 }

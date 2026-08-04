@@ -38,12 +38,21 @@ export function PlaceActions({
 
   return (
     <div className="flex flex-wrap gap-2.5">
+      <Link
+        href={logVisitHref}
+        className={cn(buttonVariants({ size: "default" }), "md:h-9 md:px-3.5 md:text-sm")}
+      >
+        Log a visit
+      </Link>
       {mapsUrl ? (
         <a
           href={mapsUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+          className={cn(
+            buttonVariants({ variant: "outline", size: "default" }),
+            "md:h-9 md:px-3.5 md:text-sm",
+          )}
         >
           <ExternalLink className="size-3.5" />
           Maps
@@ -58,7 +67,10 @@ export function PlaceActions({
       />
       <button
         type="button"
-        className={cn(buttonVariants({ variant: "outline", size: "sm" }), "md:hidden")}
+        className={cn(
+          buttonVariants({ variant: "outline", size: "default" }),
+          "md:hidden",
+        )}
         aria-expanded={moreOpen}
         aria-label="More actions"
         onClick={() => setMoreOpen((v) => !v)}
@@ -72,14 +84,17 @@ export function PlaceActions({
           moreOpen && "flex w-full basis-full md:hidden",
         )}
       >
-        <Link href={itemsHref} className={cn(buttonVariants({ size: "sm" }))}>
+        <Link
+          href={itemsHref}
+          className={cn(buttonVariants({ variant: "outline", size: "default" }), "md:h-9 md:px-3.5 md:text-sm")}
+        >
           All dishes
         </Link>
-        <Link href={logVisitHref} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
-          Log a visit
-        </Link>
         {showEdit ? (
-          <Link href={editHref} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+          <Link
+            href={editHref}
+            className={cn(buttonVariants({ variant: "outline", size: "default" }), "md:h-9 md:px-3.5 md:text-sm")}
+          >
             Edit
           </Link>
         ) : null}

@@ -51,7 +51,7 @@ export function MobileNav() {
                 href={href}
                 prefetch={"prefetch" in rest ? rest.prefetch : undefined}
                 className={cn(
-                  "flex h-full flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-medium transition-colors",
+                  "flex h-full flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-medium transition-colors",
                   active ? "text-primary" : "text-muted-foreground",
                 )}
               >

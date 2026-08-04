@@ -29,7 +29,7 @@ export function AdminNav() {
             key={l.href}
             href={l.href}
             className={cn(
-              "inline-flex h-9 items-center rounded-full px-3 text-sm font-medium transition-colors",
+              "inline-flex h-11 items-center rounded-full px-3 text-sm font-medium transition-colors md:h-9",
               active
                 ? "bg-primary/15 text-primary"
                 : "text-muted-foreground hover:bg-secondary hover:text-foreground",

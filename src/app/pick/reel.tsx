@@ -120,11 +120,12 @@ export function PlaceReel({
 
   return (
     <div className="space-y-8">
-      <div
-        className="-mx-4 flex justify-start gap-2 overflow-x-auto overscroll-x-contain px-4 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:flex-wrap sm:justify-center sm:overflow-visible sm:px-0"
-        role="group"
-        aria-label="City"
-      >
+      <div className="relative -mx-4 sm:mx-0">
+        <div
+          className="flex justify-start gap-2 overflow-x-auto overscroll-x-contain px-4 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:flex-wrap sm:justify-center sm:overflow-visible sm:px-0"
+          role="group"
+          aria-label="City"
+        >
         {cities.map((c) => {
           const active = cityId === c.id;
           return (
@@ -152,6 +153,11 @@ export function PlaceReel({
             </button>
           );
         })}
+        </div>
+        <div
+          className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-background to-transparent sm:hidden"
+          aria-hidden
+        />
       </div>
 
       {places.length === 0 ? (
