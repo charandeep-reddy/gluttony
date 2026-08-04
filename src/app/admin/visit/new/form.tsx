@@ -22,12 +22,10 @@ type DishRow = { key: string };
 export function VisitForm({
   cities,
   places,
-  isPro = false,
   defaultPlaceId,
 }: {
   cities: City[];
   places: PlaceOption[];
-  isPro?: boolean;
   defaultPlaceId?: number;
 }) {
   const [mode, setMode] = useState<"existing" | "new">("existing");
@@ -154,17 +152,9 @@ export function VisitForm({
       <Field label="Who can see this">
         <FieldSelect name="visibility" defaultValue="public">
           <option value="public">Public — on your profile</option>
-          <option value="circle">Circle — people who follow you</option>
-          <option value="private" disabled={!isPro}>
-            Private{isPro ? "" : " (Pro)"}
-          </option>
+          <option value="circle">Circle — only people who follow you</option>
         </FieldSelect>
       </Field>
-      {!isPro && (
-        <p className="text-xs text-muted-foreground">
-          Private visits are a Pro perk. Public and Circle stay free.
-        </p>
-      )}
 
       <div className="rule" />
 

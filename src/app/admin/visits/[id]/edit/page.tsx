@@ -1,9 +1,10 @@
 import { notFound, redirect } from "next/navigation";
 import { asc, eq } from "drizzle-orm";
-import { getProfile, isAdminEmail, requireUser } from "@/lib/auth";
+import { isAdminEmail, requireUser } from "@/lib/auth";
 import { db } from "@/db/client";
 import { cities, places, visits } from "@/db/schema";
 import { updateVisit } from "@/app/admin/actions";
+import { parseVisibility } from "@/lib/visibility";
 import { PathCrumbs } from "@/components/path-crumbs";
 import {
   Field,
@@ -28,7 +29,6 @@ function dateInputValue(d: Date): string {
 export default async function EditVisitPage({ params }: PageProps) {
   const user = await requireUser();
   const admin = isAdminEmail(user.email);
-  const profile = await getProfile(user.id);
 
   const id = Number((await params).id);
   if (!Number.isInteger(id)) notFound();
@@ -77,12 +77,12 @@ export default async function EditVisitPage({ params }: PageProps) {
           <FieldTextarea name="review" rows={4} defaultValue={visit.review ?? ""} />
         </Field>
         <Field label="Who can see this">
-          <FieldSelect name="visibility" defaultValue={visit.visibility || "public"}>
+          <FieldSelect
+            name="visibility"
+            defaultValue={parseVisibility(visit.visibility)}
+          >
             <option value="public">Public — on your profile</option>
-            <option value="circle">Circle — people who follow you</option>
-            <option value="private" disabled={!profile?.isPro}>
-              Private{profile?.isPro ? "" : " (Pro)"}
-            </option>
+            <option value="circle">Circle — only people who follow you</option>
           </FieldSelect>
         </Field>
       </SubmitForm>

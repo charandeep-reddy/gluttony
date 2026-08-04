@@ -5,7 +5,6 @@ import { EmptyState } from "@/components/empty-state";
 export type PeopleRow = {
   username: string;
   displayName: string;
-  isPro: boolean;
 };
 
 export function PeopleList({
@@ -41,7 +40,6 @@ export function PeopleList({
               </span>
               <span className="meta block truncate">@{person.username}</span>
             </span>
-            {person.isPro && <span className="chip-accent shrink-0">Pro</span>}
           </Link>
         </li>
       ))}

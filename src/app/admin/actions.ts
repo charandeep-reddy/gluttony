@@ -3,7 +3,7 @@
 import { redirect, unstable_rethrow } from "next/navigation";
 import { revalidateTag } from "next/cache";
 import { and, eq, ne } from "drizzle-orm";
-import { getProfile, isAdminEmail, requireAdminEmail, requireUser } from "@/lib/auth";
+import { isAdminEmail, requireAdminEmail, requireUser } from "@/lib/auth";
 import { db } from "@/db/client";
 import { cities, items, places, visits } from "@/db/schema";
 import { itemHref, placeHref, slugify, visitHref } from "@/lib/links";
@@ -157,20 +157,9 @@ export async function createPlace(
 }
 
 async function resolveVisitVisibility(
-  userId: string,
   formData: FormData,
-): Promise<{ visibility: VisitVisibility; error?: string }> {
-  const visibility = parseVisibility(str(formData, "visibility"));
-  if (visibility === "private") {
-    const profile = await getProfile(userId);
-    if (!profile?.isPro) {
-      return {
-        visibility: "public",
-        error: "Private visits are a Pro feature. Use Public or Circle, or ask for Pro access.",
-      };
-    }
-  }
-  return { visibility };
+): Promise<{ visibility: VisitVisibility }> {
+  return { visibility: parseVisibility(str(formData, "visibility")) };
 }
 
 export async function createVisit(
@@ -183,8 +172,7 @@ export async function createVisit(
   const dateRaw = str(formData, "date");
   const review = optStr(formData, "review");
   const r = rating(formData, "rating");
-  const vis = await resolveVisitVisibility(user.id, formData);
-  if (vis.error) return { error: vis.error };
+  const vis = await resolveVisitVisibility(formData);
 
   if (!placeId) return { error: "Pick a place." };
   if (!dateRaw) return { error: "Date is required." };
@@ -300,8 +288,7 @@ export async function createVisitWithItems(
 
   const mode = str(formData, "placeMode") || "existing";
   let placeId = int(formData, "placeId");
-  const vis = await resolveVisitVisibility(user.id, formData);
-  if (vis.error) return { error: vis.error };
+  const vis = await resolveVisitVisibility(formData);
 
   try {
     if (mode === "new") {
@@ -565,8 +552,7 @@ export async function updateVisit(
       return { error: "You can only edit your own visits." };
     }
 
-    const vis = await resolveVisitVisibility(user.id, formData);
-    if (vis.error) return { error: vis.error };
+    const vis = await resolveVisitVisibility(formData);
 
     const [placeRow] = await db
       .select({ place: places, city: cities })

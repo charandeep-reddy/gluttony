@@ -1,7 +1,7 @@
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { cities, places } from "@/db/schema";
-import { getProfile, requireUser } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { PathCrumbs } from "@/components/path-crumbs";
 import { VisitForm } from "./form";
 
@@ -12,10 +12,9 @@ type PageProps = {
 };
 
 export default async function NewVisitPage({ searchParams }: PageProps) {
-  const user = await requireUser();
-  const [{ placeId: placeIdRaw }, profile, cityRows, placeRows] = await Promise.all([
+  await requireUser();
+  const [{ placeId: placeIdRaw }, cityRows, placeRows] = await Promise.all([
     searchParams,
-    getProfile(user.id),
     db.select().from(cities).orderBy(asc(cities.name)),
     db
       .select({ place: places, city: cities })
@@ -48,7 +47,6 @@ export default async function NewVisitPage({ searchParams }: PageProps) {
           name: place.name,
           cityName: city.name,
         }))}
-        isPro={!!profile?.isPro}
         defaultPlaceId={
           defaultPlaceId != null && Number.isInteger(defaultPlaceId) ? defaultPlaceId : undefined
         }

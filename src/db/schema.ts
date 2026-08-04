@@ -45,7 +45,7 @@ export const visits = pgTable(
       .references(() => places.id, { onDelete: "cascade" })
       .notNull(),
     userId: text("user_id"),
-    /** public | circle | private — legacy rows stay public with null owner */
+    /** public | circle — legacy rows stay public with null owner */
     visibility: text("visibility").notNull().default("public"),
     date: timestamp("date").notNull(),
     review: text("review"),
@@ -88,8 +88,6 @@ export const profiles = pgTable(
     userId: text("user_id").primaryKey(),
     username: text("username").notNull(),
     displayName: text("display_name").notNull(),
-    /** Soft Pro flag — admins / manual grants until payments exist */
-    isPro: boolean("is_pro").notNull().default(false),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (table) => [uniqueIndex("profiles_username_unique").on(table.username)],

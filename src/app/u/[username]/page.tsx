@@ -100,7 +100,6 @@ export default async function PublicProfilePage({ params }: PageProps) {
               >
                 {following} following
               </Link>
-              {profile.isPro && <span className="chip-accent">Pro</span>}
             </div>
           </div>
           <div className="flex flex-wrap gap-2">

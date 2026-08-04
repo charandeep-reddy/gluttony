@@ -33,14 +33,6 @@ export default async function ProfilePage() {
             Public journal
           </Link>
         </div>
-        {profile.isPro && (
-          <p className="mt-4">
-            <span className="chip-accent">Pro</span>
-            <span className="ml-2 text-sm text-muted-foreground">
-              Private visits and 4★ Pick are unlocked.
-            </span>
-          </p>
-        )}
       </header>
 
       <div className="space-y-12">
@@ -50,17 +42,6 @@ export default async function ProfilePage() {
         </section>
 
         <GroupsSection groups={groups} selfUsername={profile.username} />
-
-        {!profile.isPro && (
-          <section className="tile space-y-2 p-5">
-            <h2 className="text-xl font-semibold">Pro</h2>
-            <p className="text-sm text-muted-foreground">
-              Free forever: log visits, rooms, guest voting, public and circle visibility.
-              Pro unlocks private visits and spinning only your 4★+ places. Payments aren’t
-              live yet — ask an admin for a Pro grant.
-            </p>
-          </section>
-        )}
 
         <DeleteAccountSection username={profile.username} />
       </div>

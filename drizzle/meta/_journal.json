@@ -92,6 +92,13 @@
       "when": 1786100000000,
       "tag": "0012_visit_social_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1786150000000,
+      "tag": "0013_drop_pro",
+      "breakpoints": true
     }
   ]
 }

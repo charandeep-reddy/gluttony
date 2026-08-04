@@ -1,15 +1,18 @@
-import { and, eq, inArray, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, inArray, or, type SQL } from "drizzle-orm";
 import { visits } from "@/db/schema";
 
-export const VISIBILITIES = ["public", "circle", "private"] as const;
+export const VISIBILITIES = ["public", "circle"] as const;
 export type VisitVisibility = (typeof VISIBILITIES)[number];
 
 export function isVisitVisibility(value: string): value is VisitVisibility {
   return (VISIBILITIES as readonly string[]).includes(value);
 }
 
+/** Stale "private" (and anything unknown) becomes circle — followers-only. */
 export function parseVisibility(raw: string | null | undefined): VisitVisibility {
   const v = (raw ?? "public").trim().toLowerCase();
+  if (v === "public") return "public";
+  if (v === "circle" || v === "private") return "circle";
   return isVisitVisibility(v) ? v : "public";
 }
 

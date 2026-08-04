@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { cities, follows, places, profiles, visits } from "@/db/schema";
 import { profileAuthorVisitsFilter, publicVisitsFilter } from "@/lib/visibility";
@@ -44,7 +44,6 @@ export const getFollowers = cache(async (userId: string, limit = 100) => {
     .select({
       username: profiles.username,
       displayName: profiles.displayName,
-      isPro: profiles.isPro,
       followedAt: follows.createdAt,
     })
     .from(follows)
@@ -59,7 +58,6 @@ export const getFollowing = cache(async (userId: string, limit = 100) => {
     .select({
       username: profiles.username,
       displayName: profiles.displayName,
-      isPro: profiles.isPro,
       followedAt: follows.createdAt,
     })
     .from(follows)
@@ -154,50 +152,6 @@ export async function getProfilesByUserIds(userIds: string[]) {
 
   const rows = await db.select().from(profiles).where(inArray(profiles.userId, ids));
   return new Map(rows.map((r) => [r.userId, r]));
-}
-
-const RATED_PLACE_LIMIT = 200;
-
-/** Places the user rated highly — for Pro Pick bias. */
-export async function getUserRatedPlaces(userId: string, minRating = 4) {
-  return db
-    .selectDistinctOn([places.id], {
-      place: places,
-      city: cities,
-      rating: visits.rating,
-    })
-    .from(visits)
-    .innerJoin(places, eq(visits.placeId, places.id))
-    .innerJoin(cities, eq(places.cityId, cities.id))
-    .where(and(eq(visits.userId, userId), sql`${visits.rating} >= ${minRating}`))
-    .orderBy(places.id, desc(visits.rating))
-    .limit(RATED_PLACE_LIMIT);
-}
-
-/** Circle members' highly-rated places (for smarter pick pools). */
-export async function getCircleRatedPlaces(userId: string, minRating = 4) {
-  const followingIds = await getFollowingIds(userId);
-  if (followingIds.length === 0) return [];
-
-  return db
-    .selectDistinctOn([places.id], {
-      place: places,
-      city: cities,
-      rating: visits.rating,
-      authorId: visits.userId,
-    })
-    .from(visits)
-    .innerJoin(places, eq(visits.placeId, places.id))
-    .innerJoin(cities, eq(places.cityId, cities.id))
-    .where(
-      and(
-        inArray(visits.userId, followingIds),
-        sql`${visits.rating} >= ${minRating}`,
-        inArray(visits.visibility, ["public", "circle"]),
-      ),
-    )
-    .orderBy(places.id, desc(visits.rating))
-    .limit(RATED_PLACE_LIMIT);
 }
 
 export async function countPublicVisitsByUser(userId: string) {
