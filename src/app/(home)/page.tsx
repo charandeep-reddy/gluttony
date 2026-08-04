@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Dices, Plus, Users } from "lucide-react";
 import { getHomeData, getPersonalizedHome } from "@/db/queries";
+import { getPublicHomeMeals } from "@/db/meals";
 import { getUser, getProfile } from "@/lib/auth";
 import { getProfilesByUserIds } from "@/db/social";
 import { placeHref, profileHref, visitHref } from "@/lib/links";
@@ -10,6 +11,8 @@ import { MediaImage, MediaFallback } from "@/components/media-image";
 import { EmptyState } from "@/components/empty-state";
 import { SavedPlaceCard } from "@/components/saved-place-card";
 import { SavedItemCard } from "@/components/saved-item-card";
+import { MealCard } from "@/components/meal-card";
+import { LogFoodMenu } from "@/components/log-food-menu";
 import { PrefetchLikelyRoutes } from "@/components/prefetch-likely-routes";
 import { buttonVariants } from "@/components/ui/button";
 import { VisitRowCard } from "@/components/visit-row-card";
@@ -28,6 +31,7 @@ export default async function Home() {
 
 async function GuestHome() {
   const { cities: cityRows, recentVisits, stats } = await getHomeData();
+  const recentMeals = await getPublicHomeMeals(6);
 
   return (
     <main className="shell">
@@ -91,16 +95,31 @@ async function GuestHome() {
         emptyTitle="Nothing logged yet"
         emptyDescription="Your next meal note starts in the journal."
       />
+      <MealGrid
+        title="Recent meals"
+        meals={recentMeals.map(({ meal, profile }) => ({
+          meal,
+          href: profileHref(profile.username),
+          meta: `by @${profile.username}`,
+        }))}
+        emptyTitle="No meals shared yet"
+        emptyDescription="Someone’s dal tadka shows up here once they log it."
+      />
     </main>
   );
 }
 
 async function SignedInHome({ userId, username }: { userId: string; username: string }) {
-  const { cities: cityRows, myVisits, feed, savedPlaces, savedItems, stats } =
+  const { cities: cityRows, myVisits, feed, feedMeals, myMeals, savedPlaces, savedItems, stats } =
     await getPersonalizedHome(userId);
 
   const authorIds = [
-    ...new Set(feed.map((f) => f.visit.userId).filter((id): id is string => !!id)),
+    ...new Set(
+      [
+        ...feed.map((f) => f.visit.userId),
+        ...feedMeals.map((m) => m.userId),
+      ].filter((id): id is string => !!id),
+    ),
   ];
   const authorMap = await getProfilesByUserIds(authorIds);
 
@@ -136,13 +155,7 @@ async function SignedInHome({ userId, username }: { userId: string; username: st
             <Dices className="size-4" />
             Pick tonight
           </Link>
-          <Link
-            href="/admin/visit/new"
-            className={cn(buttonVariants({ variant: "ghost" }), "w-full justify-center sm:w-auto")}
-          >
-            <Plus className="size-4" />
-            Log a visit
-          </Link>
+          <LogFoodMenu />
         </div>
         <p className="relative mt-4 text-sm text-muted-foreground">
           <Link href={profileHref(username)} className="font-medium text-primary hover:underline">
@@ -169,13 +182,28 @@ async function SignedInHome({ userId, username }: { userId: string; username: st
         ))}
       </section>
 
-      <FeedSection feed={feed} authorMap={authorMap} />
+      <FeedSection
+        feed={feed}
+        feedMeals={feedMeals}
+        authorMap={authorMap}
+      />
 
       <VisitGrid
         title="Your visits"
         visits={myVisits}
         emptyTitle="Nothing in your journal yet"
         emptyDescription="Log the next meal before you forget it."
+      />
+
+      <MealGrid
+        title="Your meals"
+        meals={myMeals.map((meal) => ({
+          meal,
+          href: `/admin/meals/${meal.id}/edit`,
+          meta: undefined,
+        }))}
+        emptyTitle="No home meals logged yet"
+        emptyDescription="Cooked or ordered — log it, your taste profile is watching."
       />
 
       <SavedPlacesGrid savedPlaces={savedPlaces} username={username} />
@@ -186,23 +214,49 @@ async function SignedInHome({ userId, username }: { userId: string; username: st
   );
 }
 
+type FeedVisit = {
+  visit: { id: number; date: Date; rating: number; review: string | null; userId: string | null };
+  place: { name: string; slug: string; image: string | null };
+  city: { name: string; slug: string };
+};
+
+type FeedMeal = {
+  id: number;
+  date: Date;
+  rating: number;
+  review: string | null;
+  userId: string;
+  title: string;
+  image: string | null;
+  source: string;
+  sourceNote: string | null;
+};
+
+type FeedItem =
+  | { kind: "visit"; visit: FeedVisit["visit"]; place: FeedVisit["place"]; city: FeedVisit["city"]; date: Date }
+  | { kind: "meal"; meal: FeedMeal; date: Date };
+
 function FeedSection({
   feed,
+  feedMeals,
   authorMap,
 }: {
-  feed: {
-    visit: { id: number; date: Date; rating: number; review: string | null; userId: string | null };
-    place: { name: string; slug: string; image: string | null };
-    city: { name: string; slug: string };
-  }[];
+  feed: FeedVisit[];
+  feedMeals: FeedMeal[];
   authorMap: Map<string, { username: string; displayName: string }>;
 }) {
+  const items: FeedItem[] = [
+    ...feed.map((f) => ({ kind: "visit" as const, ...f, date: f.visit.date })),
+    ...feedMeals.map((m) => ({ kind: "meal" as const, meal: m, date: m.date })),
+  ].sort((a, b) => b.date.getTime() - a.date.getTime());
+  const itemsToShow = items.slice(0, 12);
+
   return (
     <section className="mt-10 pb-2">
       <div className="section-head">
         <h2 className="text-2xl sm:text-3xl">From people you follow</h2>
       </div>
-      {feed.length === 0 ? (
+      {itemsToShow.length === 0 ? (
         <EmptyState
           title="Follow someone"
           description="Search for someone by username — their public notes show up here. Close friends notes appear if they listed you."
@@ -211,7 +265,37 @@ function FeedSection({
         />
       ) : (
         <ul className="space-y-3">
-          {feed.map(({ visit, place, city }) => {
+          {itemsToShow.map((item) => {
+            if (item.kind === "meal") {
+              const { meal } = item;
+              const author = authorMap.get(meal.userId);
+              const dateLabel = new Date(meal.date).toLocaleDateString("en-IN", {
+                day: "numeric",
+                month: "short",
+              });
+              return (
+                <li key={`meal-${meal.id}-${meal.userId}`}>
+                  <MealCard
+                    variant="row"
+                    title={meal.title}
+                    image={meal.image}
+                    source={meal.source}
+                    sourceNote={meal.sourceNote}
+                    date={meal.date}
+                    rating={meal.rating}
+                    review={meal.review}
+                    href={author ? profileHref(author.username) : undefined}
+                    meta={
+                      author
+                        ? `@${author.username} · ${dateLabel}`
+                        : dateLabel
+                    }
+                  />
+                </li>
+              );
+            }
+
+            const { visit, place, city } = item;
             const author = visit.userId ? authorMap.get(visit.userId) : null;
             const dateLabel = new Date(visit.date).toLocaleDateString("en-IN", {
               day: "numeric",
@@ -219,7 +303,7 @@ function FeedSection({
             });
             const visitUrl = visitHref(city.slug, place.slug, visit.id);
             return (
-              <li key={`${visit.id}-${visit.userId}`}>
+              <li key={`visit-${visit.id}-${visit.userId}`}>
                 <VisitRowCard
                   href={visitUrl}
                   placeName={place.name}
@@ -235,6 +319,57 @@ function FeedSection({
               </li>
             );
           })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function MealGrid({
+  title,
+  meals,
+  emptyTitle,
+  emptyDescription,
+}: {
+  title: string;
+  meals: {
+    meal: FeedMeal;
+    href?: string;
+    meta?: string;
+  }[];
+  emptyTitle: string;
+  emptyDescription: string;
+}) {
+  return (
+    <section className="mt-10 pb-2">
+      <div className="section-head">
+        <h2 className="text-2xl sm:text-3xl">{title}</h2>
+      </div>
+      {meals.length === 0 ? (
+        <EmptyState
+          title={emptyTitle}
+          description={emptyDescription}
+          action={{ href: "/admin/meal/new", label: "Log a meal" }}
+        />
+      ) : (
+        <ul className="grid grid-cols-2 gap-3 sm:gap-4">
+          {meals.map(({ meal, href, meta }, index) => (
+            <li key={meal.id} className="min-w-0">
+              <MealCard
+                variant="card"
+                title={meal.title}
+                image={meal.image}
+                source={meal.source}
+                sourceNote={meal.sourceNote}
+                date={meal.date}
+                rating={meal.rating}
+                review={meal.review}
+                href={href}
+                meta={meta}
+                priority={index < 2}
+              />
+            </li>
+          ))}
         </ul>
       )}
     </section>

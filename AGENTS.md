@@ -21,7 +21,7 @@ Verify changes with `pnpm lint` and `pnpm build`.
 
 ## Data caching (critical)
 
-Catalog reads go through `unstable_cache` with TTLs (60–600s) and tags — see `src/db/queries.ts` and `src/db/search.ts`. Tags: `places`, `cities`, `home`, `search`, `items`, `visits`, `city:${cityId}`, `place:${placeId}`.
+Catalog reads go through `unstable_cache` with TTLs (60–600s) and tags — see `src/db/queries.ts`, `src/db/search.ts`, `src/db/meals.ts`. Tags: `places`, `cities`, `home`, `search`, `items`, `visits`, `meals`, `city:${cityId}`, `place:${placeId}`.
 
 - After any DB write, invalidate affected tags with `revalidateTag(tag, "max")` — Next 16's **two-arg form** (mode `"max"`), not the default single-arg call. Skip this and fresh rows stay hidden until the TTL expires.
 - Follow existing helpers: `revalidatePlaceTags()` in `src/lib/create-place.ts` (shared by desk + room create) and the tag-list pattern in `src/app/admin/actions.ts`. Profile/social/saved actions use `revalidatePath(...)` instead — see `src/app/{profile,places,items,u}/actions.ts`.
@@ -54,7 +54,7 @@ pnpm db:studio
 ## Structure
 
 - `src/app/` — route groups: `(home)` (public + signed-in feeds), `[city]/(city)` + `[city]/[slug]/(place|items|visits)`, `admin/(desk)` (journal CRUD; edit/delete admin-gated), `rooms/(list)` + `rooms/new` + `rooms/[code]`, `u/[username]` (+ `followers`/`following`), `onboarding`, `profile`, `login`, `pick`, `search`, `places` (directory page + save actions), `items` (actions only), `~offline` (PWA offline fallback). Server actions colocated as `actions.ts` per route; forms use shared `ActionForm` from `src/components/form/`.
-- `src/db/` — Drizzle schema + query modules (`queries.ts` cached reads, `social.ts`, `search.ts`, `saved-places.ts`, `saved-items.ts`, `profile-page.ts`).
+- `src/db/` — Drizzle schema + query modules (`queries.ts` cached reads, `social.ts`, `search.ts`, `meals.ts`, `saved-places.ts`, `saved-items.ts`, `profile-page.ts`).
 - `src/components/` — app components; shadcn-style primitives in `components/ui/`; admin/desk form fields in `components/admin/` + `components/form/`.
 - `src/lib/` — auth, supabase clients (`server.ts` cookie client, `client.ts` singleton browser, `admin.ts` service-role), `storage.ts` (service-role uploads to public `images` bucket — 5MB, jpeg/png/webp/gif only; reuse, don't re-implement), `visibility.ts` (public/close_friends filters — new visit/saved queries must use these, not raw `eq(visibility, ...)`), `events.ts` (first-party analytics inserts into `product_events`, silently swallows errors), plus links/maps/rating/saved-visibility helpers.
 

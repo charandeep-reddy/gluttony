@@ -1,5 +1,5 @@
 import { and, eq, inArray, or, sql, type SQL } from "drizzle-orm";
-import { closeFriends, visits } from "@/db/schema";
+import { closeFriends, homeMeals, visits } from "@/db/schema";
 
 export const VISIBILITIES = ["public", "close_friends"] as const;
 export type VisitVisibility = (typeof VISIBILITIES)[number];
@@ -119,6 +119,65 @@ export function profileAuthorVisitsFilterForViewer(args: {
       eq(visits.visibility, "public"),
       and(
         eq(visits.visibility, "close_friends"),
+        viewerIsCloseFriendExists(authorUserId, viewerUserId),
+      ),
+    )!,
+  )!;
+}
+
+/** Public home-meal rows (legacy + explicit public). */
+export function publicMealsFilter(): SQL {
+  return eq(homeMeals.visibility, "public");
+}
+
+/**
+ * Meals the viewer may see:
+ * - own meals (any visibility)
+ * - public meals
+ * - close_friends meals from owners who listed the viewer
+ */
+export function visibleMealsFilter(
+  viewerUserId: string | null,
+  closeFriendOwnerIds: string[] = [],
+): SQL {
+  if (!viewerUserId) return publicMealsFilter();
+
+  const parts: SQL[] = [eq(homeMeals.visibility, "public"), eq(homeMeals.userId, viewerUserId)];
+
+  if (closeFriendOwnerIds.length > 0) {
+    parts.push(
+      and(
+        eq(homeMeals.visibility, "close_friends"),
+        inArray(homeMeals.userId, closeFriendOwnerIds),
+      )!,
+    );
+  }
+
+  return or(...parts)!;
+}
+
+/** Meals on a specific author's profile the viewer may see (close-friend resolved in SQL). */
+export function profileAuthorMealsFilterForViewer(args: {
+  authorUserId: string;
+  viewerUserId: string | null;
+}): SQL {
+  const { authorUserId, viewerUserId } = args;
+  const ownedByAuthor = eq(homeMeals.userId, authorUserId);
+
+  if (viewerUserId && viewerUserId === authorUserId) {
+    return ownedByAuthor;
+  }
+
+  if (!viewerUserId) {
+    return and(ownedByAuthor, eq(homeMeals.visibility, "public"))!;
+  }
+
+  return and(
+    ownedByAuthor,
+    or(
+      eq(homeMeals.visibility, "public"),
+      and(
+        eq(homeMeals.visibility, "close_friends"),
         viewerIsCloseFriendExists(authorUserId, viewerUserId),
       ),
     )!,

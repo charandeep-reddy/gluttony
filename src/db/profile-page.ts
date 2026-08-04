@@ -1,12 +1,12 @@
 import { desc, eq, sql } from "drizzle-orm";
 import { db } from "@/db/client";
-import { cities, closeFriends, follows, items, places, profiles, savedItems, savedPlaces, visits } from "@/db/schema";
+import { cities, closeFriends, follows, homeMeals, items, places, profiles, savedItems, savedPlaces, visits } from "@/db/schema";
 import { getProfileByUsername } from "@/db/social";
 import type { SavedItemRow } from "@/db/saved-items";
 import type { SavedPlaceRow } from "@/db/saved-places";
 import { getUser, getProfile } from "@/lib/auth";
 import { profileAuthorSavedFilterForViewer, profileAuthorSavedItemsFilterForViewer } from "@/lib/saved-visibility";
-import { profileAuthorVisitsFilterForViewer } from "@/lib/visibility";
+import { profileAuthorMealsFilterForViewer, profileAuthorVisitsFilterForViewer } from "@/lib/visibility";
 
 type Row = Record<string, unknown>;
 
@@ -184,6 +184,34 @@ async function fetchProfileSavedItems(args: {
   };
 }
 
+async function fetchProfileMeals(args: {
+  profileUserId: string;
+  viewerUserId: string | null;
+  limit?: number;
+}) {
+  const { profileUserId, viewerUserId, limit = PROFILE_LIST_LIMIT } = args;
+
+  const rows = await db
+    .select({
+      meal: homeMeals,
+      total: sql<number>`count(*) over()::int`,
+    })
+    .from(homeMeals)
+    .where(
+      profileAuthorMealsFilterForViewer({
+        authorUserId: profileUserId,
+        viewerUserId,
+      }),
+    )
+    .orderBy(desc(homeMeals.date))
+    .limit(limit);
+
+  return {
+    rows: rows.map(({ meal }) => reviveDates(meal, ["date", "createdAt"])),
+    total: Number(rows[0]?.total ?? 0),
+  };
+}
+
 /** Profile page loader — 2 DB round-trips instead of ~13. */
 export async function loadProfilePage(username: string) {
   const [profile, viewer] = await Promise.all([getProfileByUsername(username), getUser()]);
@@ -196,6 +224,7 @@ export async function loadProfilePage(username: string) {
     viewerProfile,
     relationship,
     visitsBundle,
+    mealsBundle,
     savedPlacesBundle,
     savedItemsBundle,
     socialCounts,
@@ -205,6 +234,7 @@ export async function loadProfilePage(username: string) {
       ? getViewerRelationship(profile.userId, viewerUserId)
       : Promise.resolve({ following: false, closeFriend: isOwner }),
     fetchProfileVisits({ profileUserId: profile.userId, viewerUserId }),
+    fetchProfileMeals({ profileUserId: profile.userId, viewerUserId }),
     fetchProfileSavedPlaces({ profileUserId: profile.userId, viewerUserId }),
     fetchProfileSavedItems({ profileUserId: profile.userId, viewerUserId }),
     getProfileSocialCounts(profile.userId),
@@ -219,6 +249,8 @@ export async function loadProfilePage(username: string) {
     viewerIsCloseFriend: isOwner || relationship.closeFriend,
     visits: visitsBundle.rows,
     visibleCount: visitsBundle.total,
+    meals: mealsBundle.rows,
+    mealsCount: mealsBundle.total,
     savedList: savedPlacesBundle.rows,
     savedCount: savedPlacesBundle.total,
     savedItemsList: savedItemsBundle.rows,

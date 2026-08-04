@@ -1,0 +1,1 @@
+ALTER TABLE "home_meals" ADD COLUMN "source_note" text;

@@ -11,6 +11,7 @@ import { PathCrumbs } from "@/components/path-crumbs";
 import { SavedPlaceCard } from "@/components/saved-place-card";
 import { SavedItemCard } from "@/components/saved-item-card";
 import { ProfileHero } from "../profile-hero";
+import { MealCard } from "@/components/meal-card";
 
 type PageProps = { params: Promise<{ username: string }> };
 
@@ -38,6 +39,8 @@ export default async function PublicProfilePage({ params }: PageProps) {
     viewerIsCloseFriend,
     visits,
     visibleCount,
+    meals,
+    mealsCount,
     savedList,
     savedCount,
     savedItemsList,
@@ -134,6 +137,56 @@ export default async function PublicProfilePage({ params }: PageProps) {
         )}
       </section>
 
+      {(meals.length > 0 || isOwner) && (
+        <section className="mb-10">
+          <div className="section-head">
+            <h2 className="text-2xl sm:text-3xl">Meals</h2>
+            <span className="chip" title="Home-cooked and ordered-in meals you can see">
+              {mealsCount} visible
+            </span>
+          </div>
+
+          {meals.length === 0 ? (
+            <EmptyState
+              title={isOwner ? "No meals logged yet" : "Nothing shared yet"}
+              description={
+                isOwner
+                  ? "Cooked something good? Log it — the journal doesn’t stop at restaurants."
+                  : "They haven’t shared a home meal yet."
+              }
+              action={
+                isOwner
+                  ? { href: "/admin/meal/new", label: "Log a meal" }
+                  : undefined
+              }
+            />
+          ) : (
+            <ul className="space-y-3">
+              {meals.map((meal) => (
+                <li key={meal.id}>
+                  <MealCard
+                    variant="row"
+                    title={meal.title}
+                    image={meal.image}
+                    source={meal.source}
+                    sourceNote={meal.sourceNote}
+                    date={meal.date}
+                    rating={meal.rating}
+                    review={meal.review}
+                    href={isOwner ? `/admin/meals/${meal.id}/edit` : undefined}
+                    meta={
+                      meal.visibility !== "public"
+                        ? visibilityLabel(meal.visibility)
+                        : undefined
+                    }
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
       {(savedList.length > 0 || isOwner) && (
         <section className="mb-10">
           <div className="section-head">
@@ -212,9 +265,13 @@ export default async function PublicProfilePage({ params }: PageProps) {
           <Link href="/places" className="text-primary hover:underline">
             Browse places
           </Link>{" "}
-          or{" "}
+          ·{" "}
           <Link href="/admin/visit/new" className="text-primary hover:underline">
             log a visit
+          </Link>{" "}
+          ·{" "}
+          <Link href="/admin/meal/new" className="text-primary hover:underline">
+            log a meal
           </Link>
           .
         </p>

@@ -3,6 +3,7 @@ import { productEvents } from "@/db/schema";
 
 export type ProductEventName =
   | "visit_logged"
+  | "meal_logged"
   | "room_vote"
   | "room_closed"
   | "room_created"

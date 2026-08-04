@@ -22,6 +22,20 @@
       "when": 1785847352853,
       "tag": "0002_poll_realtime",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1785861227136,
+      "tag": "0003_home-meals",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1785864464435,
+      "tag": "0004_meal-source-note",
+      "breakpoints": true
     }
   ]
 }

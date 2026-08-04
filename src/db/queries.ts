@@ -8,6 +8,7 @@ import { publicVisitsFilter, visibleVisitsFilter } from "@/lib/visibility";
 import { getFollowingIds, getOwnerIdsWhoListedViewer } from "@/db/social";
 import { listUserSavedItems } from "@/db/saved-items";
 import { listUserSavedPlaces } from "@/db/saved-places";
+import { getMealFeedForUser, getRecentMealsForUser } from "@/db/meals";
 
 type Row = Record<string, unknown>;
 
@@ -328,7 +329,7 @@ export async function getPersonalizedHome(userId: string) {
         ? feedParts[0]!
         : or(...feedParts);
 
-  const [myVisits, feed, savedPlaces, savedItems, cityRows, [placeCount], [myVisitCount]] =
+  const [myVisits, feed, feedMeals, myMeals, savedPlaces, savedItems, cityRows, [placeCount], [myVisitCount]] =
     await Promise.all([
     db
       .select({
@@ -356,6 +357,8 @@ export async function getPersonalizedHome(userId: string) {
           .orderBy(desc(visits.date))
           .limit(12)
       : Promise.resolve([]),
+    getMealFeedForUser({ followingIds, closeFriendOwnerIds }),
+    getRecentMealsForUser(userId, 8),
     listUserSavedPlaces(userId, 5),
     listUserSavedItems(userId, 5),
     db.select().from(cities).orderBy(asc(cities.name)),
@@ -376,6 +379,8 @@ export async function getPersonalizedHome(userId: string) {
       ...r,
       visit: reviveDates(r.visit, ["date", "createdAt"]),
     })),
+    feedMeals,
+    myMeals,
     savedPlaces,
     savedItems,
     stats: {

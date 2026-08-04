@@ -7,6 +7,8 @@ import { cn } from "@/lib/utils";
 const links = [
   { href: "/admin", label: "Journal", exact: true },
   { href: "/admin/visit/new", label: "Log visit" },
+  { href: "/admin/meal/new", label: "Log meal" },
+  { href: "/admin/meals", label: "Meals" },
   { href: "/admin/cities/new", label: "City" },
   { href: "/admin/places/new", label: "Place" },
   { href: "/admin/items/new", label: "Dish" },

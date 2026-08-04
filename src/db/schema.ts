@@ -184,6 +184,34 @@ export const savedItems = pgTable(
   ],
 );
 
+/** Personal meals — home-cooked or ordered in; taste-first, no nutrition. */
+export const homeMeals = pgTable(
+  "home_meals",
+  {
+    id: serial("id").primaryKey(),
+    userId: text("user_id")
+      .references(() => profiles.userId, { onDelete: "cascade" })
+      .notNull(),
+    /** cooked | ordered */
+    source: text("source").notNull().default("cooked"),
+    /** Free-text provenance, e.g. "Bawarchi" for ordered meals. */
+    sourceNote: text("source_note"),
+    /** public | close_friends */
+    visibility: text("visibility").notNull().default("public"),
+    date: timestamp("date").notNull(),
+    title: text("title").notNull(),
+    image: text("image"),
+    review: text("review"),
+    rating: integer("rating").notNull().default(0),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("home_meals_user_id_idx").on(table.userId),
+    index("home_meals_user_id_date_idx").on(table.userId, table.date),
+    index("home_meals_visibility_idx").on(table.visibility),
+  ],
+);
+
 /** Lightweight first-party activation / funnel events */
 export const productEvents = pgTable(
   "product_events",
