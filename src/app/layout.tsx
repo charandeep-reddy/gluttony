@@ -27,7 +27,7 @@ const heading = Instrument_Sans({
 
 const APP_NAME = "Gluttony";
 const APP_DESCRIPTION =
-  "What I ate, where I ate it. Personal food journal — eat, note, return.";
+  "Your food memory — eat, note, return. Spin or start a room when nobody can decide.";
 
 export const metadata: Metadata = {
   applicationName: APP_NAME,

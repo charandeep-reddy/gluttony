@@ -13,7 +13,7 @@ const MOBILE_NAV = [
   { href: "/search", label: "Search", icon: Search },
   { href: "/pick", label: "Pick", icon: Dices },
   { href: "/rooms", label: "Rooms", icon: Users },
-  { href: "/admin", label: "Desk", icon: LayoutGrid },
+  { href: "/admin", label: "Journal", icon: LayoutGrid },
 ] as const;
 
 function isActive(pathname: string, href: string) {

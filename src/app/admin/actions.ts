@@ -3,12 +3,14 @@
 import { redirect, unstable_rethrow } from "next/navigation";
 import { revalidateTag } from "next/cache";
 import { and, eq, ne } from "drizzle-orm";
-import { requireAdminEmail, requireUser } from "@/lib/auth";
+import { getProfile, isAdminEmail, requireAdminEmail, requireUser } from "@/lib/auth";
 import { db } from "@/db/client";
 import { cities, items, places, visits } from "@/db/schema";
 import { itemHref, placeHref, slugify, visitHref } from "@/lib/links";
 import { parseMapsUrl } from "@/lib/maps";
 import { uploadImage } from "@/lib/storage";
+import { trackEvent } from "@/lib/events";
+import { parseVisibility, type VisitVisibility } from "@/lib/visibility";
 
 export type ActionState = { error?: string; ok?: boolean };
 
@@ -154,16 +156,35 @@ export async function createPlace(
   }
 }
 
+async function resolveVisitVisibility(
+  userId: string,
+  formData: FormData,
+): Promise<{ visibility: VisitVisibility; error?: string }> {
+  const visibility = parseVisibility(str(formData, "visibility"));
+  if (visibility === "private") {
+    const profile = await getProfile(userId);
+    if (!profile?.isPro) {
+      return {
+        visibility: "public",
+        error: "Private visits are a Pro feature. Use Public or Circle, or ask for Pro access.",
+      };
+    }
+  }
+  return { visibility };
+}
+
 export async function createVisit(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
-  await requireUser();
+  const user = await requireUser();
 
   const placeId = int(formData, "placeId");
   const dateRaw = str(formData, "date");
   const review = optStr(formData, "review");
   const r = rating(formData, "rating");
+  const vis = await resolveVisitVisibility(user.id, formData);
+  if (vis.error) return { error: vis.error };
 
   if (!placeId) return { error: "Pick a place." };
   if (!dateRaw) return { error: "Date is required." };
@@ -176,8 +197,20 @@ export async function createVisit(
 
   const [visit] = await db
     .insert(visits)
-    .values({ placeId, date, review, rating: r })
+    .values({
+      placeId,
+      date,
+      review,
+      rating: r,
+      userId: user.id,
+      visibility: vis.visibility,
+    })
     .returning();
+
+  await trackEvent("visit_logged", {
+    userId: user.id,
+    properties: { visitId: visit.id, placeId, visibility: vis.visibility },
+  });
 
   revalidateCatalog("visits", "places", "home", `place:${placeId}`, `city:${place.cityId}`);
   redirect(`/admin?created=visit&id=${visit.id}`);
@@ -187,7 +220,7 @@ export async function createItem(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
-  await requireUser();
+  const user = await requireUser();
 
   const visitId = int(formData, "visitId");
   const name = str(formData, "name");
@@ -204,6 +237,11 @@ export async function createItem(
 
   const [visit] = await db.select().from(visits).where(eq(visits.id, visitId)).limit(1);
   if (!visit) return { error: "Visit not found." };
+
+  const admin = isAdminEmail(user.email);
+  if (!admin && visit.userId !== user.id) {
+    return { error: "You can only add dishes to your own visits." };
+  }
 
   try {
     const image = await uploadImage(file(formData, "image"), `items/${visitId}`);
@@ -258,10 +296,12 @@ export async function createVisitWithItems(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
-  await requireUser();
+  const user = await requireUser();
 
   const mode = str(formData, "placeMode") || "existing";
   let placeId = int(formData, "placeId");
+  const vis = await resolveVisitVisibility(user.id, formData);
+  if (vis.error) return { error: vis.error };
 
   try {
     if (mode === "new") {
@@ -307,6 +347,8 @@ export async function createVisitWithItems(
         date,
         review: optStr(formData, "review"),
         rating: rating(formData, "rating"),
+        userId: user.id,
+        visibility: vis.visibility,
       })
       .returning();
 
@@ -324,6 +366,16 @@ export async function createVisitWithItems(
         });
       }),
     );
+
+    await trackEvent("visit_logged", {
+      userId: user.id,
+      properties: {
+        visitId: visit.id,
+        placeId,
+        visibility: vis.visibility,
+        dishes: dishList.length,
+      },
+    });
 
     revalidateCatalog(
       "home",
@@ -489,7 +541,7 @@ export async function updateVisit(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
-  await requireAdminEmail();
+  const user = await requireUser();
 
   const id = int(formData, "id");
   const placeId = int(formData, "placeId");
@@ -508,6 +560,14 @@ export async function updateVisit(
     const [existing] = await db.select().from(visits).where(eq(visits.id, id)).limit(1);
     if (!existing) return { error: "Visit not found." };
 
+    const admin = isAdminEmail(user.email);
+    if (!admin && existing.userId !== user.id) {
+      return { error: "You can only edit your own visits." };
+    }
+
+    const vis = await resolveVisitVisibility(user.id, formData);
+    if (vis.error) return { error: vis.error };
+
     const [placeRow] = await db
       .select({ place: places, city: cities })
       .from(places)
@@ -518,7 +578,7 @@ export async function updateVisit(
 
     await db
       .update(visits)
-      .set({ placeId, date, review, rating: r })
+      .set({ placeId, date, review, rating: r, visibility: vis.visibility })
       .where(eq(visits.id, id));
 
     revalidateCatalog(

@@ -6,8 +6,10 @@ import {
   getItemById,
   getVisitById,
 } from "@/db/queries";
+import { isFollowing } from "@/db/social";
 import { placeHref, visitHref } from "@/lib/links";
-import { canEdit } from "@/lib/auth";
+import { canEdit, getUser } from "@/lib/auth";
+import { canViewVisit } from "@/lib/visibility";
 import { MediaImage } from "@/components/media-image";
 import { Rating } from "@/components/rating";
 import { PathCrumbs } from "@/components/path-crumbs";
@@ -19,15 +21,46 @@ type PageProps = {
   params: Promise<{ city: string; slug: string; visitId: string; itemId: string }>;
 };
 
+async function assertCanViewVisit(visit: {
+  visibility: string;
+  userId: string | null;
+}) {
+  const viewer = await getUser();
+  const viewerFollowsOwner =
+    viewer && visit.userId && viewer.id !== visit.userId
+      ? await isFollowing(viewer.id, visit.userId)
+      : false;
+
+  return canViewVisit({
+    visibility: visit.visibility,
+    ownerUserId: visit.userId,
+    viewerUserId: viewer?.id ?? null,
+    viewerFollowsOwner,
+  });
+}
+
 export async function generateMetadata({ params }: PageProps) {
-  const { city: citySlug, slug, itemId } = await params;
+  const { city: citySlug, slug, visitId, itemId } = await params;
   const city = await getCityBySlug(citySlug);
   if (!city) return { title: "Place not found" };
   const place = await getPlaceByCityIdSlug(city.id, slug);
   if (!place) return { title: "Place not found" };
-  const id = Number(itemId);
-  const item = id && Number.isInteger(id) ? await getItemById(id) : null;
-  return { title: item ? `${item.name} — ${place.name}` : "Item not found" };
+
+  const vId = Number(visitId);
+  const iId = Number(itemId);
+  if (!Number.isInteger(vId) || !Number.isInteger(iId)) {
+    return { title: "Item not found" };
+  }
+
+  const [visit, item] = await Promise.all([getVisitById(vId), getItemById(iId)]);
+  if (!visit || visit.placeId !== place.id || !item || item.visitId !== visit.id) {
+    return { title: "Item not found" };
+  }
+
+  const allowed = await assertCanViewVisit(visit);
+  if (!allowed) return { title: "Item not found" };
+
+  return { title: `${item.name} — ${place.name}` };
 }
 
 export default async function ItemPage({ params }: PageProps) {
@@ -48,6 +81,8 @@ export default async function ItemPage({ params }: PageProps) {
   ]);
   if (!visit || visit.placeId !== place.id) notFound();
   if (!item || item.visitId !== visit.id) notFound();
+
+  if (!(await assertCanViewVisit(visit))) notFound();
 
   return (
     <main className="shell">

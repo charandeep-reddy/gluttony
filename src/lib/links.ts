@@ -21,3 +21,13 @@ export function visitHref(citySlug: string, slug: string, visitId: number): stri
 export function itemHref(citySlug: string, slug: string, visitId: number, itemId: number): string {
   return `${visitHref(citySlug, slug, visitId)}/items/${itemId}`;
 }
+
+/** Public taste profile — under /u to avoid colliding with city slugs. */
+export function profileHref(username: string): string {
+  return `/u/${username.toLowerCase()}`;
+}
+
+export function logVisitHref(opts?: { placeId?: number }): string {
+  if (opts?.placeId) return `/admin/visit/new?placeId=${opts.placeId}`;
+  return "/admin/visit/new";
+}

@@ -7,6 +7,7 @@ import { profiles } from "@/db/schema";
 import { createClient } from "@/lib/supabase/server";
 import { resolveAuthIdentity } from "@/lib/supabase/identity";
 import { getProfile, isValidUsername, normalizeUsername, setProfileReadyCookie, clearProfileReadyCookie } from "@/lib/auth";
+import { trackEvent } from "@/lib/events";
 
 export type AuthState = { error?: string };
 
@@ -102,6 +103,10 @@ export async function claimUsername(
   }
 
   await setProfileReadyCookie();
+  await trackEvent("signup_claimed", {
+    userId: identity.id,
+    properties: { username },
+  });
   redirect("/rooms");
 }
 

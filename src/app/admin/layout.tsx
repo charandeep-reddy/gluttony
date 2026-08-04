@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const links = [
-  { href: "/admin", label: "Desk" },
+  { href: "/admin", label: "Journal" },
   { href: "/admin/visit/new", label: "Log visit" },
   { href: "/admin/cities/new", label: "City" },
   { href: "/admin/places/new", label: "Place" },

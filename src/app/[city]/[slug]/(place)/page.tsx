@@ -2,8 +2,9 @@ import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { notFound } from "next/navigation";
 import { getCityBySlug, getPlaceByCityIdSlug, getPlaceRating, getVisitsByPlace } from "@/db/queries";
-import { placeItemsHref, visitHref } from "@/lib/links";
-import { canEdit } from "@/lib/auth";
+import { placeItemsHref, visitHref, logVisitHref } from "@/lib/links";
+import { canEdit, getUser } from "@/lib/auth";
+import { getProfilesByUserIds } from "@/db/social";
 import { MediaImage, MediaFallback } from "@/components/media-image";
 import { Rating } from "@/components/rating";
 import { PathCrumbs } from "@/components/path-crumbs";
@@ -30,11 +31,20 @@ export default async function PlacePage({ params }: PageProps) {
   const place = await getPlaceByCityIdSlug(city.id, slug);
   if (!place) notFound();
 
+  const viewer = await getUser();
   const [placeVisits, placeRating, showEdit] = await Promise.all([
-    getVisitsByPlace(place.id),
+    getVisitsByPlace(place.id, viewer?.id ?? null),
     getPlaceRating(place.id),
     canEdit(),
   ]);
+
+  const authorIds = [
+    ...new Set(placeVisits.map((v) => v.userId).filter((id): id is string => !!id)),
+  ];
+  const authorMap = await getProfilesByUserIds(authorIds);
+  const authors = new Map(
+    [...authorMap.entries()].map(([id, p]) => [id, p.username] as const),
+  );
 
   return (
     <main className="shell">
@@ -105,6 +115,12 @@ export default async function PlacePage({ params }: PageProps) {
           >
             All dishes
           </Link>
+          <Link
+            href={logVisitHref({ placeId: place.id })}
+            className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+          >
+            Log a visit
+          </Link>
           {showEdit && (
             <AdminEditLink href={`/admin/places/${place.id}/edit`} allowed />
           )}
@@ -120,12 +136,14 @@ export default async function PlacePage({ params }: PageProps) {
         {placeVisits.length === 0 ? (
           <EmptyState
             title="No visits yet"
-            description="Log a meal session from the desk when you go back."
-            action={{ href: "/admin/visit/new", label: "Log a visit" }}
+            description="Log a meal session when you go back."
+            action={{ href: logVisitHref({ placeId: place.id }), label: "Log a visit" }}
           />
         ) : (
           <ul className="space-y-3">
-            {placeVisits.map((visit) => (
+            {placeVisits.map((visit) => {
+              const author = visit.userId ? authors.get(visit.userId) : null;
+              return (
               <li key={visit.id}>
                 <Link
                   href={visitHref(city.slug, place.slug, visit.id)}
@@ -139,6 +157,12 @@ export default async function PlacePage({ params }: PageProps) {
                         year: "numeric",
                       })}
                     </p>
+                    {author && (
+                      <p className="meta mt-1">
+                        @{author}
+                        {visit.visibility !== "public" ? ` · ${visit.visibility}` : ""}
+                      </p>
+                    )}
                     {visit.review && (
                       <p className="mt-2 line-clamp-2 text-sm leading-6 text-muted-foreground">
                         {visit.review}
@@ -148,7 +172,8 @@ export default async function PlacePage({ params }: PageProps) {
                   <Rating value={visit.rating} size="compact" className="mt-0.5" />
                 </Link>
               </li>
-            ))}
+            );
+            })}
           </ul>
         )}
       </section>

@@ -22,9 +22,13 @@ type DishRow = { key: string };
 export function VisitForm({
   cities,
   places,
+  isPro = false,
+  defaultPlaceId,
 }: {
   cities: City[];
   places: PlaceOption[];
+  isPro?: boolean;
+  defaultPlaceId?: number;
 }) {
   const [mode, setMode] = useState<"existing" | "new">("existing");
   // Stable initial key — crypto.randomUUID() in useState mismatches SSR vs client.
@@ -42,7 +46,7 @@ export function VisitForm({
   }, [dishes]);
 
   return (
-    <SubmitForm action={createVisitWithItems} submitLabel="Publish visit">
+    <SubmitForm action={createVisitWithItems} submitLabel="Save to journal">
       <input type="hidden" name="placeMode" value={mode} />
       <input type="hidden" name="itemCount" value={dishes.length} />
 
@@ -85,7 +89,11 @@ export function VisitForm({
 
       {mode === "existing" ? (
         <Field label="Place">
-          <FieldSelect name="placeId" required defaultValue="">
+          <FieldSelect
+            name="placeId"
+            required
+            defaultValue={defaultPlaceId ? String(defaultPlaceId) : ""}
+          >
             <option value="" disabled>
               Select a place…
             </option>
@@ -143,6 +151,20 @@ export function VisitForm({
       <Field label="Visit note">
         <FieldTextarea name="review" rows={3} placeholder="How was the room, the service…" />
       </Field>
+      <Field label="Who can see this">
+        <FieldSelect name="visibility" defaultValue="public">
+          <option value="public">Public — on your profile</option>
+          <option value="circle">Circle — people who follow you</option>
+          <option value="private" disabled={!isPro}>
+            Private{isPro ? "" : " (Pro)"}
+          </option>
+        </FieldSelect>
+      </Field>
+      {!isPro && (
+        <p className="text-xs text-muted-foreground">
+          Private visits are a Pro perk. Public and Circle stay free.
+        </p>
+      )}
 
       <div className="rule" />
 

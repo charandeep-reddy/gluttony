@@ -44,12 +44,25 @@ export const visits = pgTable(
     placeId: integer("place_id")
       .references(() => places.id, { onDelete: "cascade" })
       .notNull(),
+    userId: text("user_id"),
+    /** public | circle | private — legacy rows stay public with null owner */
+    visibility: text("visibility").notNull().default("public"),
     date: timestamp("date").notNull(),
     review: text("review"),
     rating: integer("rating").notNull().default(0),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
-  (table) => [index("visits_place_id_idx").on(table.placeId)],
+  (table) => [
+    index("visits_place_id_idx").on(table.placeId),
+    index("visits_user_id_idx").on(table.userId),
+    index("visits_visibility_idx").on(table.visibility),
+    index("visits_user_id_date_idx").on(table.userId, table.date),
+    index("visits_place_id_visibility_date_idx").on(
+      table.placeId,
+      table.visibility,
+      table.date,
+    ),
+  ],
 );
 
 export const items = pgTable(
@@ -75,9 +88,52 @@ export const profiles = pgTable(
     userId: text("user_id").primaryKey(),
     username: text("username").notNull(),
     displayName: text("display_name").notNull(),
+    /** Soft Pro flag — admins / manual grants until payments exist */
+    isPro: boolean("is_pro").notNull().default(false),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (table) => [uniqueIndex("profiles_username_unique").on(table.username)],
+);
+
+/** Taste follows: follower sees following's circle-visibility visits */
+export const follows = pgTable(
+  "follows",
+  {
+    id: serial("id").primaryKey(),
+    followerUserId: text("follower_user_id")
+      .references(() => profiles.userId, { onDelete: "cascade" })
+      .notNull(),
+    followingUserId: text("following_user_id")
+      .references(() => profiles.userId, { onDelete: "cascade" })
+      .notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("follows_follower_following_unique").on(
+      table.followerUserId,
+      table.followingUserId,
+    ),
+    index("follows_follower_user_id_idx").on(table.followerUserId),
+    index("follows_following_user_id_idx").on(table.followingUserId),
+  ],
+);
+
+/** Lightweight first-party activation / funnel events */
+export const productEvents = pgTable(
+  "product_events",
+  {
+    id: serial("id").primaryKey(),
+    name: text("name").notNull(),
+    userId: text("user_id"),
+    guestKey: text("guest_key"),
+    properties: text("properties"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("product_events_name_idx").on(table.name),
+    index("product_events_user_id_idx").on(table.userId),
+    index("product_events_created_at_idx").on(table.createdAt),
+  ],
 );
 
 export const pollRooms = pgTable(

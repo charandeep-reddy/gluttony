@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import type { RealtimeChannel } from "@supabase/supabase-js";
-import { Copy, Check, User } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Copy, Check } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { MediaImage } from "@/components/media-image";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -16,6 +16,8 @@ import {
 } from "../actions";
 import { DeleteRoomButton } from "../delete-room-button";
 import { UsernamePicker } from "@/components/username-picker";
+import { InstallNudge } from "@/components/install-nudge";
+import { logVisitHref, placeHref } from "@/lib/links";
 import { cn } from "@/lib/utils";
 
 type GroupOpt = {
@@ -32,9 +34,12 @@ type VoterEntry = {
 
 type OptionRow = {
   optionId: number;
+  placeId: number;
   placeName: string;
   placeImage: string | null;
   cityName: string;
+  citySlug: string;
+  placeSlug: string;
   address: string;
   votes: number;
   selected: boolean;
@@ -197,6 +202,7 @@ export function RoomBoard({
   const flushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const writingRef = useRef(false);
   const open = status === "open";
+  const winner = useMemo(() => options.find((o) => o.isWinner) ?? null, [options]);
 
   useEffect(() => {
     voterKeyRef.current = voterKey;
@@ -652,6 +658,46 @@ export function RoomBoard({
 
       {inviteMsg && <p className="text-sm text-muted-foreground">{inviteMsg}</p>}
 
+      {!open && winner && (
+        <section className="space-y-3">
+          <div className="tile space-y-4 border-live/25 p-4 sm:p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="meta mb-1">Tonight’s pick</p>
+                <h2 className="truncate font-heading text-xl font-bold tracking-tight sm:text-2xl">
+                  {winner.placeName}
+                </h2>
+                <p className="meta mt-1 truncate">
+                  {winner.cityName}
+                  {" · "}
+                  {winner.address}
+                </p>
+              </div>
+              <span className="chip-live shrink-0">Winner</span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                href={placeHref(winner.citySlug, winner.placeSlug)}
+                className={cn(buttonVariants({ size: "sm" }))}
+              >
+                Open place
+              </Link>
+              <Link
+                href={
+                  isSignedIn
+                    ? logVisitHref({ placeId: winner.placeId })
+                    : `/login?next=${encodeURIComponent(logVisitHref({ placeId: winner.placeId }))}`
+                }
+                className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+              >
+                {isSignedIn ? "Save to journal" : "Sign in to log"}
+              </Link>
+            </div>
+          </div>
+          <InstallNudge trigger="room" />
+        </section>
+      )}
+
       <section>
         <div className="section-head">
           <h2 className="text-2xl sm:text-3xl">The table</h2>
@@ -661,7 +707,7 @@ export function RoomBoard({
               : `${listed.length} places`}
           </span>
         </div>
-        <ul className="space-y-3">
+        <ul className="space-y-2">
           {listed.map((opt) => {
             const pct = showResults ? percentFor(opt.votes) : 0;
             return (
@@ -670,64 +716,76 @@ export function RoomBoard({
                   type="button"
                   disabled={!open}
                   onClick={() => vote(opt.optionId)}
+                  aria-pressed={opt.selected}
                   className={cn(
-                    "tile tile-lift flex w-full items-center gap-3 p-3 text-left sm:gap-4 sm:p-4",
-                    "transition-transform active:scale-[0.99] disabled:opacity-70",
-                    opt.selected && open && "ring-2 ring-primary/70",
-                    opt.isWinner && "ring-2 ring-live/60",
+                    "relative w-full overflow-hidden rounded-xl border text-left",
+                    "border-border/70 bg-card shadow-[var(--shadow-tile)]",
+                    "transition-colors active:bg-secondary/40 disabled:opacity-70",
+                    opt.selected && "border-primary/80",
+                    opt.isWinner && "border-live/70",
                   )}
                 >
-                  {opt.placeImage && (
-                    <MediaImage src={opt.placeImage} alt={opt.placeName} variant="thumb" />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="min-w-0 truncate font-heading text-base font-semibold sm:text-lg">
-                        {opt.placeName}
-                      </p>
-                      {showResults && (
-                        <span className="score shrink-0 text-base font-medium tabular-nums">
-                          {pct}%
-                        </span>
-                      )}
-                    </div>
-                    {(opt.isWinner || (opt.selected && open)) && (
-                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                        {opt.isWinner && <span className="chip-live">Winner</span>}
-                        {opt.selected && open && (
-                          <span
-                            className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"
-                            title="Your pick"
-                            aria-label="Your pick"
-                          >
-                            <User className="size-3.5" strokeWidth={2.25} />
-                          </span>
-                        )}
-                      </div>
+                  {/* Vote fill — YouTube-style; never changes row height */}
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "pointer-events-none absolute inset-y-0 left-0 transition-[width] duration-500 ease-out",
+                      opt.isWinner ? "bg-live/20" : "bg-primary/15",
                     )}
-                    <p className="meta mt-1 truncate">
-                      {opt.cityName}
-                      {" · "}
-                      {opt.address}
-                    </p>
-                    <div
-                      className="mt-3 h-2 w-full overflow-hidden rounded-full bg-secondary"
+                    style={{ width: showResults ? `${pct}%` : 0 }}
+                  />
+
+                  <span className="relative flex items-center gap-3 px-3 py-2.5 sm:gap-3.5 sm:px-3.5 sm:py-3">
+                    {/* Fixed radio slot — empty ↔ check, same size */}
+                    <span
+                      className={cn(
+                        "inline-flex size-5 shrink-0 items-center justify-center rounded-full border-2",
+                        opt.selected
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-muted-foreground/35 bg-transparent",
+                      )}
                       aria-hidden
                     >
-                      <div
-                        className={cn(
-                          "h-full rounded-full transition-[width] duration-500 ease-out",
-                          opt.isWinner ? "bg-live" : "bg-primary",
-                        )}
-                        style={{ width: `${pct}%` }}
+                      {opt.selected ? <Check className="size-3" strokeWidth={3} /> : null}
+                    </span>
+
+                    {opt.placeImage ? (
+                      <MediaImage
+                        src={opt.placeImage}
+                        alt={opt.placeName}
+                        variant="thumb"
+                        className="size-11 rounded-lg sm:size-12"
                       />
-                    </div>
-                    {showVoters && showResults && opt.voters.length > 0 && (
-                      <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">
-                        {opt.voters.map((v) => v.displayName).join(", ")}
-                      </p>
-                    )}
-                  </div>
+                    ) : null}
+
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-heading text-[15px] font-semibold sm:text-base">
+                        {opt.placeName}
+                      </span>
+                      <span className="meta mt-0.5 block truncate text-xs sm:text-[13px]">
+                        {opt.cityName}
+                        {" · "}
+                        {opt.address}
+                      </span>
+                      {showVoters ? (
+                        <span className="mt-1 block h-4 truncate text-xs text-muted-foreground">
+                          {showResults && opt.voters.length > 0
+                            ? opt.voters.map((v) => v.displayName).join(", ")
+                            : "\u00a0"}
+                        </span>
+                      ) : null}
+                    </span>
+
+                    {/* Fixed % slot — invisible until results, still reserves width */}
+                    <span
+                      className={cn(
+                        "score w-10 shrink-0 text-right text-sm font-semibold sm:w-11",
+                        !showResults && "invisible",
+                      )}
+                    >
+                      {pct}%
+                    </span>
+                  </span>
                 </button>
               </li>
             );

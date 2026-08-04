@@ -1,6 +1,6 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { asc, eq } from "drizzle-orm";
-import { requireAdminEmail } from "@/lib/auth";
+import { getProfile, isAdminEmail, requireUser } from "@/lib/auth";
 import { db } from "@/db/client";
 import { cities, places, visits } from "@/db/schema";
 import { updateVisit } from "@/app/admin/actions";
@@ -16,7 +16,7 @@ import { SubmitForm } from "@/components/admin/submit-form";
 
 type PageProps = { params: Promise<{ id: string }> };
 
-export const metadata = { title: "Edit visit — Desk" };
+export const metadata = { title: "Edit visit — Journal" };
 
 function dateInputValue(d: Date): string {
   const y = d.getFullYear();
@@ -26,7 +26,9 @@ function dateInputValue(d: Date): string {
 }
 
 export default async function EditVisitPage({ params }: PageProps) {
-  await requireAdminEmail();
+  const user = await requireUser();
+  const admin = isAdminEmail(user.email);
+  const profile = await getProfile(user.id);
 
   const id = Number((await params).id);
   if (!Number.isInteger(id)) notFound();
@@ -40,13 +42,14 @@ export default async function EditVisitPage({ params }: PageProps) {
       .orderBy(asc(places.name)),
   ]);
   if (!visit) notFound();
+  if (!admin && visit.userId !== user.id) redirect("/admin");
 
   return (
     <main className="shell max-w-xl">
       <header className="mb-8">
         <PathCrumbs
           items={[
-            { label: "Desk", href: "/admin" },
+            { label: "Journal", href: "/admin" },
             { label: "Edit visit" },
           ]}
         />
@@ -72,6 +75,15 @@ export default async function EditVisitPage({ params }: PageProps) {
         </Field>
         <Field label="Note">
           <FieldTextarea name="review" rows={4} defaultValue={visit.review ?? ""} />
+        </Field>
+        <Field label="Who can see this">
+          <FieldSelect name="visibility" defaultValue={visit.visibility || "public"}>
+            <option value="public">Public — on your profile</option>
+            <option value="circle">Circle — people who follow you</option>
+            <option value="private" disabled={!profile?.isPro}>
+              Private{profile?.isPro ? "" : " (Pro)"}
+            </option>
+          </FieldSelect>
         </Field>
       </SubmitForm>
     </main>

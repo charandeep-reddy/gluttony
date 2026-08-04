@@ -10,7 +10,7 @@ const DESKTOP_NAV = [
   { href: "/places", label: "Places", icon: MapPin, prefetch: true },
   { href: "/pick", label: "Pick", icon: Dices, prefetch: true },
   { href: "/rooms", label: "Rooms", icon: Users, prefetch: true },
-  { href: "/admin", label: "Desk", icon: LayoutGrid },
+  { href: "/admin", label: "Journal", icon: LayoutGrid },
 ] as const;
 
 function isActive(pathname: string, href: string) {

@@ -1,13 +1,21 @@
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { cities, places } from "@/db/schema";
+import { getProfile, requireUser } from "@/lib/auth";
 import { PathCrumbs } from "@/components/path-crumbs";
 import { VisitForm } from "./form";
 
-export const metadata = { title: "Log visit — Desk" };
+export const metadata = { title: "Log visit — Your journal" };
 
-export default async function NewVisitPage() {
-  const [cityRows, placeRows] = await Promise.all([
+type PageProps = {
+  searchParams: Promise<{ placeId?: string }>;
+};
+
+export default async function NewVisitPage({ searchParams }: PageProps) {
+  const user = await requireUser();
+  const [{ placeId: placeIdRaw }, profile, cityRows, placeRows] = await Promise.all([
+    searchParams,
+    getProfile(user.id),
     db.select().from(cities).orderBy(asc(cities.name)),
     db
       .select({ place: places, city: cities })
@@ -16,18 +24,20 @@ export default async function NewVisitPage() {
       .orderBy(asc(places.name)),
   ]);
 
+  const defaultPlaceId = placeIdRaw ? Number(placeIdRaw) : undefined;
+
   return (
     <main className="shell max-w-xl">
       <header className="mb-8">
         <PathCrumbs
           items={[
-            { label: "Desk", href: "/admin" },
+            { label: "Journal", href: "/admin" },
             { label: "Log visit" },
           ]}
         />
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Log a visit</h1>
         <p className="lede mt-3">
-          Pick an existing place or create one, then note the visit and dishes.
+          Save the meal before you forget it — place, rating, one note. Dishes optional.
         </p>
       </header>
 
@@ -38,6 +48,10 @@ export default async function NewVisitPage() {
           name: place.name,
           cityName: city.name,
         }))}
+        isPro={!!profile?.isPro}
+        defaultPlaceId={
+          defaultPlaceId != null && Number.isInteger(defaultPlaceId) ? defaultPlaceId : undefined
+        }
       />
     </main>
   );

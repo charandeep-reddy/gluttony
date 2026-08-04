@@ -4,6 +4,8 @@ import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { cities, items, places, visits } from "@/db/schema";
 import { computePlaceRating, type PlaceRating } from "@/lib/rating";
+import { publicVisitsFilter, visibleVisitsFilter } from "@/lib/visibility";
+import { getFollowingIds } from "@/db/social";
 
 type Row = Record<string, unknown>;
 
@@ -21,9 +23,10 @@ const foodAvgSubquery = sql<number | null>`(
   from items
   inner join visits as v2 on items.visit_id = v2.id
   where v2.place_id = ${places.id}
+    and v2.visibility = 'public'
 )`;
 
-const visitAvgExpr = sql<number | null>`avg(case when ${visits.rating} > 0 then ${visits.rating} end)`;
+const visitAvgExpr = sql<number | null>`avg(case when ${visits.rating} > 0 and ${visits.visibility} = 'public' then ${visits.rating} end)`;
 
 function ratingFromAvgs(
   visitAvg: number | null | undefined,
@@ -44,7 +47,7 @@ async function fetchPlaceRatingAvgs(placeIds: number[]) {
         avg: sql<number | null>`avg(case when ${visits.rating} > 0 then ${visits.rating} end)`,
       })
       .from(visits)
-      .where(inArray(visits.placeId, placeIds))
+      .where(and(inArray(visits.placeId, placeIds), eq(visits.visibility, "public")))
       .groupBy(visits.placeId),
     db
       .select({
@@ -53,7 +56,7 @@ async function fetchPlaceRatingAvgs(placeIds: number[]) {
       })
       .from(items)
       .innerJoin(visits, eq(items.visitId, visits.id))
-      .where(inArray(visits.placeId, placeIds))
+      .where(and(inArray(visits.placeId, placeIds), eq(visits.visibility, "public")))
       .groupBy(visits.placeId),
   ]);
 
@@ -103,14 +106,16 @@ export const getPlaceByCityIdSlug = cache(async (cityId: number, slug: string) =
   )();
 });
 
-export const getVisitsByPlace = cache(async (placeId: number) => {
-  const rows = await unstable_cache(
-    async () => {
-      return db.select().from(visits).where(eq(visits.placeId, placeId)).orderBy(desc(visits.date));
-    },
-    ["visits-by-place", String(placeId)],
-    { revalidate: 120, tags: ["visits", `place:${placeId}`] },
-  )();
+export const getVisitsByPlace = cache(async (placeId: number, viewerUserId?: string | null) => {
+  const followingIds = viewerUserId ? await getFollowingIds(viewerUserId) : [];
+  const filter = and(eq(visits.placeId, placeId), visibleVisitsFilter(viewerUserId ?? null, followingIds));
+
+  const rows = await db
+    .select()
+    .from(visits)
+    .where(filter)
+    .orderBy(desc(visits.date));
+
   return rows.map((r) => reviveDates(r, ["date", "createdAt"]));
 });
 
@@ -132,7 +137,9 @@ export const getItemsByPlace = cache(async (cityId: number, slug: string) => {
         .from(items)
         .innerJoin(visits, eq(items.visitId, visits.id))
         .innerJoin(places, eq(visits.placeId, places.id))
-        .where(and(eq(places.cityId, cityId), eq(places.slug, key)))
+        .where(
+          and(eq(places.cityId, cityId), eq(places.slug, key), publicVisitsFilter()),
+        )
         .orderBy(desc(visits.date), desc(items.createdAt));
     },
     ["items-by-place", String(cityId), key],
@@ -147,7 +154,7 @@ export const getPlacesByCity = cache(async (cityId: number) => {
       const rows = await db
         .select({
           place: places,
-          visitCount: sql<number>`count(${visits.id})`,
+          visitCount: sql<number>`count(${visits.id}) filter (where ${visits.visibility} = 'public')`,
           visitAvg: visitAvgExpr,
           foodAvg: foodAvgSubquery,
         })
@@ -173,7 +180,7 @@ export const getPlacesDirectory = unstable_cache(
     const rows = await db
       .select({
         place: places,
-        visitCount: sql<number>`count(${visits.id})`,
+        visitCount: sql<number>`count(${visits.id}) filter (where ${visits.visibility} = 'public')`,
         visitAvg: visitAvgExpr,
         foodAvg: foodAvgSubquery,
         cityName: cities.name,
@@ -229,11 +236,19 @@ export async function getHomeData() {
           .from(visits)
           .innerJoin(places, eq(visits.placeId, places.id))
           .innerJoin(cities, eq(places.cityId, cities.id))
+          .where(publicVisitsFilter())
           .orderBy(desc(visits.date))
           .limit(5),
         db.select({ n: sql<number>`count(*)::int` }).from(places),
-        db.select({ n: sql<number>`count(*)::int` }).from(visits),
-        db.select({ n: sql<number>`count(*)::int` }).from(items),
+        db
+          .select({ n: sql<number>`count(*)::int` })
+          .from(visits)
+          .where(publicVisitsFilter()),
+        db
+          .select({ n: sql<number>`count(*)::int` })
+          .from(items)
+          .innerJoin(visits, eq(items.visitId, visits.id))
+          .where(publicVisitsFilter()),
       ]);
 
       return {
@@ -256,6 +271,67 @@ export async function getHomeData() {
       ...r,
       visit: reviveDates(r.visit, ["date", "createdAt"]),
     })),
+  };
+}
+
+/** Signed-in home: your recent visits + circle feed. */
+export async function getPersonalizedHome(userId: string) {
+  const followingIds = await getFollowingIds(userId);
+
+  const [myVisits, feed, cityRows, [placeCount], [myVisitCount]] = await Promise.all([
+    db
+      .select({
+        visit: visits,
+        place: places,
+        city: cities,
+      })
+      .from(visits)
+      .innerJoin(places, eq(visits.placeId, places.id))
+      .innerJoin(cities, eq(places.cityId, cities.id))
+      .where(eq(visits.userId, userId))
+      .orderBy(desc(visits.date))
+      .limit(8),
+    followingIds.length === 0
+      ? Promise.resolve([])
+      : db
+          .select({
+            visit: visits,
+            place: places,
+            city: cities,
+          })
+          .from(visits)
+          .innerJoin(places, eq(visits.placeId, places.id))
+          .innerJoin(cities, eq(places.cityId, cities.id))
+          .where(
+            and(
+              inArray(visits.userId, followingIds),
+              inArray(visits.visibility, ["public", "circle"]),
+            ),
+          )
+          .orderBy(desc(visits.date))
+          .limit(12),
+    db.select().from(cities).orderBy(asc(cities.name)),
+    db.select({ n: sql<number>`count(*)::int` }).from(places),
+    db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(visits)
+      .where(eq(visits.userId, userId)),
+  ]);
+
+  return {
+    cities: cityRows,
+    myVisits: myVisits.map((r) => ({
+      ...r,
+      visit: reviveDates(r.visit, ["date", "createdAt"]),
+    })),
+    feed: feed.map((r) => ({
+      ...r,
+      visit: reviveDates(r.visit, ["date", "createdAt"]),
+    })),
+    stats: {
+      places: Number(placeCount?.n ?? 0),
+      visits: Number(myVisitCount?.n ?? 0),
+    },
   };
 }
 

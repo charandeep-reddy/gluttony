@@ -2,13 +2,14 @@ import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { notFound } from "next/navigation";
 import { getCityBySlug, getPlaceByCityIdSlug, getItemsByVisit, getVisitById } from "@/db/queries";
-import { itemHref, placeHref } from "@/lib/links";
-import { canEdit } from "@/lib/auth";
+import { getVisitAuthor, isFollowing } from "@/db/social";
+import { itemHref, placeHref, profileHref } from "@/lib/links";
+import { canEdit, getUser } from "@/lib/auth";
+import { canViewVisit } from "@/lib/visibility";
 import { MediaImage, MediaFallback } from "@/components/media-image";
 import { Rating } from "@/components/rating";
 import { PathCrumbs } from "@/components/path-crumbs";
 import { EmptyState } from "@/components/empty-state";
-import { AdminEditLink } from "@/components/admin/admin-edit-link";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -33,12 +34,32 @@ export default async function VisitPage({ params }: PageProps) {
   const id = Number(visitId);
   if (!Number.isInteger(id)) notFound();
 
-  const [visit, visitItems, showEdit] = await Promise.all([
-    getVisitById(id),
-    getItemsByVisit(id),
-    canEdit(),
-  ]);
+  const viewer = await getUser();
+  const [visit, showEdit] = await Promise.all([getVisitById(id), canEdit()]);
   if (!visit || visit.placeId !== place.id) notFound();
+
+  const viewerFollowsOwner =
+    viewer && visit.userId && viewer.id !== visit.userId
+      ? await isFollowing(viewer.id, visit.userId)
+      : false;
+
+  if (
+    !canViewVisit({
+      visibility: visit.visibility,
+      ownerUserId: visit.userId,
+      viewerUserId: viewer?.id ?? null,
+      viewerFollowsOwner,
+    })
+  ) {
+    notFound();
+  }
+
+  const [visitItems, author] = await Promise.all([
+    getItemsByVisit(id),
+    getVisitAuthor(visit.userId),
+  ]);
+
+  const canEditVisit = showEdit || (!!viewer && visit.userId === viewer.id);
 
   const dateLabel = visit.date.toLocaleDateString("en-IN", {
     day: "numeric",
@@ -64,6 +85,20 @@ export default async function VisitPage({ params }: PageProps) {
           </h1>
           <Rating value={visit.rating} size="compact" className="sm:mb-1" />
         </div>
+        {author && (
+          <p className="mt-3 text-sm text-muted-foreground">
+            Logged by{" "}
+            <Link
+              href={profileHref(author.username)}
+              className="font-medium text-primary hover:underline"
+            >
+              @{author.username}
+            </Link>
+            {visit.visibility !== "public" && (
+              <span className="meta ml-2">{visit.visibility}</span>
+            )}
+          </p>
+        )}
         {visit.review && (
           <p className="mt-5 max-w-prose text-[15px] leading-7 text-foreground/90 sm:text-base sm:leading-7">
             {visit.review}
@@ -81,8 +116,13 @@ export default async function VisitPage({ params }: PageProps) {
               Open in Maps
             </a>
           )}
-          {showEdit && (
-            <AdminEditLink href={`/admin/visits/${visit.id}/edit`} allowed />
+          {canEditVisit && (
+            <Link
+              href={`/admin/visits/${visit.id}/edit`}
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+            >
+              Edit visit
+            </Link>
           )}
         </div>
       </header>
@@ -94,7 +134,10 @@ export default async function VisitPage({ params }: PageProps) {
         </div>
 
         {visitItems.length === 0 ? (
-          <EmptyState title="No dishes on this visit" description="Add what you ordered from the desk." />
+          <EmptyState
+            title="No dishes on this visit"
+            description="Add what you ordered from the journal."
+          />
         ) : (
           <ul className="grid grid-cols-2 gap-3 sm:gap-4">
             {visitItems.map((item) => (
@@ -124,7 +167,9 @@ export default async function VisitPage({ params }: PageProps) {
                       </p>
                       <Rating value={item.rating} size="compact" />
                     </div>
-                    {item.price != null && <span className="chip w-fit text-[10px] sm:text-xs">₹{item.price}</span>}
+                    {item.price != null && (
+                      <span className="chip w-fit text-[10px] sm:text-xs">₹{item.price}</span>
+                    )}
                     {item.review && (
                       <p className="line-clamp-2 text-xs leading-5 text-muted-foreground sm:text-sm sm:leading-6">
                         {item.review}

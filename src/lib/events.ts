@@ -1,0 +1,31 @@
+import { db } from "@/db/client";
+import { productEvents } from "@/db/schema";
+
+export type ProductEventName =
+  | "visit_logged"
+  | "room_vote"
+  | "room_closed"
+  | "follow"
+  | "unfollow"
+  | "pick_spin"
+  | "signup_claimed";
+
+export async function trackEvent(
+  name: ProductEventName,
+  opts?: {
+    userId?: string | null;
+    guestKey?: string | null;
+    properties?: Record<string, unknown>;
+  },
+): Promise<void> {
+  try {
+    await db.insert(productEvents).values({
+      name,
+      userId: opts?.userId ?? null,
+      guestKey: opts?.guestKey ?? null,
+      properties: opts?.properties ? JSON.stringify(opts.properties) : null,
+    });
+  } catch {
+    // Analytics must never break the product path.
+  }
+}

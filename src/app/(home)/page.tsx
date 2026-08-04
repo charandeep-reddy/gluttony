@@ -1,7 +1,10 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Dices, Plus, Users } from "lucide-react";
-import { getHomeData } from "@/db/queries";
-import { placeHref } from "@/lib/links";
+import { getHomeData, getPersonalizedHome } from "@/db/queries";
+import { getUser, getProfile } from "@/lib/auth";
+import { getProfilesByUserIds } from "@/db/social";
+import { placeHref, profileHref, visitHref } from "@/lib/links";
 import { Rating } from "@/components/rating";
 import { MediaImage, MediaFallback } from "@/components/media-image";
 import { EmptyState } from "@/components/empty-state";
@@ -10,6 +13,17 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export default async function Home() {
+  const user = await getUser();
+  if (user) {
+    const profile = await getProfile(user.id);
+    if (!profile) redirect("/onboarding/username");
+    return <SignedInHome userId={user.id} username={profile.username} />;
+  }
+
+  return <GuestHome />;
+}
+
+async function GuestHome() {
   const { cities: cityRows, recentVisits, stats } = await getHomeData();
 
   return (
@@ -24,9 +38,9 @@ export default async function Home() {
           className="pointer-events-none absolute -bottom-24 left-10 size-48 rounded-full bg-live/10 blur-3xl"
           aria-hidden
         />
-        <p className="meta mb-3 relative">Food journal</p>
+        <p className="meta mb-3 relative">Your food memory</p>
         <h1 className="relative max-w-[16ch] font-heading text-[2.4rem] font-bold leading-[1.05] tracking-[-0.03em] sm:text-5xl">
-          What I ate, where I ate it.
+          What you ate, where you ate it.
         </h1>
         <p className="lede relative mt-4 max-w-md">
           Short notes from tables you trust. When nobody can decide — spin or start a room.
@@ -67,89 +81,254 @@ export default async function Home() {
         ))}
       </section>
 
-      <section className="mt-10">
-        <div className="section-head">
-          <h2 className="text-2xl sm:text-3xl">Cities</h2>
-          <Link href="/places" className="text-sm font-medium text-primary hover:underline">
-            All places →
+      <CitiesStrip cityRows={cityRows} />
+      <VisitGrid
+        title="Recent visits"
+        visits={recentVisits}
+        emptyTitle="Nothing logged yet"
+        emptyDescription="Your next meal note starts in the journal."
+      />
+    </main>
+  );
+}
+
+async function SignedInHome({ userId, username }: { userId: string; username: string }) {
+  const { cities: cityRows, myVisits, feed, stats } = await getPersonalizedHome(userId);
+
+  const authorIds = [
+    ...new Set(feed.map((f) => f.visit.userId).filter((id): id is string => !!id)),
+  ];
+  const authorMap = await getProfilesByUserIds(authorIds);
+
+  return (
+    <main className="shell">
+      <PrefetchLikelyRoutes />
+      <section className="relative overflow-hidden rounded-3xl bg-card px-5 py-8 shadow-[var(--shadow-tile)] sm:px-8 sm:py-10">
+        <div
+          className="pointer-events-none absolute -right-16 -top-20 size-64 rounded-full bg-primary/15 blur-3xl"
+          aria-hidden
+        />
+        <p className="meta mb-3 relative">Your journal</p>
+        <h1 className="relative max-w-[18ch] font-heading text-[2.4rem] font-bold leading-[1.05] tracking-[-0.03em] sm:text-5xl">
+          Log tonight. Decide together.
+        </h1>
+        <p className="lede relative mt-4 max-w-md">
+          Save what you ate — then spin or open a room when the crew can’t choose.
+        </p>
+        <div className="relative mt-7 flex flex-wrap gap-2 sm:gap-2.5">
+          <Link
+            href="/admin/visit/new"
+            className={cn(buttonVariants({ size: "sm" }), "sm:h-11 sm:gap-2 sm:px-5")}
+          >
+            <Plus className="size-4" />
+            Log a visit
+          </Link>
+          <Link
+            href="/pick"
+            prefetch
+            className={cn(buttonVariants({ variant: "outline", size: "sm" }), "sm:h-11 sm:gap-2 sm:px-5")}
+          >
+            <Dices className="size-4" />
+            Pick tonight
+          </Link>
+          <Link
+            href="/rooms"
+            prefetch
+            className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "sm:h-11 sm:gap-2 sm:px-5")}
+          >
+            <Users className="size-4" />
+            Start a room
           </Link>
         </div>
-        {cityRows.length === 0 ? (
+        <p className="relative mt-4 text-sm text-muted-foreground">
+          <Link href={profileHref(username)} className="font-medium text-primary hover:underline">
+            @{username}
+          </Link>
+          {" · "}
+          {stats.visits} visits in your journal
+        </p>
+      </section>
+
+      <section className="mt-6 grid grid-cols-2 gap-3">
+        {[
+          { label: "Your visits", value: stats.visits },
+          { label: "Places", value: stats.places },
+        ].map((stat) => (
+          <div key={stat.label} className="tile rounded-2xl px-2 py-3.5 text-center sm:px-4 sm:py-5">
+            <p className="font-mono text-xl font-medium tabular-nums sm:text-3xl">{stat.value}</p>
+            <p className="meta mt-1">{stat.label}</p>
+          </div>
+        ))}
+      </section>
+
+      <VisitGrid
+        title="Your visits"
+        visits={myVisits}
+        emptyTitle="Nothing in your journal yet"
+        emptyDescription="Log the next meal before you forget it."
+      />
+
+      <section className="mt-10 pb-2">
+        <div className="section-head">
+          <h2 className="text-2xl sm:text-3xl">Circle feed</h2>
+        </div>
+        {feed.length === 0 ? (
           <EmptyState
-            title="No cities yet"
-            description="Add a city from the desk to start the journal."
-            action={{ href: "/admin/cities/new", label: "Add a city" }}
+            title="Follow a palate"
+            description="Open someone’s profile from a room and tap Follow taste — their notes show up here."
+            action={{ href: "/rooms", label: "Open rooms" }}
           />
         ) : (
-          <ul className="flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden sm:grid sm:snap-none sm:grid-cols-2 sm:overflow-visible lg:grid-cols-3">
-            {cityRows.map((city) => (
-              <li key={city.id} className="min-w-[70%] shrink-0 snap-start sm:min-w-0 sm:shrink">
-                <Link href={`/${city.slug}`} className="tile tile-lift block p-4 sm:p-5">
-                  <p className="font-heading text-xl font-semibold tracking-tight">{city.name}</p>
-                  {city.state && <p className="meta mt-1.5">{city.state}</p>}
-                </Link>
-              </li>
-            ))}
+          <ul className="space-y-3">
+            {feed.map(({ visit, place, city }) => {
+              const author = visit.userId ? authorMap.get(visit.userId) : null;
+              const dateLabel = new Date(visit.date).toLocaleDateString("en-IN", {
+                day: "numeric",
+                month: "short",
+              });
+              return (
+                <li key={`${visit.id}-${visit.userId}`}>
+                  <Link
+                    href={visitHref(city.slug, place.slug, visit.id)}
+                    className="tile tile-lift flex items-center justify-between gap-3 p-4"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-heading text-lg font-semibold">{place.name}</p>
+                      <p className="meta mt-1 truncate">
+                        {author ? (
+                          <>
+                            @{author.username} · {city.name} · {dateLabel}
+                          </>
+                        ) : (
+                          <>
+                            {city.name} · {dateLabel}
+                          </>
+                        )}
+                      </p>
+                      {visit.review && (
+                        <p className="mt-2 line-clamp-2 text-sm text-foreground/80">{visit.review}</p>
+                      )}
+                    </div>
+                    {visit.rating > 0 && <Rating value={visit.rating} size="compact" />}
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
 
-      <section className="mt-10 pb-2">
-        <div className="section-head">
-          <h2 className="text-2xl sm:text-3xl">Recent visits</h2>
-        </div>
-        {recentVisits.length === 0 ? (
-          <EmptyState
-            title="Nothing logged yet"
-            description="Your next meal note starts at the desk."
-            action={{ href: "/admin/visit/new", label: "Log a visit" }}
-          />
-        ) : (
-          <ul className="grid grid-cols-2 gap-3 sm:gap-4">
-            {recentVisits.map(({ visit, place, city }, index) => (
-              <li key={visit.id} className="min-w-0">
-                <Link
-                  href={`${placeHref(city.slug, place.slug)}/visits/${visit.id}`}
-                  className="tile tile-lift group flex h-full flex-col overflow-hidden"
-                >
-                  {place.image ? (
-                    <MediaImage
-                      src={place.image}
-                      alt={place.name}
-                      variant="card"
-                      priority={index < 2}
-                      className="rounded-none rounded-t-2xl"
-                    />
-                  ) : (
-                    <MediaFallback label={place.name} className="rounded-none rounded-t-2xl" />
-                  )}
-                  <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-3 sm:gap-2 sm:p-4">
-                    <div className="flex min-w-0 items-start justify-between gap-1.5">
-                      <p className="line-clamp-2 min-w-0 font-heading text-sm font-semibold leading-snug group-hover:text-primary sm:line-clamp-1 sm:text-lg sm:leading-normal">
-                        {place.name}
-                      </p>
-                      {visit.rating > 0 && <Rating value={visit.rating} size="compact" />}
-                    </div>
-                    <p className="meta truncate">
-                      {city.name}
-                      {" · "}
-                      {new Date(visit.date).toLocaleDateString("en-IN", {
-                        day: "numeric",
-                        month: "short",
-                      })}
-                    </p>
-                    {visit.review && (
-                      <p className="line-clamp-2 text-xs leading-5 text-muted-foreground sm:text-sm sm:leading-6">
-                        {visit.review}
-                      </p>
-                    )}
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <CitiesStrip cityRows={cityRows} />
     </main>
+  );
+}
+
+function CitiesStrip({
+  cityRows,
+}: {
+  cityRows: { id: number; name: string; slug: string; state: string | null }[];
+}) {
+  return (
+    <section className="mt-10">
+      <div className="section-head">
+        <h2 className="text-2xl sm:text-3xl">Cities</h2>
+        <Link href="/places" className="text-sm font-medium text-primary hover:underline">
+          All places →
+        </Link>
+      </div>
+      {cityRows.length === 0 ? (
+        <EmptyState
+          title="No cities yet"
+          description="Add a city from the journal to get started."
+          action={{ href: "/admin/cities/new", label: "Add a city" }}
+        />
+      ) : (
+        <ul className="flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden sm:grid sm:snap-none sm:grid-cols-2 sm:overflow-visible lg:grid-cols-3">
+          {cityRows.map((city) => (
+            <li key={city.id} className="min-w-[70%] shrink-0 snap-start sm:min-w-0 sm:shrink">
+              <Link href={`/${city.slug}`} className="tile tile-lift block p-4 sm:p-5">
+                <p className="font-heading text-xl font-semibold tracking-tight">{city.name}</p>
+                {city.state && <p className="meta mt-1.5">{city.state}</p>}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function VisitGrid({
+  title,
+  visits,
+  emptyTitle,
+  emptyDescription,
+}: {
+  title: string;
+  visits: {
+    visit: { id: number; date: Date; rating: number; review: string | null };
+    place: { name: string; slug: string; image: string | null };
+    city: { name: string; slug: string };
+  }[];
+  emptyTitle: string;
+  emptyDescription: string;
+}) {
+  return (
+    <section className="mt-10 pb-2">
+      <div className="section-head">
+        <h2 className="text-2xl sm:text-3xl">{title}</h2>
+      </div>
+      {visits.length === 0 ? (
+        <EmptyState
+          title={emptyTitle}
+          description={emptyDescription}
+          action={{ href: "/admin/visit/new", label: "Log a visit" }}
+        />
+      ) : (
+        <ul className="grid grid-cols-2 gap-3 sm:gap-4">
+          {visits.map(({ visit, place, city }, index) => (
+            <li key={visit.id} className="min-w-0">
+              <Link
+                href={`${placeHref(city.slug, place.slug)}/visits/${visit.id}`}
+                className="tile tile-lift group flex h-full flex-col overflow-hidden"
+              >
+                {place.image ? (
+                  <MediaImage
+                    src={place.image}
+                    alt={place.name}
+                    variant="card"
+                    priority={index < 2}
+                    className="rounded-none rounded-t-2xl"
+                  />
+                ) : (
+                  <MediaFallback label={place.name} className="rounded-none rounded-t-2xl" />
+                )}
+                <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-3 sm:gap-2 sm:p-4">
+                  <div className="flex min-w-0 items-start justify-between gap-1.5">
+                    <p className="line-clamp-2 min-w-0 font-heading text-sm font-semibold leading-snug group-hover:text-primary sm:line-clamp-1 sm:text-lg sm:leading-normal">
+                      {place.name}
+                    </p>
+                    {visit.rating > 0 && <Rating value={visit.rating} size="compact" />}
+                  </div>
+                  <p className="meta truncate">
+                    {city.name}
+                    {" · "}
+                    {new Date(visit.date).toLocaleDateString("en-IN", {
+                      day: "numeric",
+                      month: "short",
+                    })}
+                  </p>
+                  {visit.review && (
+                    <p className="line-clamp-2 text-xs leading-5 text-muted-foreground sm:text-sm sm:leading-6">
+                      {visit.review}
+                    </p>
+                  )}
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

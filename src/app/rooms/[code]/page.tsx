@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { after } from "next/server";
 import { notFound } from "next/navigation";
 import { getUser, getProfile, getGuestVoterKey, type AuthUser } from "@/lib/auth";
+import { profileHref } from "@/lib/links";
 import { getRoomBoard, getRoomMeta, joinRoomAsMember, listMyGroups } from "../actions";
 import { RoomBoardSkeleton } from "@/components/page-skeleton";
 import { RoomBoard } from "./board";
@@ -26,25 +27,41 @@ export default async function RoomPage({ params }: PageProps) {
   return (
     <main className="shell">
       <header className="mb-2">
-        <nav className="crumb mb-4" aria-label="Breadcrumb">
+        <nav className="crumb mb-5" aria-label="Breadcrumb">
           <Link href="/rooms">Rooms</Link>
           <span className="crumb-sep" aria-hidden>
             ·
           </span>
-          <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary font-mono">
+          <span className="font-mono text-xs tracking-wide text-muted-foreground">
             {room.code}
           </span>
         </nav>
-        <div className="mb-3 flex flex-wrap gap-2">
-          <span className={room.status === "open" ? "chip-live" : "chip"}>{room.status}</span>
-          {hostProfile && <span className="chip">host @{hostProfile.username}</span>}
-          {isHost && <span className="chip-accent">You’re host</span>}
-          {room.showVoters && <span className="chip">voters visible</span>}
+
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <span className={room.status === "open" ? "chip-live" : "chip"}>
+            {room.status === "open" ? "Live" : "Closed"}
+          </span>
+          {isHost && <span className="chip-accent">You’re hosting</span>}
         </div>
+
         <h1 className="break-words text-3xl font-bold tracking-tight sm:text-5xl">{room.title}</h1>
         <p className="lede mt-3 max-w-md">
-          Pick one place. Live percentages for everyone at the table.
+          {room.status === "open"
+            ? "Pick one place. Live percentages for everyone at the table."
+            : "Voting is closed — here’s how the table landed."}
+          {room.showVoters ? " Names show with each pick." : null}
         </p>
+        {hostProfile && !isHost && (
+          <p className="meta mt-2">
+            Hosted by{" "}
+            <Link
+              href={profileHref(hostProfile.username)}
+              className="font-medium text-foreground underline-offset-2 hover:text-primary hover:underline"
+            >
+              @{hostProfile.username}
+            </Link>
+          </p>
+        )}
       </header>
 
       <Suspense fallback={<RoomBoardSkeleton />}>
@@ -146,9 +163,12 @@ async function RoomBoardSection({
       voterKey={voterKey}
       options={board.options.map((o) => ({
         optionId: o.option.id,
+        placeId: o.place.id,
         placeName: o.place.name,
         placeImage: o.place.image,
         cityName: o.city.name,
+        citySlug: o.city.slug,
+        placeSlug: o.place.slug,
         address: o.place.address,
         votes: Number(o.votes),
         selected: mySelected.has(o.option.id),

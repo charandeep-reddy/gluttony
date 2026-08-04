@@ -23,6 +23,7 @@ import {
   requireUser,
   resolveVoter,
 } from "@/lib/auth";
+import { trackEvent } from "@/lib/events";
 import { listMyGroups } from "@/app/profile/actions";
 
 export type RoomActionState = {
@@ -331,6 +332,12 @@ export async function castVote(
     });
   }
 
+  await trackEvent("room_vote", {
+    userId: voter.userId,
+    guestKey: voter.userId ? null : voter.voterKey,
+    properties: { roomId, optionId, clear },
+  });
+
   return { ok: true, voterKey: voter.voterKey };
 }
 
@@ -342,6 +349,10 @@ export async function closeRoom(formData: FormData) {
     throw new Error("Only the host can close this room.");
   }
   await db.update(pollRooms).set({ status: "closed" }).where(eq(pollRooms.id, room.id));
+  await trackEvent("room_closed", {
+    userId: user.id,
+    properties: { roomId: room.id, code },
+  });
   redirect(`/rooms/${code}`);
 }
 

@@ -75,7 +75,7 @@ async function searchUncached(q: string, ratingFloor: number): Promise<SearchRes
       .from(visits)
       .innerJoin(places, eq(visits.placeId, places.id))
       .innerJoin(cities, eq(places.cityId, cities.id))
-      .where(sql`${visits.review} ILIKE ${ilike}`)
+      .where(sql`${visits.review} ILIKE ${ilike} AND ${visits.visibility} = 'public'`)
       .orderBy(desc(visits.date))
       .limit(6),
 
@@ -100,6 +100,7 @@ async function searchUncached(q: string, ratingFloor: number): Promise<SearchRes
         sql`
             (${items.name} ILIKE ${ilike} OR ${items.review} ILIKE ${ilike})
             AND ${items.rating} >= ${ratingFloor}
+            AND ${visits.visibility} = 'public'
           `,
       )
       .orderBy(desc(items.rating))

@@ -2,6 +2,8 @@
 
 Personal food journal — places, visits, dishes — plus collaborative poll rooms.
 
+**Letterboxd for eating:** own your visits, follow palates you trust, decide together in Rooms.
+
 ## Setup
 
 1. Env (see `.env.example`):
@@ -45,12 +47,23 @@ npm run dev
 
 ## Features
 
-- Journal: cities, places, visits, dishes (`/admin` desk)
-- Random picker: `/pick`
-- Poll rooms: `/rooms` — create room, invite by **username**, share link, pick one place, live percentages
+- **Your journal:** cities, places, visits, dishes (`/admin`) — visits are owned with visibility (`public` | `circle` | `private`)
+- **Public profiles:** `/u/[username]` — follow a palate
+- **Circle feed:** signed-in home shows visits from people you follow
+- **Random picker:** `/pick` — equal odds; Pro can spin 4★+ only
+- **Poll rooms:** `/rooms` — create room, invite by **username**, share link, live percentages; after close → save winner to journal
 
 ## Accounts
 
 - `/login` — sign in or sign up
 - `/onboarding/username` — claim a unique username for invites
-- `/profile` — edit identity, invite groups, **Delete account** (removes Auth user, profile, groups, votes, memberships, and rooms you host; journal content stays)
+- `/profile` — edit identity, invite groups, Pro status, **Delete account** (removes Auth user, profile, groups, votes, memberships, and rooms you host; journal content stays)
+
+## Pro (manual grants)
+
+Set `profiles.is_pro = true` for a user. Unlocks:
+
+- Private visit visibility
+- Pick mode: spin only 4★+ (yours + circle)
+
+Core logging, Rooms, and guest voting stay free.
