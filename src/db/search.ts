@@ -26,9 +26,15 @@ function excerpt(text: string | null, term: string): string | null {
   return prefix + text.slice(start, end) + suffix;
 }
 
-async function searchUncached(q: string, ratingFloor: number): Promise<SearchResult[]> {
+/** Escape Postgres ILIKE wildcards so a literal "%"/"_" in the query matches literally. */
+function escapeLike(term: string): string {
+  return term.replace(/[\\%_]/g, (c) => `\\${c}`);
+}
+
+async function searchUncached(qRaw: string, ratingFloor: number): Promise<SearchResult[]> {
+  const q = escapeLike(qRaw);
   const ilike = `%${q}%`;
-  const peopleQ = q.replace(/^@+/, "").trim();
+  const peopleQ = escapeLike(qRaw.replace(/^@+/, "").trim());
   const peopleIlike = peopleQ ? `%${peopleQ}%` : ilike;
 
   const [cityRows, placeRows, visitRows, dishRows, peopleRows] = await Promise.all([

@@ -15,7 +15,7 @@ export default async function RoomsPage() {
   const user = await requireUser();
   const [profile, rooms] = await Promise.all([
     getProfile(user.id),
-    listMyRooms(user.id),
+    listMyRooms(),
   ]);
   if (!profile) redirect("/onboarding/username");
 

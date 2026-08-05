@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { after } from "next/server";
 import { notFound } from "next/navigation";
-import { getUser, getProfile, getGuestVoterKey, type AuthUser } from "@/lib/auth";
+import { getUser, getProfile, type AuthUser } from "@/lib/auth";
 import { profileHref } from "@/lib/links";
-import { getRoomBoard, getRoomMeta, joinRoomAsMember, listCloseFriends, listMyGroups } from "../actions";
+import { getRoomMeta } from "../actions";
+import { getRoomBoardData } from "../board-data";
 import { RoomBoardSkeleton } from "@/components/page-skeleton";
 import { RoomBoard } from "./board";
 
@@ -78,112 +78,24 @@ async function RoomBoardSection({
   code: string;
   user: AuthUser | null;
 }) {
-  const board = await getRoomBoard(code);
-  if (!board) notFound();
-
-  const isHost = user?.id === board.room.hostUserId;
-
-  const [profile, guestKey, hostGroups, hostCloseFriends] = await Promise.all([
-    user ? getProfile(user.id) : Promise.resolve(null),
-    user ? Promise.resolve(null as string | null) : getGuestVoterKey(),
-    isHost && user ? listMyGroups(user.id) : Promise.resolve([]),
-    isHost && user ? listCloseFriends(user.id) : Promise.resolve([]),
-  ]);
-
-  if (user && profile && board.room.status === "open") {
-    after(() => {
-      void joinRoomAsMember(board.room.id);
-    });
-  }
-
-  const voterKey = user?.id ?? guestKey;
-  const showVoters = board.room.showVoters;
-  const groups = hostGroups.map((g) => ({
-    id: g.id,
-    name: g.name,
-    memberCount: g.members.length,
-    members: g.members.map((m) => ({
-      username: m.username,
-      displayName: m.displayName || m.username,
-    })),
-  }));
-
-  const mySelected = new Set<number>();
-  if (voterKey) {
-    for (const v of board.votes) {
-      if (v.voterKey === voterKey) mySelected.add(v.optionId);
-    }
-  }
-
-  const votersByOption = new Map<number, { voterKey: string; displayName: string }[]>();
-  if (showVoters) {
-    for (const v of board.votes) {
-      const list = votersByOption.get(v.optionId) ?? [];
-      list.push({ voterKey: v.voterKey, displayName: v.displayName });
-      votersByOption.set(v.optionId, list);
-    }
-  }
-
-  const sorted = [...board.options].sort(
-    (a, b) => Number(b.votes) - Number(a.votes) || a.option.sortOrder - b.option.sortOrder,
-  );
-  const topVotes = sorted.length ? Number(sorted[0]!.votes) : 0;
-  const winnerId =
-    board.room.status === "closed" && topVotes > 0
-      ? (sorted.find((o) => Number(o.votes) === topVotes)?.option.id ?? null)
-      : null;
-
-  const members = board.members.map((m) => ({
-    username: m.profile?.username ?? "member",
-    displayName: m.profile?.displayName ?? "Member",
-    role: m.member.role,
-  }));
-
-  if (
-    user &&
-    profile &&
-    board.room.status === "open" &&
-    !members.some((m) => m.username === profile.username)
-  ) {
-    members.push({
-      username: profile.username,
-      displayName: profile.displayName || profile.username,
-      role: isHost ? "host" : "member",
-    });
-  }
+  const data = await getRoomBoardData(code, user);
+  if (!data) notFound();
 
   return (
     <RoomBoard
-      code={board.room.code}
-      roomId={board.room.id}
-      status={board.room.status}
-      isHost={isHost}
-      isSignedIn={!!user}
-      showVoters={showVoters}
-      voterKey={voterKey}
-      options={board.options.map((o) => ({
-        optionId: o.option.id,
-        placeId: o.place.id,
-        placeName: o.place.name,
-        placeImage: o.place.image,
-        cityName: o.city.name,
-        citySlug: o.city.slug,
-        placeSlug: o.place.slug,
-        address: o.place.address,
-        mapsUrl: o.place.mapsUrl,
-        votes: Number(o.votes),
-        selected: mySelected.has(o.option.id),
-        isWinner: winnerId === o.option.id,
-        voters: showVoters ? (votersByOption.get(o.option.id) ?? []) : [],
-      }))}
-      members={members}
-      groups={groups}
-      closeFriends={hostCloseFriends.map((f) => ({
-        username: f.username,
-        displayName: f.displayName,
-      }))}
-      displayNameHint={profile?.displayName ?? "Guest"}
-      title={board.room.title}
+      code={data.room.code}
+      roomId={data.room.id}
+      status={data.room.status}
+      isHost={data.isHost}
+      isSignedIn={data.isSignedIn}
+      showVoters={data.showVoters}
+      voterKey={data.voterKey}
+      options={data.options}
+      members={data.members}
+      groups={data.groups}
+      closeFriends={data.closeFriends}
+      displayNameHint={data.displayNameHint}
+      title={data.room.title}
     />
   );
 }

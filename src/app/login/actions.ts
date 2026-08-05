@@ -1,13 +1,10 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { eq } from "drizzle-orm";
-import { db } from "@/db/client";
-import { profiles } from "@/db/schema";
 import { createClient } from "@/lib/supabase/server";
 import { resolveAuthIdentity } from "@/lib/supabase/identity";
-import { getProfile, isValidUsername, normalizeUsername, setProfileReadyCookie, clearProfileReadyCookie } from "@/lib/auth";
-import { trackEvent } from "@/lib/events";
+import { getProfile, setProfileReadyCookie, clearProfileReadyCookie } from "@/lib/auth";
+import { claimUsernameCore } from "@/db/profile-actions";
 
 export type AuthState = {
   error?: string;
@@ -82,36 +79,20 @@ export async function claimUsername(
   const identity = await resolveAuthIdentity(supabase);
   if (!identity) redirect("/login");
 
-  const username = normalizeUsername(String(formData.get("username") ?? ""));
-  const displayName = String(formData.get("displayName") ?? "").trim() || username;
-
-  if (!isValidUsername(username)) {
-    return {
-      fieldErrors: { username: "Username must be 3–20 chars: a–z, 0–9, underscore." },
-    };
-  }
-
   const existing = await getProfile(identity.id);
   if (existing) {
     await setProfileReadyCookie();
     redirect("/rooms");
   }
 
-  try {
-    await db.insert(profiles).values({
-      userId: identity.id,
-      username,
-      displayName,
-    });
-  } catch {
-    return { fieldErrors: { username: "That username is taken." } };
-  }
+  const result = await claimUsernameCore(
+    identity.id,
+    String(formData.get("username") ?? ""),
+    String(formData.get("displayName") ?? ""),
+  );
+  if (result.error || result.fieldErrors) return result;
 
   await setProfileReadyCookie();
-  await trackEvent("signup_claimed", {
-    userId: identity.id,
-    properties: { username },
-  });
   redirect("/rooms");
 }
 

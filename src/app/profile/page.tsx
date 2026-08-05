@@ -22,8 +22,8 @@ function SettingsDivider() {
 export default async function ProfilePage() {
   const { user, profile } = await requireProfile();
   const [groups, closeFriendsList] = await Promise.all([
-    listMyGroups(user.id),
-    listMyCloseFriends(user.id),
+    listMyGroups(),
+    listMyCloseFriends(),
   ]);
   const admin = isAdminEmail(user.email);
 

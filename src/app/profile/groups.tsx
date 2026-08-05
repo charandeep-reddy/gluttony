@@ -6,13 +6,8 @@ import { Button } from "@/components/ui/button";
 import { ActionForm } from "@/components/form/action-form";
 import { Field, FieldInput } from "@/components/form/fields";
 import { UsernamePicker } from "@/components/username-picker";
-import {
-  createGroup,
-  deleteGroup,
-  updateGroup,
-  type InviteGroupSummary,
-  type ProfileActionState,
-} from "./actions";
+import { createGroup, deleteGroup, updateGroup, type ProfileActionState } from "./actions";
+import type { InviteGroupSummary } from "@/db/profile-actions";
 import { useOptimistic, useState, useTransition } from "react";
 
 export function GroupsSection({

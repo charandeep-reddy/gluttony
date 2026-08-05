@@ -3,7 +3,8 @@ import { db } from "@/db/client";
 import { cities } from "@/db/schema";
 import { requireProfile } from "@/lib/auth";
 import { listUserSavedPlaces } from "@/db/saved-places";
-import { listCloseFriends, listMyGroups, placesForPicker } from "../actions";
+import { listCloseFriends } from "@/db/social";
+import { listMyGroups, placesForPicker } from "../actions";
 import { NewRoomForm } from "./form";
 import { PathCrumbs } from "@/components/path-crumbs";
 
@@ -16,7 +17,7 @@ export default async function NewRoomPage() {
     db.select({ id: cities.id, name: cities.name }).from(cities).orderBy(asc(cities.name)),
   ]);
   const [groups, closeFriends, savedRows] = await Promise.all([
-    listMyGroups(user.id),
+    listMyGroups(),
     listCloseFriends(user.id),
     listUserSavedPlaces(user.id, 50),
   ]);

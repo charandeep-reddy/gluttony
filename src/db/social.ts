@@ -1,8 +1,11 @@
 import { cache } from "react";
+import { revalidatePath } from "next/cache";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { cities, closeFriends, follows, places, profiles, visits } from "@/db/schema";
 import { profileAuthorVisitsFilter, publicVisitsFilter } from "@/lib/visibility";
+import { trackEvent } from "@/lib/events";
+import { profileHref } from "@/lib/links";
 
 type Row = Record<string, unknown>;
 
@@ -202,6 +205,59 @@ export async function getProfilesByUserIds(userIds: string[]) {
 
   const rows = await db.select().from(profiles).where(inArray(profiles.userId, ids));
   return new Map(rows.map((r) => [r.userId, r]));
+}
+
+export type FollowResult = { error?: string; ok?: boolean; following?: boolean };
+
+function revalidateFollowPaths(targetUsername: string, ownUsername: string) {
+  revalidatePath(profileHref(targetUsername));
+  revalidatePath(profileHref(ownUsername));
+  revalidatePath(`${profileHref(targetUsername)}/followers`);
+  revalidatePath(`${profileHref(ownUsername)}/following`);
+  revalidatePath("/");
+}
+
+export async function followUserCore(
+  userId: string,
+  username: string,
+  targetUsername: string,
+): Promise<FollowResult> {
+  const key = targetUsername.trim().toLowerCase();
+  if (!key) return { error: "Missing username." };
+
+  const [target] = await db.select().from(profiles).where(eq(profiles.username, key)).limit(1);
+  if (!target) return { error: "User not found." };
+  if (target.userId === userId) return { error: "You can’t follow yourself." };
+
+  try {
+    await db.insert(follows).values({ followerUserId: userId, followingUserId: target.userId });
+  } catch {
+    // Already following — treat as success.
+  }
+
+  await trackEvent("follow", { userId, properties: { target: target.username, from: username } });
+  revalidateFollowPaths(target.username, username);
+  return { ok: true, following: true };
+}
+
+export async function unfollowUserCore(
+  userId: string,
+  username: string,
+  targetUsername: string,
+): Promise<FollowResult> {
+  const key = targetUsername.trim().toLowerCase();
+  if (!key) return { error: "Missing username." };
+
+  const [target] = await db.select().from(profiles).where(eq(profiles.username, key)).limit(1);
+  if (!target) return { error: "User not found." };
+
+  await db
+    .delete(follows)
+    .where(and(eq(follows.followerUserId, userId), eq(follows.followingUserId, target.userId)));
+
+  await trackEvent("unfollow", { userId, properties: { target: target.username } });
+  revalidateFollowPaths(target.username, username);
+  return { ok: true, following: false };
 }
 
 export async function countPublicVisitsByUser(userId: string) {
