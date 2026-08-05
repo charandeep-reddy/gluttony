@@ -7,7 +7,7 @@ export const metadata = { title: "Login — Gluttony" };
 
 export default async function LoginPage({ searchParams }: PageProps) {
   const { next } = await searchParams;
-  const dest = next?.startsWith("/") ? next : "/rooms";
+  const dest = next?.startsWith("/") && !next.startsWith("//") ? next : "/rooms";
 
   return (
     <main className="shell-narrow flex flex-1 flex-col justify-center py-12">

@@ -92,7 +92,7 @@ async function RoomBoardSection({
 
   if (user && profile && board.room.status === "open") {
     after(() => {
-      void joinRoomAsMember(board.room.id, user.id);
+      void joinRoomAsMember(board.room.id);
     });
   }
 
@@ -159,7 +159,6 @@ async function RoomBoardSection({
       status={board.room.status}
       isHost={isHost}
       isSignedIn={!!user}
-      guestNeedsName={!user}
       showVoters={showVoters}
       voterKey={voterKey}
       options={board.options.map((o) => ({
@@ -183,7 +182,7 @@ async function RoomBoardSection({
         username: f.username,
         displayName: f.displayName,
       }))}
-      displayNameHint={profile?.displayName ?? ""}
+      displayNameHint={profile?.displayName ?? "Guest"}
       title={board.room.title}
     />
   );

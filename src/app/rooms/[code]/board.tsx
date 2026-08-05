@@ -155,7 +155,6 @@ export function RoomBoard({
   status,
   isHost,
   isSignedIn,
-  guestNeedsName,
   showVoters,
   voterKey: initialVoterKey,
   options: initialOptions,
@@ -170,7 +169,6 @@ export function RoomBoard({
   status: string;
   isHost: boolean;
   isSignedIn: boolean;
-  guestNeedsName: boolean;
   showVoters: boolean;
   voterKey: string | null;
   options: OptionRow[];
@@ -193,7 +191,6 @@ export function RoomBoard({
       return next;
     },
   );
-  const [displayName, setDisplayName] = useState(displayNameHint);
   const [inviteMsg, setInviteMsg] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [shareLabel, setShareLabel] = useState<"Share" | "Copied">("Share");
@@ -235,10 +232,10 @@ export function RoomBoard({
       }
       return;
     }
-    if (guestNeedsName) {
+    if (!isSignedIn) {
       setVoterKey(readGuestKey());
     }
-  }, [initialVoterKey, guestNeedsName]);
+  }, [initialVoterKey, isSignedIn]);
 
   useEffect(() => {
     optionIdsRef.current = new Set(initialOptions.map((o) => o.optionId));
@@ -404,7 +401,6 @@ export function RoomBoard({
         const fd = new FormData();
         fd.set("roomId", String(roomId));
         fd.set("voterKey", key);
-        fd.set("displayName", name);
         if (clear) {
           fd.set("clear", "1");
           fd.set("optionId", "0");
@@ -458,17 +454,11 @@ export function RoomBoard({
 
   const vote = (optionId: number) => {
     if (!open) return;
-    if (guestNeedsName && !displayName.trim()) {
-      setInviteMsg("Enter a display name to vote as a guest.");
-      return;
-    }
 
-    const key = voterKey || (guestNeedsName ? readGuestKey() : "");
-    if (guestNeedsName && key) setVoterKey(key);
+    const key = voterKey || (isSignedIn ? "" : readGuestKey());
+    if (!isSignedIn && key) setVoterKey(key);
 
-    const myName = guestNeedsName
-      ? displayName.trim()
-      : displayNameHint.trim() || "You";
+    const myName = displayNameHint.trim() || "Guest";
     const myEntry: VoterEntry = { voterKey: key, displayName: myName };
 
     const seq = ++voteSeqRef.current;
@@ -672,35 +662,8 @@ export function RoomBoard({
     });
   };
 
-  const guestCanVote = !guestNeedsName || displayName.trim().length > 0;
-
   return (
     <div className="space-y-8 pt-6">
-      {guestNeedsName && open && (
-        <label className="tile block space-y-2 border-primary/25 bg-primary/5 p-4">
-          <span className="meta">Enter your name to vote</span>
-          <input
-            value={displayName}
-            onChange={(e) => {
-              setDisplayName(e.target.value);
-              if (e.target.value.trim().length > 0) {
-                requestAnimationFrame(() => {
-                  voteListRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-                });
-              }
-            }}
-            className="min-h-11 w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-base outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20"
-            placeholder="What should we call you?"
-            autoFocus
-          />
-          {!guestCanVote && (
-            <p className="text-sm text-muted-foreground">
-              Add a name before you pick a place.
-            </p>
-          )}
-        </label>
-      )}
-
       <div className="flex flex-wrap items-center gap-2.5">
         <Button type="button" variant="outline" onClick={shareLink} className="min-h-11 md:h-9 md:min-h-0">
           {copied ? <Check className="size-3.5" /> : <Share2 className="size-3.5" />}
@@ -803,7 +766,7 @@ export function RoomBoard({
               <li key={opt.optionId}>
                 <button
                   type="button"
-                  disabled={!open || !guestCanVote}
+                  disabled={!open}
                   onClick={() => vote(opt.optionId)}
                   aria-pressed={opt.selected}
                   className={cn(
@@ -989,7 +952,7 @@ export function RoomBoard({
         </ul>
         {!isSignedIn && (
           <p className="mt-4 text-sm text-muted-foreground">
-            Guests can vote with a name.{" "}
+            Guests can vote without signing in.{" "}
             <Link href="/login" className="font-medium text-primary underline-offset-2 hover:underline">
               Sign in
             </Link>{" "}

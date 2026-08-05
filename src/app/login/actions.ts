@@ -36,7 +36,7 @@ export async function login(
   const profile = data.user ? await getProfile(data.user.id) : null;
   if (!profile) redirect("/onboarding/username");
   await setProfileReadyCookie();
-  redirect(next.startsWith("/") ? next : "/rooms");
+  redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/rooms");
 }
 
 export async function signup(

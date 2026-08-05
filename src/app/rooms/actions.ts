@@ -354,7 +354,6 @@ export async function castVote(
   const roomId = Number(formData.get("roomId"));
   const optionId = Number(formData.get("optionId"));
   const clear = formData.get("clear") === "1";
-  const guestName = String(formData.get("displayName") ?? "").trim();
   const preferredGuestKey = String(formData.get("voterKey") ?? "").trim();
 
   if (!Number.isInteger(roomId) || roomId <= 0) return { error: "Invalid room." };
@@ -381,12 +380,7 @@ export async function castVote(
   }
 
   const voter = await resolveVoter(preferredGuestKey || null);
-  const displayName =
-    voter.userId != null ? voter.displayName : guestName || voter.displayName;
-
-  if (!voter.userId && !guestName) {
-    return { error: "Enter a display name to vote as a guest." };
-  }
+  const displayName = voter.displayName;
 
   // One write path: clear any existing vote in this room, then insert unless clearing.
   await db.execute(sql`
@@ -457,10 +451,11 @@ export async function deleteRoom(formData: FormData) {
   redirect("/rooms");
 }
 
-export async function joinRoomAsMember(roomId: number, userId: string) {
+export async function joinRoomAsMember(roomId: number) {
+  const user = await requireUser();
   await db
     .insert(pollMembers)
-    .values({ roomId, userId, role: "member" })
+    .values({ roomId, userId: user.id, role: "member" })
     .onConflictDoNothing();
 }
 
