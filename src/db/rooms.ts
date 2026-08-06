@@ -21,9 +21,18 @@ import { rateLimit } from "@/lib/rate-limit";
 // "voters". This can't fully stop that without adding real friction, but it
 // caps the blast radius: scoped per (IP, room) so one shared campus/office IP
 // voting heavily in ONE room doesn't collide with its other traffic, and set
-// high enough (200/min) that a real lecture hall's opening rush of votes
-// clears it — a scripted flood generating thousands of votes/sec won't.
-const VOTE_LIMIT = 200;
+// high enough (200/min combined) that a real lecture hall's opening rush of
+// votes clears it — a scripted flood generating thousands of votes/sec won't.
+//
+// rate-limit.ts is in-memory and per-process — with pm2 running N instances,
+// each instance only sees roughly 1/N of a given IP's requests (round-robin),
+// so the per-instance ceiling must be the combined target divided by N or the
+// effective limit silently multiplies. Bump PM2_INSTANCE_COUNT when you change
+// `pm2 start ... -i N` in production; there's no way to read pm2's actual
+// instance count from inside the process, so this must be kept in sync by hand.
+const VOTE_LIMIT_COMBINED = 200;
+const PM2_INSTANCE_COUNT = 2;
+const VOTE_LIMIT = Math.ceil(VOTE_LIMIT_COMBINED / PM2_INSTANCE_COUNT);
 const VOTE_WINDOW_MS = 60_000;
 
 /**
