@@ -14,6 +14,17 @@ import { normalizeUsername, resolveVoter } from "@/lib/auth";
 import { getCloseFriendIds } from "@/db/social";
 import { countSavedPlacesFromList } from "@/db/saved-places";
 import { trackEvent } from "@/lib/events";
+import { rateLimit } from "@/lib/rate-limit";
+
+// Vote casting is open to guests by design (no login, no CAPTCHA) — the only
+// per-voter identity is a self-declared UUID, so a script can mint unlimited
+// "voters". This can't fully stop that without adding real friction, but it
+// caps the blast radius: scoped per (IP, room) so one shared campus/office IP
+// voting heavily in ONE room doesn't collide with its other traffic, and set
+// high enough (200/min) that a real lecture hall's opening rush of votes
+// clears it — a scripted flood generating thousands of votes/sec won't.
+const VOTE_LIMIT = 200;
+const VOTE_WINDOW_MS = 60_000;
 
 /**
  * Plain (non-"use server") helpers shared by the `rooms` server actions and the
@@ -34,61 +45,88 @@ export type CastVoteInput = {
   optionId: number;
   clear: boolean;
   preferredGuestKey: string | null;
+  ip: string;
 };
 
-export type CastVoteResult = { error?: string; ok?: boolean; voterKey?: string };
+export type CastVoteResult = {
+  error?: string;
+  ok?: boolean;
+  voterKey?: string;
+  code?: "rate_limited";
+};
 
 export async function castVoteCore({
   roomId,
   optionId,
   clear,
   preferredGuestKey,
+  ip,
 }: CastVoteInput): Promise<CastVoteResult> {
   if (!Number.isInteger(roomId) || roomId <= 0) return { error: "Invalid room." };
   if (!clear && (!Number.isInteger(optionId) || optionId <= 0)) {
     return { error: "Invalid option." };
   }
 
-  const [room] = await db
-    .select({ id: pollRooms.id, status: pollRooms.status })
+  const { allowed } = rateLimit(`vote:${ip}:${roomId}`, VOTE_LIMIT, VOTE_WINDOW_MS);
+  if (!allowed) {
+    return { error: "Too many votes from this network — try again in a minute.", code: "rate_limited" };
+  }
+
+  // Room existence/status AND option-belongs-to-room in one round trip
+  // (was two separate queries) — the left join's optionId comes back null
+  // when the option doesn't exist or belongs to a different room.
+  // `clear` requests don't send a real optionId (often NaN/0) — that's fine,
+  // it just needs to be *a* valid integer parameter, since the join is only
+  // consulted below when `!clear`. -1 never matches a real (serial) id.
+  const joinOptionId = Number.isInteger(optionId) && optionId > 0 ? optionId : -1;
+  const [check] = await db
+    .select({ roomStatus: pollRooms.status, optionId: pollOptions.id })
     .from(pollRooms)
+    .leftJoin(
+      pollOptions,
+      and(eq(pollOptions.id, joinOptionId), eq(pollOptions.roomId, pollRooms.id)),
+    )
     .where(eq(pollRooms.id, roomId))
     .limit(1);
 
-  if (!room) return { error: "Room not found." };
-  if (room.status !== "open") return { error: "Voting is closed." };
+  if (!check) return { error: "Room not found." };
+  if (check.roomStatus !== "open") return { error: "Voting is closed." };
+  if (!clear && !check.optionId) return { error: "Option not found." };
 
-  if (!clear) {
-    const [option] = await db
-      .select({ id: pollOptions.id })
-      .from(pollOptions)
-      .where(and(eq(pollOptions.id, optionId), eq(pollOptions.roomId, roomId)))
-      .limit(1);
-    if (!option) return { error: "Option not found." };
-  }
-
+  // Free of DB cost for guests (no session → no profile lookup); one cached
+  // getProfile() round trip for signed-in voters.
   const voter = await resolveVoter(preferredGuestKey);
   const displayName = voter.displayName;
 
-  // One write path: clear any existing vote in this room, then insert unless clearing.
-  await db.execute(sql`
-    DELETE FROM poll_votes AS pv
-    USING poll_options AS po
-    WHERE pv.option_id = po.id
-      AND po.room_id = ${roomId}
-      AND pv.voter_key = ${voter.voterKey}
-  `);
-
-  if (!clear) {
-    await db.insert(pollVotes).values({
-      optionId,
-      voterKey: voter.voterKey,
-      displayName,
-      value: 1,
-    });
+  // Clear any existing vote in this room, then insert unless clearing — as a
+  // single writable-CTE statement (one round trip) instead of two sequential
+  // DELETE/INSERT queries. Matters most on a high-latency DB connection,
+  // where every extra round trip is pure added wait, not extra work.
+  if (clear) {
+    await db.execute(sql`
+      DELETE FROM poll_votes AS pv
+      USING poll_options AS po
+      WHERE pv.option_id = po.id
+        AND po.room_id = ${roomId}
+        AND pv.voter_key = ${voter.voterKey}
+    `);
+  } else {
+    await db.execute(sql`
+      WITH cleared AS (
+        DELETE FROM poll_votes AS pv
+        USING poll_options AS po
+        WHERE pv.option_id = po.id
+          AND po.room_id = ${roomId}
+          AND pv.voter_key = ${voter.voterKey}
+      )
+      INSERT INTO poll_votes (option_id, voter_key, display_name, value)
+      VALUES (${optionId}, ${voter.voterKey}, ${displayName}, 1)
+    `);
   }
 
-  await trackEvent("room_vote", {
+  // Fire-and-forget — trackEvent already swallows its own errors, and the
+  // voter doesn't need to wait on an analytics insert to get their response.
+  void trackEvent("room_vote", {
     userId: voter.userId,
     guestKey: voter.userId ? null : voter.voterKey,
     properties: { roomId, optionId, clear },

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getRoomRow } from "@/app/rooms/actions";
 import { castVoteCore } from "@/db/rooms";
+import { getClientIp } from "@/lib/rate-limit";
 
 export async function POST(
   req: Request,
@@ -32,10 +33,11 @@ export async function POST(
     clear: clear === true,
     preferredGuestKey:
       typeof voterKey === "string" && voterKey.trim() ? voterKey.trim() : null,
+    ip: getClientIp(req.headers),
   });
 
   if (result.error) {
-    return NextResponse.json(result, { status: 400 });
+    return NextResponse.json(result, { status: result.code === "rate_limited" ? 429 : 400 });
   }
   return NextResponse.json(result);
 }

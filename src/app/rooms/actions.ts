@@ -1,6 +1,7 @@
 "use server";
 
 import { cache } from "react";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { and, asc, desc, eq, ilike, inArray, notInArray, sql } from "drizzle-orm";
 import { db } from "@/db/client";
@@ -10,6 +11,7 @@ import { getProfile, getUser, normalizeUsername, requireProfile, requireUser } f
 import { createPlaceCore } from "@/lib/create-place";
 import { trackEvent, type ProductEventName } from "@/lib/events";
 import { listMyGroups } from "@/app/profile/actions";
+import { getClientIp } from "@/lib/rate-limit";
 import {
   addPollMember,
   castVoteCore,
@@ -90,12 +92,14 @@ export async function castVote(
   const optionId = Number(formData.get("optionId"));
   const clear = formData.get("clear") === "1";
   const preferredGuestKey = String(formData.get("voterKey") ?? "").trim();
+  const ip = getClientIp(await headers());
 
   return castVoteCore({
     roomId,
     optionId,
     clear,
     preferredGuestKey: preferredGuestKey || null,
+    ip,
   });
 }
 
