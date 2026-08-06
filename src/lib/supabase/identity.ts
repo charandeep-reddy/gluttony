@@ -1,4 +1,4 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { createClient as createSupabaseClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { NextRequest, NextResponse } from "next/server";
 
 export type AuthIdentity = { id: string; email?: string };
@@ -47,4 +47,37 @@ export async function resolveAuthIdentity(
   const sub = typeof claims?.sub === "string" ? claims.sub : null;
   if (!sub) return null;
   return { id: sub, email: emailFromUnknown(claims?.email) };
+}
+
+let bearerClient: SupabaseClient | undefined;
+
+/** Stateless client (no cookies, no session persistence) — one per process, reused across requests. */
+function getBearerClient(): SupabaseClient {
+  if (!bearerClient) {
+    bearerClient = createSupabaseClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+      { auth: { autoRefreshToken: false, persistSession: false } },
+    );
+  }
+  return bearerClient;
+}
+
+/**
+ * Verify a client-supplied bearer access token against the Supabase Auth
+ * server (unlike `resolveAuthIdentity`, this is a real round trip — there's
+ * no cookie-loaded session to read local claims from). Used for native/mobile
+ * clients that call the API directly with the Supabase SDK's access token
+ * instead of the cookie-based session the web app uses.
+ */
+export async function resolveBearerIdentity(
+  authHeader: string | null,
+): Promise<AuthIdentity | null> {
+  if (!authHeader?.startsWith("Bearer ")) return null;
+  const token = authHeader.slice("Bearer ".length).trim();
+  if (!token) return null;
+
+  const { data, error } = await getBearerClient().auth.getUser(token);
+  if (error || !data.user) return null;
+  return { id: data.user.id, email: emailFromUnknown(data.user.email) };
 }

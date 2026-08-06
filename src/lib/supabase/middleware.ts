@@ -4,6 +4,7 @@ import {
   clearSupabaseAuthCookies,
   hasSupabaseAuthCookie,
   resolveAuthIdentity,
+  resolveBearerIdentity,
 } from "@/lib/supabase/identity";
 
 // Header names used to forward the identity middleware already verified
@@ -35,12 +36,19 @@ export async function updateSession(request: NextRequest) {
   );
 
   const hasSessionCookie = hasSupabaseAuthCookie(request.cookies.getAll());
-  const identity = await resolveAuthIdentity(supabase);
+  const cookieIdentity = await resolveAuthIdentity(supabase);
+  // No cookie session (e.g. a native/mobile client calling /api/* directly
+  // with the Supabase SDK's access token) — fall back to verifying an
+  // Authorization: Bearer header against the Auth server.
+  const identity =
+    cookieIdentity ?? (await resolveBearerIdentity(request.headers.get("authorization")));
   const userId = identity?.id ?? null;
   const userEmail = identity?.email;
   // Cookie present but Auth rejects it → stale/corrupt session. Wipe so the
   // next navigation is a clean login instead of a stuck broken state.
-  const staleSession = hasSessionCookie && !userId;
+  // Based on the cookie identity specifically — a valid bearer token
+  // shouldn't mask a genuinely stale/corrupt cookie that still needs wiping.
+  const staleSession = hasSessionCookie && !cookieIdentity;
 
   const path = request.nextUrl.pathname;
   const isAdmin = path === "/admin" || path.startsWith("/admin/");
