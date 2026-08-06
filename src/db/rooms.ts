@@ -15,6 +15,7 @@ import { getCloseFriendIds } from "@/db/social";
 import { countSavedPlacesFromList } from "@/db/saved-places";
 import { trackEvent } from "@/lib/events";
 import { rateLimit } from "@/lib/rate-limit";
+import { sendVoteBroadcast } from "@/lib/realtime";
 
 // Vote casting is open to guests by design (no login, no CAPTCHA) — the only
 // per-voter identity is a self-declared UUID, so a script can mint unlimited
@@ -89,7 +90,7 @@ export async function castVoteCore({
   // consulted below when `!clear`. -1 never matches a real (serial) id.
   const joinOptionId = Number.isInteger(optionId) && optionId > 0 ? optionId : -1;
   const [check] = await db
-    .select({ roomStatus: pollRooms.status, optionId: pollOptions.id })
+    .select({ roomStatus: pollRooms.status, roomCode: pollRooms.code, optionId: pollOptions.id })
     .from(pollRooms)
     .leftJoin(
       pollOptions,
@@ -139,6 +140,16 @@ export async function castVoteCore({
     userId: voter.userId,
     guestKey: voter.userId ? null : voter.voterKey,
     properties: { roomId, optionId, clear },
+  });
+
+  // Server-authoritative broadcast: every vote source (web UI, API route,
+  // future mobile) reliably notifies live viewers now, not just votes cast
+  // through board.tsx's own client-side channel.send(). Also fire-and-forget.
+  void sendVoteBroadcast(check.roomCode, {
+    optionId: clear ? null : optionId,
+    voterKey: voter.voterKey,
+    displayName,
+    action: clear ? "clear" : "set",
   });
 
   return { ok: true, voterKey: voter.voterKey };

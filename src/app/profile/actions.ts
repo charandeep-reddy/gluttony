@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { requireProfile, requireUser, clearProfileReadyCookie } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/server";
+import { auth } from "@/lib/neon-auth/server";
 import {
   addCloseFriendCore,
   createGroupCore,
@@ -99,10 +99,11 @@ export async function deleteMyAccount(formData: FormData): Promise<void> {
     throw new Error('Type "delete" to confirm account deletion.');
   }
 
+  // Sign out first, while the session still exists to invalidate — the
+  // account delete below removes the Neon Auth user (and its session row)
+  // directly, so a signOut() call after that would have nothing left to act on.
+  await auth.signOut();
   await deleteMyAccountCore(user.id);
-
-  const supabase = await createClient();
-  await supabase.auth.signOut();
   await clearProfileReadyCookie();
   redirect("/login");
 }

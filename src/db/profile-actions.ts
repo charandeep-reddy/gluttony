@@ -1,9 +1,8 @@
 import { revalidatePath } from "next/cache";
-import { and, asc, eq, inArray, ne } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { closeFriends, inviteGroupMembers, inviteGroups, pollMembers, pollRooms, pollVotes, profiles } from "@/db/schema";
 import { isValidUsername, normalizeUsername } from "@/lib/auth";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { listCloseFriends } from "@/db/social";
 import { profileHref } from "@/lib/links";
 import { trackEvent } from "@/lib/events";
@@ -277,27 +276,23 @@ export async function deleteGroupCore(userId: string, groupId: number): Promise<
 
 /**
  * Hard-delete the signed-in account:
- * votes → memberships → hosted rooms → profile (invite groups cascade) → Auth user.
+ * votes → memberships → hosted rooms → profile (invite groups cascade) →
+ * Neon Auth user (cascades to its own session/account rows).
  * Journal content (cities/places/visits) is not owned per-user and is left alone.
+ *
+ * Neon Auth's `neon_auth.user` table lives in this same Postgres database
+ * (unlike Supabase, where the auth user was a separate system reachable only
+ * via a service-role API call) — so unlike the old two-phase delete, this is
+ * now a single all-or-nothing transaction with no orphan-record risk.
  */
 export async function deleteMyAccountCore(userId: string): Promise<void> {
-  // All-or-nothing: a partial delete here would leave dangling poll rows
-  // pointed at a profile that's about to disappear.
   await db.transaction(async (tx) => {
     await tx.delete(pollVotes).where(eq(pollVotes.voterKey, userId));
     await tx.delete(pollMembers).where(eq(pollMembers.userId, userId));
     await tx.delete(pollRooms).where(eq(pollRooms.hostUserId, userId));
     await tx.delete(profiles).where(eq(profiles.userId, userId));
+    await tx.execute(sql`delete from neon_auth."user" where id = ${userId}`);
   });
-
-  // Auth user deletion can't join the Postgres transaction (separate system) —
-  // if this fails, the DB rows are already gone and the account is unusable
-  // via the app; the Auth record becomes an orphan for manual/ops cleanup.
-  const admin = createAdminClient();
-  const { error } = await admin.auth.admin.deleteUser(userId);
-  if (error) {
-    throw new Error(error.message || "Failed to delete auth user.");
-  }
 }
 
 export async function claimUsernameCore(

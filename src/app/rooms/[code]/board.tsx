@@ -64,22 +64,6 @@ type MemberRow = {
   role: string;
 };
 
-type VoteChangePayload = {
-  eventType: "INSERT" | "UPDATE" | "DELETE";
-  new: Partial<{
-    id: number;
-    option_id: number;
-    voter_key: string;
-    display_name: string;
-  }>;
-  old: Partial<{
-    id: number;
-    option_id: number;
-    voter_key: string;
-    display_name: string;
-  }>;
-};
-
 type BroadcastVote = {
   optionId: number | null;
   voterKey: string;
@@ -210,7 +194,6 @@ export function RoomBoard({
     optionId: number | null;
     clear: boolean;
     key: string;
-    name: string;
     snapshot: OptionRow[];
   } | null>(null);
   const flushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -266,65 +249,6 @@ export function RoomBoard({
       });
     };
 
-    const onVoteChange = (payload: VoteChangePayload) => {
-      const mine = voterKeyRef.current;
-      if (payload.eventType === "INSERT") {
-        const row = payload.new;
-        if (!row?.option_id || !row.voter_key) return;
-        if (mine && row.voter_key === mine) return;
-        if (!optionIdsRef.current.has(row.option_id)) return;
-        patchOptions((prev) =>
-          applyRemoteVote(prev, {
-            optionId: row.option_id!,
-            voterKey: row.voter_key!,
-            displayName: row.display_name?.trim() || "Voter",
-            action: "set",
-          }),
-        );
-        return;
-      }
-      if (payload.eventType === "DELETE") {
-        const row = payload.old;
-        if (!row?.option_id || !row.voter_key) return;
-        if (mine && row.voter_key === mine) return;
-        if (!optionIdsRef.current.has(row.option_id)) return;
-        // Option-scoped: a move emits DELETE then INSERT; broadcast may already
-        // have relocated the voter, so only touch this option_id.
-        patchOptions((prev) =>
-          prev.map((opt) => {
-            if (opt.optionId !== row.option_id) return opt;
-            if (!opt.voters.some((v) => v.voterKey === row.voter_key)) return opt;
-            return {
-              ...opt,
-              voters: withoutVoter(opt.voters, row.voter_key!),
-              votes: Math.max(0, opt.votes - 1),
-            };
-          }),
-        );
-        return;
-      }
-      if (payload.eventType === "UPDATE") {
-        const next = payload.new;
-        const prevRow = payload.old;
-        if (mine && (next?.voter_key === mine || prevRow?.voter_key === mine)) return;
-        if (
-          prevRow?.option_id &&
-          next?.option_id &&
-          next.voter_key &&
-          prevRow.option_id !== next.option_id
-        ) {
-          patchOptions((prev) =>
-            applyRemoteVote(prev, {
-              optionId: next.option_id!,
-              voterKey: next.voter_key!,
-              displayName: next.display_name?.trim() || "Voter",
-              action: "set",
-            }),
-          );
-        }
-      }
-    };
-
     const onBroadcast = (msg: { payload?: BroadcastVote }) => {
       const payload = msg.payload;
       if (!payload?.voterKey) return;
@@ -347,11 +271,6 @@ export function RoomBoard({
         event: string;
         [key: string]: unknown;
       }) => void,
-    );
-    channel.on(
-      "postgres_changes",
-      { event: "*", schema: "public", table: "poll_votes" },
-      onVoteChange,
     );
     channel.subscribe();
 
@@ -393,7 +312,7 @@ export function RoomBoard({
     const intent = pendingIntentRef.current;
     if (!intent) return;
 
-    const { seq, optionId, clear, key, name, snapshot } = intent;
+    const { seq, optionId, clear, key, snapshot } = intent;
     writingRef.current = true;
 
     void (async () => {
@@ -423,17 +342,10 @@ export function RoomBoard({
 
         if (res.voterKey) setVoterKey(res.voterKey);
         pendingIntentRef.current = null;
-
-        void channelRef.current?.send({
-          type: "broadcast",
-          event: "vote",
-          payload: {
-            optionId: clear ? null : optionId,
-            voterKey: res.voterKey ?? key,
-            displayName: name,
-            action: clear ? "clear" : "set",
-          } satisfies BroadcastVote,
-        });
+        // No post-confirm broadcast here — castVoteCore now sends it
+        // server-side after the write succeeds, reliably covering every
+        // vote source (not just this client), so a second client-side send
+        // would just be a redundant, wasteful duplicate.
       } finally {
         writingRef.current = false;
         // Coalesced taps while we were writing — sync the latest intent.
@@ -504,7 +416,6 @@ export function RoomBoard({
       optionId: clear ? null : optionId,
       clear,
       key,
-      name: myName,
       snapshot,
     };
 

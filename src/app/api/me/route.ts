@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getUser, getProfile, clearProfileReadyCookie } from "@/lib/auth";
 import { apiErrorResponse, requireApiProfile } from "@/lib/api";
 import { updateProfileCore, deleteMyAccountCore } from "@/db/profile-actions";
-import { createClient } from "@/lib/supabase/server";
+import { auth } from "@/lib/neon-auth/server";
 
 /** Bootstrap endpoint: who is the caller, and do they have a profile yet? */
 export async function GET() {
@@ -45,10 +45,11 @@ export async function DELETE(req: Request) {
       );
     }
 
+    // Sign out first, while the session still exists to invalidate — the
+    // account delete below removes the Neon Auth user (and its session row)
+    // directly, so a signOut() call after that would have nothing left to act on.
+    await auth.signOut();
     await deleteMyAccountCore(user.id);
-
-    const supabase = await createClient();
-    await supabase.auth.signOut();
     await clearProfileReadyCookie();
 
     return NextResponse.json({ ok: true });

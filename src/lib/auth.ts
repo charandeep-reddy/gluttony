@@ -4,9 +4,8 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/db/client";
 import { profiles } from "@/db/schema";
-import { createClient } from "@/lib/supabase/server";
-import { resolveAuthIdentity } from "@/lib/supabase/identity";
-import { USER_ID_HEADER, USER_EMAIL_HEADER, PROFILE_READY_COOKIE } from "@/lib/supabase/middleware";
+import { resolveAuthIdentity } from "@/lib/neon-auth/identity";
+import { USER_ID_HEADER, USER_EMAIL_HEADER, PROFILE_READY_COOKIE } from "@/lib/neon-auth/middleware";
 
 // Only `id`/`email` are used anywhere in this app — a minimal shape lets
 // `getUser()` trust the identity middleware already verified (via request
@@ -42,8 +41,9 @@ export const getUser = cache(async (): Promise<AuthUser | null> => {
     return { id, email: hdrs.get(USER_EMAIL_HEADER) ?? undefined };
   }
   // Fallback for any request middleware's matcher didn't cover.
-  const supabase = await createClient();
-  return resolveAuthIdentity(supabase);
+  const jar = await cookies();
+  const cookieHeader = jar.getAll().map((c) => `${c.name}=${c.value}`).join("; ");
+  return resolveAuthIdentity(cookieHeader);
 });
 
 export async function requireUser(): Promise<AuthUser> {

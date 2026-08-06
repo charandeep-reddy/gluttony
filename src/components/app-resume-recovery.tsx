@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import { authClient } from "@/lib/neon-auth/client";
 import { dispatchAppResume } from "@/lib/app-resume";
 import { cn } from "@/lib/utils";
 
@@ -52,7 +52,7 @@ export function AppResumeRecovery() {
       dispatchAppResume();
 
       try {
-        await createClient().auth.getSession();
+        await authClient.getSession();
       } catch {
         /* offline or suspended storage */
       }

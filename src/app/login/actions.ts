@@ -1,8 +1,9 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { resolveAuthIdentity } from "@/lib/supabase/identity";
+import { cookies } from "next/headers";
+import { auth } from "@/lib/neon-auth/server";
+import { resolveAuthIdentity } from "@/lib/neon-auth/identity";
 import { getProfile, setProfileReadyCookie, clearProfileReadyCookie } from "@/lib/auth";
 import { claimUsernameCore } from "@/db/profile-actions";
 
@@ -10,6 +11,11 @@ export type AuthState = {
   error?: string;
   fieldErrors?: Record<string, string>;
 };
+
+async function currentCookieHeader(): Promise<string> {
+  const jar = await cookies();
+  return jar.getAll().map((c) => `${c.name}=${c.value}`).join("; ");
+}
 
 export async function login(
   _prev: AuthState,
@@ -23,14 +29,14 @@ export async function login(
     return { error: "Email and password are required." };
   }
 
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  const { data, error } = await auth.signIn.email({ email, password });
 
   if (error) {
-    return { error: error.message };
+    return { error: error.message ?? "Could not sign in." };
   }
 
-  const profile = data.user ? await getProfile(data.user.id) : null;
+  const userId = data?.user?.id;
+  const profile = userId ? await getProfile(userId) : null;
   if (!profile) redirect("/onboarding/username");
   await setProfileReadyCookie();
   redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/rooms");
@@ -54,19 +60,17 @@ export async function signup(
     return { error: "Passwords do not match." };
   }
 
-  const supabase = await createClient();
-  const { error } = await supabase.auth.signUp({ email, password });
+  const { error } = await auth.signUp.email({ email, password, name: email });
 
   if (error) {
-    return { error: error.message };
+    return { error: error.message ?? "Could not sign up." };
   }
 
   redirect("/onboarding/username");
 }
 
 export async function logout() {
-  const supabase = await createClient();
-  await supabase.auth.signOut();
+  await auth.signOut();
   await clearProfileReadyCookie();
   redirect("/login");
 }
@@ -75,8 +79,7 @@ export async function claimUsername(
   _prev: AuthState,
   formData: FormData,
 ): Promise<AuthState> {
-  const supabase = await createClient();
-  const identity = await resolveAuthIdentity(supabase);
+  const identity = await resolveAuthIdentity(await currentCookieHeader());
   if (!identity) redirect("/login");
 
   const existing = await getProfile(identity.id);
@@ -95,4 +98,3 @@ export async function claimUsername(
   await setProfileReadyCookie();
   redirect("/rooms");
 }
-
