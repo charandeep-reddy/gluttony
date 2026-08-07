@@ -56,7 +56,13 @@ export async function resolveAuthIdentity(
     const id = session?.user?.id;
     if (typeof id !== "string" || !id) return null;
     return { id, email: emailFromUnknown(session?.user?.email) };
-  } catch {
+  } catch (err) {
+    // A *thrown* error is never "just signed out" — it means session resolution
+    // is broken (bad secret, JWKS it can't decrypt, DB unreachable). Returning
+    // null silently turns that into a site-wide, invisible "everyone is logged
+    // out". Callers still get null so the request degrades to signed-out, but
+    // the cause has to reach the logs.
+    console.error("[auth] session resolution failed:", err);
     return null;
   }
 }
