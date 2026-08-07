@@ -9,10 +9,12 @@ Personal food journal — places, visits, dishes — plus collaborative poll roo
 1. Env (see `.env.example`):
 
 ```bash
-DATABASE_URL=postgresql://...
+DATABASE_URL=postgresql://...                # Neon Postgres
+NEON_AUTH_BASE_URL=https://ep-xxxx.neonauth.region.aws.neon.tech/neondb/auth
+NEON_AUTH_COOKIE_SECRET=...                  # openssl rand -base64 32
 NEXT_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
-SUPABASE_SERVICE_ROLE_KEY=eyJ...   # server-only; Delete account + image uploads
+SUPABASE_SERVICE_ROLE_KEY=eyJ...             # server-only; Delete account + image uploads
 ADMIN_EMAILS=you@example.com
 ```
 
@@ -20,7 +22,7 @@ ADMIN_EMAILS=you@example.com
 
 `SUPABASE_SERVICE_ROLE_KEY`: from Supabase → Project Settings → API. Never expose to the client. Required for **Delete account** and **desk image uploads** (service role bypasses Storage RLS after `requireUser()` in the action).
 
-2. Supabase Auth: enable **Email** signup (Authentication → Providers).
+2. **Auth (Neon Auth, "Managed Better Auth"):** create the Neon project, enable **email + password** sign-in in the Neon Auth console, and copy the auth base URL (`.../neondb/auth`) plus a generated cookie secret into your env. Postgres and Auth live in the same Neon database (`neon_auth` schema) — no separate auth service.
 
 3. Storage bucket `images` — create as **public** so `getPublicUrl` works. Desk uploads use the service role (no insert policy required for those). For public display, allow anonymous read:
 
@@ -36,16 +38,15 @@ create policy "images_auth_insert"
   with check (bucket_id = 'images');
 ```
 
-4. Realtime: migration `0002_poll_realtime.sql` adds `poll_votes` / `poll_options` to `supabase_realtime`, enables RLS read policies, and sets `REPLICA IDENTITY FULL` on `poll_votes` so DELETE payloads include `option_id` / `voter_key`. Confirm in Dashboard → Database → Publications.
+4. Realtime (Supabase): room boards broadcast `vote` events over a Supabase Realtime channel (client-side `channel.send()`) — no database publication is needed. The old `0002_poll_realtime.sql` `ALTER PUBLICATION supabase_realtime` statements were Supabase-era history and **abort on Neon**; don't run that migration against a fresh Neon DB.
 
-5. Apply migrations / run seed as needed, then:
+5. Database:
 
 ```bash
 pnpm install
-# empty DB: apply schema + search/realtime extras
-pnpm db:migrate
-# OR existing DB that already matches schema.ts (after a migration squash):
-# pnpm db:stamp
+# fresh Neon DB: restore the schema from a dump of an existing DB, then
+pnpm db:stamp
+# (or apply 0000/0001 migrations with pnpm db:migrate — 0002 aborts on Neon, see above)
 pnpm seed   # optional; truncates journal tables
 pnpm dev
 ```

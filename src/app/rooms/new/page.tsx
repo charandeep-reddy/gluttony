@@ -8,7 +8,10 @@ import { listMyGroups, placesForPicker } from "../actions";
 import { NewRoomForm } from "./form";
 import { PathCrumbs } from "@/components/path-crumbs";
 
-export const metadata = { title: "New room — Gluttony" };
+export const metadata = {
+  title: "New room — Gluttony",
+  description: "Start a poll room — invite by username, close friends or groups.",
+};
 
 export default async function NewRoomPage() {
   const [{ user, profile }, placeRows, cityRows] = await Promise.all([

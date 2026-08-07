@@ -18,9 +18,15 @@ export async function generateMetadata({ params }: PageProps) {
   const { username } = await params;
   const profile = await getProfileByUsername(username);
   if (!profile) return { title: "Profile not found" };
+  const title = `${profile.displayName} (@${profile.username})`;
   return {
-    title: `${profile.displayName} (@${profile.username}) — Gluttony`,
+    title: `${title} — Gluttony`,
     description: `Food journal for @${profile.username}`,
+    openGraph: {
+      title,
+      description: `Food journal for @${profile.username}`,
+      type: "profile",
+    },
   };
 }
 

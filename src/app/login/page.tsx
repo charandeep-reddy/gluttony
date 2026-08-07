@@ -3,7 +3,10 @@ import { LoginForm } from "./form";
 
 type PageProps = { searchParams: Promise<{ next?: string }> };
 
-export const metadata = { title: "Login — Gluttony" };
+export const metadata = {
+  title: "Login — Gluttony",
+  description: "Sign in to Gluttony — host rooms, invite friends, open the desk.",
+};
 
 export default async function LoginPage({ searchParams }: PageProps) {
   const { next } = await searchParams;

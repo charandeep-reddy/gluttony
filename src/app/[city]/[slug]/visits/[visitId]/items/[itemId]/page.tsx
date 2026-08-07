@@ -62,7 +62,10 @@ export async function generateMetadata({ params }: PageProps) {
   const allowed = await assertCanViewVisit(visit);
   if (!allowed) return { title: "Item not found" };
 
-  return { title: `${item.name} — ${place.name}` };
+  return {
+    title: `${item.name} — ${place.name}`,
+    description: `Dish ${item.name} at ${place.name} in ${city.name} — rating, review and price on Gluttony.`,
+  };
 }
 
 export default async function ItemPage({ params }: PageProps) {

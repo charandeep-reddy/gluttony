@@ -19,7 +19,15 @@ export async function generateMetadata({ params }: PageProps) {
   const { city: citySlug, slug } = await params;
   const ctx = await getPlaceContextBySlugs(citySlug, slug);
   if (!ctx) return { title: "Place not found" };
-  return { title: `${ctx.place.name} — ${ctx.city.name}` };
+  const label = `${ctx.place.name} — ${ctx.city.name}`;
+  return {
+    title: label,
+    description: `Visits, ratings and dishes for ${ctx.place.name} in ${ctx.city.name}, logged on Gluttony.`,
+    openGraph: {
+      title: label,
+      description: `Visits, ratings and dishes for ${ctx.place.name} in ${ctx.city.name}.`,
+    },
+  };
 }
 
 export default async function PlacePage({ params }: PageProps) {

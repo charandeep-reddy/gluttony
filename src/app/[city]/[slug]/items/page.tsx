@@ -15,7 +15,10 @@ export async function generateMetadata({ params }: PageProps) {
   if (!city) return { title: "Place not found" };
   const place = await getPlaceByCityIdSlug(city.id, slug);
   if (!place) return { title: "Place not found" };
-  return { title: `Dishes — ${place.name}` };
+  return {
+    title: `Dishes — ${place.name}`,
+    description: `Every dish logged at ${place.name} in ${city.name}, across all visits on Gluttony.`,
+  };
 }
 
 export default async function PlaceItemsPage({ params }: PageProps) {

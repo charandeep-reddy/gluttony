@@ -2,7 +2,10 @@ import { getPickCatalog } from "@/db/queries";
 import { EmptyState } from "@/components/empty-state";
 import { PlaceReel, type PickCity, type PickPlace } from "./reel";
 
-export const metadata = { title: "Pick a place — Gluttony" };
+export const metadata = {
+  title: "Pick a place — Gluttony",
+  description: "Spin for dinner — equal odds for every place in the journal.",
+};
 
 export default async function PickPage() {
   const catalog = await getPickCatalog();

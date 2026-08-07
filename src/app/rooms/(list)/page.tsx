@@ -9,7 +9,10 @@ import { CopyRoomCode } from "@/components/copy-room-code";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-export const metadata = { title: "Rooms — Gluttony" };
+export const metadata = {
+  title: "Rooms — Gluttony",
+  description: "Your poll rooms — invite friends and decide together.",
+};
 
 export default async function RoomsPage() {
   const user = await requireUser();

@@ -1,7 +1,10 @@
 import { search } from "@/db/search";
 import { SearchClient } from "./form";
 
-export const metadata = { title: "Search — Gluttony" };
+export const metadata = {
+  title: "Search — Gluttony",
+  description: "Find palates and places — people, restaurants and dishes on Gluttony.",
+};
 
 export default async function SearchPage({
   searchParams,

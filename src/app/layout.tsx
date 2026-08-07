@@ -30,12 +30,24 @@ const APP_DESCRIPTION =
   "Your food memory — eat, note, return. Spin or start a room when nobody can decide.";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://gluttony.psydevx.app"),
   applicationName: APP_NAME,
   title: {
     default: APP_NAME,
     template: `%s · ${APP_NAME}`,
   },
   description: APP_DESCRIPTION,
+  openGraph: {
+    type: "website",
+    siteName: APP_NAME,
+    title: APP_NAME,
+    description: APP_DESCRIPTION,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: APP_NAME,
+    description: APP_DESCRIPTION,
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",

@@ -14,10 +14,15 @@ type PageProps = { params: Promise<{ city: string }> };
 export async function generateMetadata({ params }: PageProps) {
   const { city: citySlug } = await params;
   const city = await getCityBySlug(citySlug);
+  if (!city) return { title: "City not found" };
+  const label = city.state ? `${city.name}, ${city.state}` : city.name;
   return {
-    title: city
-      ? `${city.name}${city.state ? `, ${city.state}` : ""} — Gluttony`
-      : "City not found",
+    title: `${label} — Gluttony`,
+    description: `Places, visits and dishes logged in ${label} on Gluttony.`,
+    openGraph: {
+      title: `${label} — Gluttony`,
+      description: `Places, visits and dishes logged in ${label} on Gluttony.`,
+    },
   };
 }
 

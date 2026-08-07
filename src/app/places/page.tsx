@@ -6,7 +6,10 @@ import { Rating } from "@/components/rating";
 import { EmptyState } from "@/components/empty-state";
 import { PlacesCityNav } from "@/components/places-city-nav";
 
-export const metadata = { title: "Places — Gluttony" };
+export const metadata = {
+  title: "Places — Gluttony",
+  description: "Every stop in the journal, grouped by city.",
+};
 
 export default async function PlacesPage() {
   const rows = await getPlacesDirectory();

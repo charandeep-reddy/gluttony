@@ -13,7 +13,15 @@ type PageProps = { params: Promise<{ code: string }> };
 export async function generateMetadata({ params }: PageProps) {
   const { code } = await params;
   const room = await getRoomMeta(code);
-  return { title: room ? `${room.title} — Room` : "Room not found" };
+  if (!room) return { title: "Room not found" };
+  return {
+    title: `${room.title} — Room`,
+    description: `Join room ${room.code} on Gluttony and cast your vote.`,
+    openGraph: {
+      title: room.title,
+      description: `Join room ${room.code} on Gluttony and cast your vote.`,
+    },
+  };
 }
 
 export default async function RoomPage({ params }: PageProps) {
