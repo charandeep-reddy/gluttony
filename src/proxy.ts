@@ -1,5 +1,5 @@
 import { type NextRequest } from "next/server";
-import { updateSession } from "@/lib/neon-auth/middleware";
+import { updateSession } from "@/lib/better-auth/middleware";
 
 export async function proxy(request: NextRequest) {
   return updateSession(request);

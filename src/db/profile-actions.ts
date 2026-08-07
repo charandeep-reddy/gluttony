@@ -1,7 +1,7 @@
 import { revalidatePath } from "next/cache";
-import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import { db } from "@/db/client";
-import { closeFriends, inviteGroupMembers, inviteGroups, pollMembers, pollRooms, pollVotes, profiles } from "@/db/schema";
+import { authUsers, closeFriends, inviteGroupMembers, inviteGroups, pollMembers, pollRooms, pollVotes, profiles } from "@/db/schema";
 import { isValidUsername, normalizeUsername } from "@/lib/auth";
 import { listCloseFriends } from "@/db/social";
 import { profileHref } from "@/lib/links";
@@ -277,13 +277,13 @@ export async function deleteGroupCore(userId: string, groupId: number): Promise<
 /**
  * Hard-delete the signed-in account:
  * votes → memberships → hosted rooms → profile (invite groups cascade) →
- * Neon Auth user (cascades to its own session/account rows).
+ * Better Auth user (cascades to its own session/account rows).
  * Journal content (cities/places/visits) is not owned per-user and is left alone.
  *
- * Neon Auth's `neon_auth.user` table lives in this same Postgres database
- * (unlike Supabase, where the auth user was a separate system reachable only
- * via a service-role API call) — so unlike the old two-phase delete, this is
- * now a single all-or-nothing transaction with no orphan-record risk.
+ * Better Auth is self-hosted against this same Postgres database, so the auth
+ * row and all app data go in one all-or-nothing transaction with no orphan-record
+ * risk. Self-service `auth.api.deleteUser()` is left disabled — deleting the row
+ * here keeps the whole cascade inside the transaction.
  */
 export async function deleteMyAccountCore(userId: string): Promise<void> {
   await db.transaction(async (tx) => {
@@ -291,7 +291,7 @@ export async function deleteMyAccountCore(userId: string): Promise<void> {
     await tx.delete(pollMembers).where(eq(pollMembers.userId, userId));
     await tx.delete(pollRooms).where(eq(pollRooms.hostUserId, userId));
     await tx.delete(profiles).where(eq(profiles.userId, userId));
-    await tx.execute(sql`delete from neon_auth."user" where id = ${userId}`);
+    await tx.delete(authUsers).where(eq(authUsers.id, userId));
   });
 }
 

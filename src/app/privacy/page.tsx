@@ -17,8 +17,9 @@ export default function PrivacyPage() {
       <LegalSection title="Information we collect">
         <p>
           <strong className="text-foreground">Account details.</strong> To sign in you provide an email
-          address and a password. Sign-in is handled by our authentication provider (Neon Auth). You
-          may also choose a username and display name for your public profile.
+          address and a password. Sign-in is handled on our own servers — your password is stored only
+          as a salted hash, and is never shared with a third-party authentication provider. You may
+          also choose a username and display name for your public profile.
         </p>
         <p>
           <strong className="text-foreground">Journal content.</strong> Everything you log — cities,

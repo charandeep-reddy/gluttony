@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { authClient } from "@/lib/neon-auth/client";
+import { authClient } from "@/lib/better-auth/client";
 import { dispatchAppResume } from "@/lib/app-resume";
 import { cn } from "@/lib/utils";
 

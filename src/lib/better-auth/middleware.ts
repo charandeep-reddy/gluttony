@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { clearAuthCookies, hasAuthCookie, resolveAuthIdentity, resolveBearerIdentity } from "@/lib/neon-auth/identity";
+import { clearAuthCookies, hasAuthCookie, resolveAuthIdentity, resolveBearerIdentity } from "@/lib/better-auth/identity";
 
 // Header names used to forward the identity middleware already verified
 // down to Server Components, so they don't need a second auth check.
@@ -13,9 +13,9 @@ export const PROFILE_READY_COOKIE = "gluttony_profile";
 
 export async function updateSession(request: NextRequest) {
   const hasSessionCookie = hasAuthCookie(request.cookies.getAll());
-  const cookieIdentity = await resolveAuthIdentity(request.headers.get("cookie"));
+  const cookieIdentity = await resolveAuthIdentity(request.headers);
   // No cookie session (e.g. a native/mobile client calling /api/* directly
-  // with a Neon Auth access token) — fall back to verifying an
+  // with a Better Auth JWT from /api/auth/token) — fall back to verifying an
   // Authorization: Bearer header via JWKS.
   const identity =
     cookieIdentity ?? (await resolveBearerIdentity(request.headers.get("authorization")));

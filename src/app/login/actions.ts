@@ -1,9 +1,10 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { cookies } from "next/headers";
-import { auth } from "@/lib/neon-auth/server";
-import { resolveAuthIdentity } from "@/lib/neon-auth/identity";
+import { headers } from "next/headers";
+import { APIError } from "better-auth/api";
+import { auth } from "@/lib/better-auth/server";
+import { resolveAuthIdentity } from "@/lib/better-auth/identity";
 import { getProfile, setProfileReadyCookie, clearProfileReadyCookie } from "@/lib/auth";
 import { claimUsernameCore } from "@/db/profile-actions";
 
@@ -12,9 +13,14 @@ export type AuthState = {
   fieldErrors?: Record<string, string>;
 };
 
-async function currentCookieHeader(): Promise<string> {
-  const jar = await cookies();
-  return jar.getAll().map((c) => `${c.name}=${c.value}`).join("; ");
+/**
+ * Better Auth's server API throws `APIError` for expected auth failures
+ * (bad credentials, duplicate email) — turn those into form state and let
+ * anything else (including Next's redirect signal) propagate.
+ */
+function authErrorMessage(err: unknown, fallback: string): string {
+  if (err instanceof APIError) return err.body?.message ?? fallback;
+  throw err;
 }
 
 export async function login(
@@ -29,13 +35,17 @@ export async function login(
     return { error: "Email and password are required." };
   }
 
-  const { data, error } = await auth.signIn.email({ email, password });
-
-  if (error) {
-    return { error: error.message ?? "Could not sign in." };
+  let userId: string | undefined;
+  try {
+    const result = await auth.api.signInEmail({
+      body: { email, password },
+      headers: await headers(),
+    });
+    userId = result.user?.id;
+  } catch (err) {
+    return { error: authErrorMessage(err, "Could not sign in.") };
   }
 
-  const userId = data?.user?.id;
   const profile = userId ? await getProfile(userId) : null;
   if (!profile) redirect("/onboarding/username");
   await setProfileReadyCookie();
@@ -60,17 +70,20 @@ export async function signup(
     return { error: "Passwords do not match." };
   }
 
-  const { error } = await auth.signUp.email({ email, password, name: email });
-
-  if (error) {
-    return { error: error.message ?? "Could not sign up." };
+  try {
+    await auth.api.signUpEmail({
+      body: { email, password, name: email },
+      headers: await headers(),
+    });
+  } catch (err) {
+    return { error: authErrorMessage(err, "Could not sign up.") };
   }
 
   redirect("/onboarding/username");
 }
 
 export async function logout() {
-  await auth.signOut();
+  await auth.api.signOut({ headers: await headers() });
   await clearProfileReadyCookie();
   redirect("/login");
 }
@@ -79,7 +92,7 @@ export async function claimUsername(
   _prev: AuthState,
   formData: FormData,
 ): Promise<AuthState> {
-  const identity = await resolveAuthIdentity(await currentCookieHeader());
+  const identity = await resolveAuthIdentity(await headers());
   if (!identity) redirect("/login");
 
   const existing = await getProfile(identity.id);

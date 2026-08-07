@@ -1,8 +1,9 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { requireProfile, requireUser, clearProfileReadyCookie } from "@/lib/auth";
-import { auth } from "@/lib/neon-auth/server";
+import { auth } from "@/lib/better-auth/server";
 import {
   addCloseFriendCore,
   createGroupCore,
@@ -100,9 +101,9 @@ export async function deleteMyAccount(formData: FormData): Promise<void> {
   }
 
   // Sign out first, while the session still exists to invalidate — the
-  // account delete below removes the Neon Auth user (and its session row)
+  // account delete below removes the Better Auth user (and its session rows)
   // directly, so a signOut() call after that would have nothing left to act on.
-  await auth.signOut();
+  await auth.api.signOut({ headers: await headers() });
   await deleteMyAccountCore(user.id);
   await clearProfileReadyCookie();
   redirect("/login");

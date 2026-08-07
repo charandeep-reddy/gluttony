@@ -4,8 +4,8 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/db/client";
 import { profiles } from "@/db/schema";
-import { resolveAuthIdentity } from "@/lib/neon-auth/identity";
-import { USER_ID_HEADER, USER_EMAIL_HEADER, PROFILE_READY_COOKIE } from "@/lib/neon-auth/middleware";
+import { resolveAuthIdentity } from "@/lib/better-auth/identity";
+import { USER_ID_HEADER, USER_EMAIL_HEADER, PROFILE_READY_COOKIE } from "@/lib/better-auth/middleware";
 
 // Only `id`/`email` are used anywhere in this app — a minimal shape lets
 // `getUser()` trust the identity middleware already verified (via request
@@ -40,10 +40,8 @@ export const getUser = cache(async (): Promise<AuthUser | null> => {
   if (id) {
     return { id, email: hdrs.get(USER_EMAIL_HEADER) ?? undefined };
   }
-  // Fallback for any request middleware's matcher didn't cover.
-  const jar = await cookies();
-  const cookieHeader = jar.getAll().map((c) => `${c.name}=${c.value}`).join("; ");
-  return resolveAuthIdentity(cookieHeader);
+  // Fallback for any request the proxy's matcher didn't cover.
+  return resolveAuthIdentity(hdrs);
 });
 
 export async function requireUser(): Promise<AuthUser> {

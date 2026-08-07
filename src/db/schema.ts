@@ -82,6 +82,89 @@ export const items = pgTable(
   (table) => [index("items_visit_id_idx").on(table.visitId)],
 );
 
+/*
+ * Better Auth tables (self-hosted). Property keys must match Better Auth's own
+ * field names exactly — `drizzleAdapter` looks columns up as `schema[model][field]`
+ * — so they stay camelCase while the physical columns follow this file's
+ * snake_case convention. Physical table names are `auth_*`-prefixed: Better Auth's
+ * defaults (`user`, `session`) are SQL reserved words, and the model→table mapping
+ * is declared explicitly in `src/lib/better-auth/server.ts`.
+ *
+ * Deliberately no FK from `profiles.user_id` to `auth_user.id`: this migration
+ * created empty auth tables, so pre-existing profiles rows reference user ids that
+ * no longer exist and would fail the constraint. `deleteMyAccountCore` deletes app
+ * rows explicitly instead of relying on cascade.
+ */
+export const authUsers = pgTable("auth_user", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  emailVerified: boolean("email_verified").notNull().default(false),
+  image: text("image"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const authSessions = pgTable(
+  "auth_session",
+  {
+    id: text("id").primaryKey(),
+    token: text("token").notNull().unique(),
+    expiresAt: timestamp("expires_at").notNull(),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
+    userId: text("user_id")
+      .references(() => authUsers.id, { onDelete: "cascade" })
+      .notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [index("auth_session_user_id_idx").on(table.userId)],
+);
+
+export const authAccounts = pgTable(
+  "auth_account",
+  {
+    id: text("id").primaryKey(),
+    accountId: text("account_id").notNull(),
+    providerId: text("provider_id").notNull(),
+    userId: text("user_id")
+      .references(() => authUsers.id, { onDelete: "cascade" })
+      .notNull(),
+    accessToken: text("access_token"),
+    refreshToken: text("refresh_token"),
+    idToken: text("id_token"),
+    accessTokenExpiresAt: timestamp("access_token_expires_at"),
+    refreshTokenExpiresAt: timestamp("refresh_token_expires_at"),
+    scope: text("scope"),
+    password: text("password"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [index("auth_account_user_id_idx").on(table.userId)],
+);
+
+export const authVerifications = pgTable(
+  "auth_verification",
+  {
+    id: text("id").primaryKey(),
+    identifier: text("identifier").notNull(),
+    value: text("value").notNull(),
+    expiresAt: timestamp("expires_at").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [index("auth_verification_identifier_idx").on(table.identifier)],
+);
+
+/** Signing keys for the `jwt` plugin — backs /api/auth/jwks for native clients. */
+export const authJwks = pgTable("auth_jwks", {
+  id: text("id").primaryKey(),
+  publicKey: text("public_key").notNull(),
+  privateKey: text("private_key").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 export const profiles = pgTable(
   "profiles",
   {

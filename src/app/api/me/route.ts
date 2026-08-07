@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
+import { headers } from "next/headers";
 import { getUser, getProfile, clearProfileReadyCookie } from "@/lib/auth";
 import { apiErrorResponse, requireApiProfile } from "@/lib/api";
 import { updateProfileCore, deleteMyAccountCore } from "@/db/profile-actions";
-import { auth } from "@/lib/neon-auth/server";
+import { auth } from "@/lib/better-auth/server";
 
 /** Bootstrap endpoint: who is the caller, and do they have a profile yet? */
 export async function GET() {
@@ -46,9 +47,9 @@ export async function DELETE(req: Request) {
     }
 
     // Sign out first, while the session still exists to invalidate — the
-    // account delete below removes the Neon Auth user (and its session row)
+    // account delete below removes the Better Auth user (and its session rows)
     // directly, so a signOut() call after that would have nothing left to act on.
-    await auth.signOut();
+    await auth.api.signOut({ headers: await headers() });
     await deleteMyAccountCore(user.id);
     await clearProfileReadyCookie();
 

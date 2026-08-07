@@ -10,19 +10,19 @@ Personal food journal — places, visits, dishes — plus collaborative poll roo
 
 ```bash
 DATABASE_URL=postgresql://...                # Neon Postgres
-NEON_AUTH_BASE_URL=https://ep-xxxx.neonauth.region.aws.neon.tech/neondb/auth
-NEON_AUTH_COOKIE_SECRET=...                  # openssl rand -base64 32
+BETTER_AUTH_SECRET=...                       # openssl rand -base64 32
+BETTER_AUTH_URL=http://localhost:3000        # this app's public origin
 NEXT_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
-SUPABASE_SERVICE_ROLE_KEY=eyJ...             # server-only; Delete account + image uploads
+SUPABASE_SERVICE_ROLE_KEY=eyJ...             # server-only; image uploads
 ADMIN_EMAILS=you@example.com
 ```
 
 `ADMIN_EMAILS`: only those emails can delete journal entries. Any signed-in user can post and host rooms.
 
-`SUPABASE_SERVICE_ROLE_KEY`: from Supabase → Project Settings → API. Never expose to the client. Required for **Delete account** and **desk image uploads** (service role bypasses Storage RLS after `requireUser()` in the action).
+`SUPABASE_SERVICE_ROLE_KEY`: from Supabase → Project Settings → API. Never expose to the client. Required for **desk image uploads** (service role bypasses Storage RLS after `requireUser()` in the action). Account deletion no longer needs it — it runs entirely inside Postgres.
 
-2. **Auth (Neon Auth, "Managed Better Auth"):** create the Neon project, enable **email + password** sign-in in the Neon Auth console, and copy the auth base URL (`.../neondb/auth`) plus a generated cookie secret into your env. Postgres and Auth live in the same Neon database (`neon_auth` schema) — no separate auth service.
+2. **Auth (self-hosted Better Auth):** nothing to provision — email + password auth runs in-process against `DATABASE_URL`, with its tables (`auth_user`, `auth_session`, `auth_account`, `auth_verification`, `auth_jwks`) created by `pnpm db:migrate`. Set `BETTER_AUTH_SECRET` to a random 32-byte value and `BETTER_AUTH_URL` to the app's public origin (it signs cookies and is the JWT issuer, so it must match the real origin in production).
 
 3. Storage bucket `images` — create as **public** so `getPublicUrl` works. Desk uploads use the service role (no insert policy required for those). For public display, allow anonymous read:
 
