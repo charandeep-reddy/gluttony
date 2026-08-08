@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/empty-state";
 import { SavedPlaceCard } from "@/components/saved-place-card";
 import { SavedItemCard } from "@/components/saved-item-card";
 import { PrefetchLikelyRoutes } from "@/components/prefetch-likely-routes";
+import { listMyRooms } from "@/app/rooms/actions";
 import { buttonVariants } from "@/components/ui/button";
 import { VisitRowCard } from "@/components/visit-row-card";
 import { cn } from "@/lib/utils";
@@ -41,25 +42,30 @@ async function GuestHome() {
           className="pointer-events-none absolute -bottom-24 left-10 size-48 rounded-full bg-live/10 blur-3xl"
           aria-hidden
         />
-        <p className="meta mb-3 relative">Your food memory</p>
+        <p className="meta mb-3 relative">Settle it in a minute</p>
         <h1 className="relative max-w-[16ch] font-heading text-[2.4rem] font-bold leading-[1.05] tracking-[-0.03em] sm:text-5xl">
-          What you ate, where you ate it.
+          Nobody can decide where to eat.
         </h1>
         <p className="lede relative mt-4 max-w-md">
-          Short notes from tables you trust. When nobody can decide — spin or start a room.
+          Add the options, share the link, everyone votes. No sign-up — not for you,
+          not for them.
         </p>
         <div className="relative mt-7 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-2.5">
-          <Link href="/pick" prefetch className={cn(buttonVariants(), "w-full justify-center sm:w-auto")}>
-            <Dices className="size-4" />
-            Pick tonight
-          </Link>
           <Link
-            href="/rooms"
+            href="/rooms/new"
             prefetch
-            className={cn(buttonVariants({ variant: "outline" }), "w-full justify-center sm:w-auto")}
+            className={cn(buttonVariants(), "w-full justify-center sm:w-auto")}
           >
             <Users className="size-4" />
             Start a room
+          </Link>
+          <Link
+            href="/pick"
+            prefetch
+            className={cn(buttonVariants({ variant: "outline" }), "w-full justify-center sm:w-auto")}
+          >
+            <Dices className="size-4" />
+            Spin instead
           </Link>
           <Link
             href="/login?next=/admin/visit/new"
@@ -70,6 +76,8 @@ async function GuestHome() {
           </Link>
         </div>
       </section>
+
+      <RoomsStrip />
 
       <section className="mt-6 grid grid-cols-3 gap-3">
         {[
@@ -112,16 +120,16 @@ async function SignedInHome({ userId, username }: { userId: string; username: st
           className="pointer-events-none absolute -right-16 -top-20 size-64 rounded-full bg-primary/15 blur-3xl"
           aria-hidden
         />
-        <p className="meta mb-3 relative">Your journal</p>
+        <p className="meta mb-3 relative">Settle it in a minute</p>
         <h1 className="relative max-w-[18ch] font-heading text-[2.4rem] font-bold leading-[1.05] tracking-[-0.03em] sm:text-5xl">
-          Decide together. Log if you want.
+          Start a room. Share the link.
         </h1>
         <p className="lede relative mt-4 max-w-md">
-          Open a room or spin when nobody can choose — save the meal after, not before.
+          Everyone votes, live. Log the meal after if you feel like it — never before.
         </p>
         <div className="relative mt-7 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-2.5">
           <Link
-            href="/rooms"
+            href="/rooms/new"
             prefetch
             className={cn(buttonVariants(), "w-full justify-center sm:w-auto")}
           >
@@ -152,6 +160,8 @@ async function SignedInHome({ userId, username }: { userId: string; username: st
           {stats.visits} visits in your journal
         </p>
       </section>
+
+      <RoomsStrip />
 
       <section className="mt-6 grid grid-cols-2 gap-3">
         {[
@@ -237,6 +247,43 @@ function FeedSection({
           })}
         </ul>
       )}
+    </section>
+  );
+}
+
+/**
+ * Rooms this visitor can walk straight back into. Rendered for guests too —
+ * after voting through a shared link, this is the only thread back to it.
+ */
+async function RoomsStrip() {
+  const rooms = (await listMyRooms()).slice(0, 4);
+  if (rooms.length === 0) return null;
+
+  return (
+    <section className="mt-6">
+      <div className="section-head">
+        <h2 className="text-2xl sm:text-3xl">Your rooms</h2>
+        <Link href="/rooms" className="text-sm font-medium text-primary hover:underline">
+          All rooms →
+        </Link>
+      </div>
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {rooms.map(({ room, role }) => (
+          <li key={room.id}>
+            <Link href={`/rooms/${room.code}`} prefetch className="tile tile-lift block p-4 sm:p-5">
+              <p className="truncate font-heading text-lg font-semibold">{room.title}</p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                <span className={room.status === "open" ? "chip-live" : "chip"}>
+                  {room.status === "open" ? "Open · voting" : "Closed"}
+                </span>
+                <span className="chip">
+                  {role === "host" ? "Hosting" : role === "member" ? "Invited" : "You voted"}
+                </span>
+              </div>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

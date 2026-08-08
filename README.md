@@ -38,7 +38,7 @@ create policy "images_auth_insert"
   with check (bucket_id = 'images');
 ```
 
-4. Realtime (Supabase): room boards broadcast `vote` events over a Supabase Realtime channel (client-side `channel.send()`) — no database publication is needed. The old `0002_poll_realtime.sql` `ALTER PUBLICATION supabase_realtime` statements were Supabase-era history and **abort on Neon**; don't run that migration against a fresh Neon DB.
+4. Realtime (self-hosted Socket.IO): room boards exchange `vote` events over `server/realtime.mjs`, a standalone Socket.IO process — no database publication is needed. Run it alongside `pnpm dev` with `pnpm realtime`; in production pm2 runs it as the `realtime` app (see `ecosystem.config.js`) and Caddy proxies `/socket.io` to it. Set `REALTIME_SECRET` (shared by the app and the sidecar) and point `NEXT_PUBLIC_REALTIME_URL` at the sidecar in dev — leave it empty in production so the socket is same-origin. Keep the sidecar's port private: its `POST /emit` endpoint can broadcast as any voter. The old `0002_poll_realtime.sql` `ALTER PUBLICATION supabase_realtime` statements were Supabase-era history and **abort on Neon**; don't run that migration against a fresh Neon DB.
 
 5. Database:
 

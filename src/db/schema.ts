@@ -1,5 +1,7 @@
+import { sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   index,
   integer,
   pgTable,
@@ -291,7 +293,12 @@ export const pollRooms = pgTable(
     id: serial("id").primaryKey(),
     code: text("code").notNull(),
     title: text("title").notNull(),
-    hostUserId: text("host_user_id").notNull(),
+    // A room is hosted by EITHER a signed-in user or an anonymous guest (their
+    // `poll_voter` cookie key) — never both, never neither. Guest hosting is
+    // what lets a shared room link convert a stranger into a host without a
+    // signup wall; `claimGuestRooms()` swaps the key for a user id on sign-in.
+    hostUserId: text("host_user_id"),
+    hostGuestKey: text("host_guest_key"),
     status: text("status").notNull().default("open"),
     showVoters: boolean("show_voters").notNull().default(false),
     createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -299,6 +306,11 @@ export const pollRooms = pgTable(
   (table) => [
     uniqueIndex("poll_rooms_code_unique").on(table.code),
     index("poll_rooms_host_user_id_idx").on(table.hostUserId),
+    index("poll_rooms_host_guest_key_idx").on(table.hostGuestKey),
+    check(
+      "poll_rooms_host_one_of",
+      sql`(${table.hostUserId} is null) <> (${table.hostGuestKey} is null)`,
+    ),
   ],
 );
 
@@ -326,15 +338,25 @@ export const pollOptions = pgTable(
     roomId: integer("room_id")
       .references(() => pollRooms.id, { onDelete: "cascade" })
       .notNull(),
-    placeId: integer("place_id")
-      .references(() => places.id, { onDelete: "cascade" })
-      .notNull(),
+    // An option is EITHER a journal place or a free-text label ("Biryani",
+    // "whatever's open") — never both. Free-text is what makes a room usable
+    // before the catalog has anything in it, which is most first-time rooms.
+    placeId: integer("place_id").references(() => places.id, { onDelete: "cascade" }),
+    label: text("label"),
     sortOrder: integer("sort_order").notNull().default(0),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (table) => [
+    // Postgres treats NULLs as distinct in a unique index, so these constrain
+    // only the rows of their own kind — place options can't repeat a place,
+    // label options can't repeat a label, and the two never collide.
     uniqueIndex("poll_options_room_place_unique").on(table.roomId, table.placeId),
+    uniqueIndex("poll_options_room_label_unique").on(table.roomId, table.label),
     index("poll_options_room_id_idx").on(table.roomId),
+    check(
+      "poll_options_place_or_label",
+      sql`(${table.placeId} is null) <> (${table.label} is null)`,
+    ),
   ],
 );
 

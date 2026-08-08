@@ -3,11 +3,19 @@
 import { cache } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { and, asc, desc, eq, ilike, inArray, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, ilike, inArray, notInArray, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { getPlacesForPicker } from "@/db/queries";
 import { cities, places, pollMembers, pollOptions, pollRooms, pollVotes, profiles } from "@/db/schema";
-import { getProfile, getUser, normalizeUsername, requireProfile, requireUser } from "@/lib/auth";
+import {
+  getProfile,
+  getRoomHost,
+  getUser,
+  normalizeUsername,
+  requireProfile,
+  requireRoomHost,
+  requireUser,
+} from "@/lib/auth";
 import { createPlaceCore } from "@/lib/create-place";
 import { trackEvent, type ProductEventName } from "@/lib/events";
 import { listMyGroups } from "@/app/profile/actions";
@@ -22,6 +30,7 @@ import {
   inviteCloseFriendsCore,
   inviteGroupCore,
   type RoomActionResult,
+  type RoomOptionInput,
 } from "@/db/rooms";
 
 export type RoomActionState = RoomActionResult & { voterKey?: string };
@@ -30,15 +39,28 @@ export async function createRoom(
   _prev: RoomActionState,
   formData: FormData,
 ): Promise<RoomActionState> {
-  const { user, profile } = await requireProfile();
+  // Guest-open by design: a stranger who lands on a shared room link can start
+  // their own without an account. Signed-in extras (invites, journal places)
+  // are simply absent from the payload when there's no profile.
+  const host = await requireRoomHost();
+  const profile = host.userId ? await getProfile(host.userId) : null;
+
+  // Choices arrive under two field names; journal places sort ahead of
+  // free-text ones, and each group keeps the order it was added in.
   const placeIds = formData.getAll("placeIds").map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0);
+  const labels = formData.getAll("labels").map((v) => String(v));
   const groupIds = formData.getAll("groupIds").map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0);
 
+  const options: RoomOptionInput[] = [
+    ...placeIds.map((placeId) => ({ placeId })),
+    ...labels.map((label) => ({ label })),
+  ];
+
   const result = await createRoomCore({
-    userId: user.id,
-    username: profile.username,
+    host,
+    username: profile?.username ?? null,
     title: String(formData.get("title") ?? ""),
-    placeIds,
+    options,
     inviteUsernamesRaw: String(formData.get("invites") ?? ""),
     groupIds,
     inviteCloseFriends: formData.get("inviteCloseFriends") === "1",
@@ -104,17 +126,17 @@ export async function castVote(
 }
 
 export async function closeRoom(formData: FormData) {
-  const user = await requireUser();
+  const host = await requireRoomHost();
   const code = String(formData.get("code") ?? "").trim();
-  const result = await closeRoomCore(user.id, code);
+  const result = await closeRoomCore(host, code);
   if (result.error) throw new Error(result.error);
   redirect(`/rooms/${code}`);
 }
 
 export async function deleteRoom(formData: FormData) {
-  const user = await requireUser();
+  const host = await requireRoomHost();
   const code = String(formData.get("code") ?? "").trim();
-  const result = await deleteRoomCore(user.id, code);
+  const result = await deleteRoomCore(host, code);
   if (result.error) throw new Error(result.error);
   redirect("/rooms");
 }
@@ -153,8 +175,10 @@ export const getRoomBoard = cache(async (code: string) => {
         votes: sql<number>`coalesce(count(${pollVotes.id}), 0)`,
       })
       .from(pollOptions)
-      .innerJoin(places, eq(pollOptions.placeId, places.id))
-      .innerJoin(cities, eq(places.cityId, cities.id))
+      // Left joins, not inner: a free-text option has no place, and an inner
+      // join would silently drop it from the board.
+      .leftJoin(places, eq(pollOptions.placeId, places.id))
+      .leftJoin(cities, eq(places.cityId, cities.id))
       .leftJoin(pollVotes, eq(pollVotes.optionId, pollOptions.id))
       .where(eq(pollOptions.roomId, room.id))
       .groupBy(pollOptions.id, places.id, cities.id)
@@ -168,23 +192,70 @@ export const getRoomBoard = cache(async (code: string) => {
       .from(pollMembers)
       .leftJoin(profiles, eq(pollMembers.userId, profiles.userId))
       .where(eq(pollMembers.roomId, room.id)),
-    getProfile(room.hostUserId),
+    room.hostUserId ? getProfile(room.hostUserId) : Promise.resolve(null),
   ]);
 
   return { room, options, votes, members, hostProfile };
 });
 
-export async function listMyRooms() {
-  const user = await requireUser();
-  return db
-    .select({
-      room: pollRooms,
-      role: pollMembers.role,
-    })
-    .from(pollMembers)
-    .innerJoin(pollRooms, eq(pollMembers.roomId, pollRooms.id))
-    .where(eq(pollMembers.userId, user.id))
-    .orderBy(desc(pollRooms.createdAt));
+export type MyRoom = {
+  room: typeof pollRooms.$inferSelect;
+  role: "host" | "member" | "voter";
+};
+
+/**
+ * Rooms worth showing this visitor, whoever they are. Derives identity itself
+ * rather than taking a userId — every export of this "use server" module is a
+ * client-callable endpoint (see CLAUDE.md).
+ *
+ * Guests get a real list too: the room they hosted off a shared link, and any
+ * room they voted in. Without that, `/rooms` is an empty page for exactly the
+ * people the share link just brought in.
+ */
+export async function listMyRooms(): Promise<MyRoom[]> {
+  const host = await getRoomHost();
+  if (!host) return [];
+
+  const voterKey = host.userId ?? host.guestKey;
+
+  const [memberRows, guestHosted, votedRows] = await Promise.all([
+    host.userId
+      ? db
+          .select({ room: pollRooms, role: pollMembers.role })
+          .from(pollMembers)
+          .innerJoin(pollRooms, eq(pollMembers.roomId, pollRooms.id))
+          .where(eq(pollMembers.userId, host.userId))
+      : Promise.resolve([]),
+    host.guestKey
+      ? db.select().from(pollRooms).where(eq(pollRooms.hostGuestKey, host.guestKey))
+      : Promise.resolve([]),
+    db
+      .selectDistinct({ room: pollRooms })
+      .from(pollVotes)
+      .innerJoin(pollOptions, eq(pollVotes.optionId, pollOptions.id))
+      .innerJoin(pollRooms, eq(pollOptions.roomId, pollRooms.id))
+      .where(eq(pollVotes.voterKey, voterKey)),
+  ]);
+
+  // Strongest role wins when a room shows up from more than one source — you
+  // host and voted in your own room, and "voter" would be the misleading label.
+  const byId = new Map<number, MyRoom>();
+  const rank = { host: 3, member: 2, voter: 1 } as const;
+  const add = (room: typeof pollRooms.$inferSelect, role: MyRoom["role"]) => {
+    const existing = byId.get(room.id);
+    if (existing && rank[existing.role] >= rank[role]) return;
+    byId.set(room.id, { room, role });
+  };
+
+  for (const { room, role } of memberRows) {
+    add(room, role === "host" ? "host" : "member");
+  }
+  for (const room of guestHosted) add(room, "host");
+  for (const { room } of votedRows) add(room, "voter");
+
+  return [...byId.values()].sort(
+    (a, b) => b.room.createdAt.getTime() - a.room.createdAt.getTime(),
+  );
 }
 
 export async function searchProfiles(query: string, exclude: string[] = []) {

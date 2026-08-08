@@ -26,7 +26,7 @@ export async function DELETE(
   try {
     const user = await requireApiUser();
     const { code } = await params;
-    const result = await deleteRoomCore(user.id, code);
+    const result = await deleteRoomCore({ userId: user.id, guestKey: null }, code);
     if (result.error) return NextResponse.json(result, { status: 403 });
     return NextResponse.json({ ok: true });
   } catch (err) {

@@ -29,11 +29,13 @@ export async function updateSession(request: NextRequest) {
 
   const path = request.nextUrl.pathname;
   const isAdmin = path === "/admin" || path.startsWith("/admin/");
-  const isRoomsList = path === "/rooms" || path === "/rooms/new" || path.startsWith("/rooms/new/");
   const isProfile = path === "/profile" || path.startsWith("/profile/");
   const isOnboarding = path.startsWith("/onboarding");
 
-  if ((isAdmin || isRoomsList || isProfile || isOnboarding) && !userId) {
+  // `/rooms` and `/rooms/new` are deliberately absent: rooms are guest-open, so
+  // anyone can browse the list they've voted in and host a room off their
+  // `poll_voter` cookie. The pages resolve identity themselves.
+  if ((isAdmin || isProfile || isOnboarding) && !userId) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.searchParams.set("next", path);

@@ -2,11 +2,11 @@
 
 import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import type { RealtimeChannel } from "@supabase/supabase-js";
+import type { Socket } from "socket.io-client";
 import { Check, Share2, MapPin } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { MediaImage } from "@/components/media-image";
-import { createClient } from "@/lib/supabase/client";
+import { connectRoomSocket } from "@/lib/realtime-client";
 import {
   castVote,
   closeRoom,
@@ -42,16 +42,21 @@ type VoterEntry = {
   displayName: string;
 };
 
-type OptionRow = {
-  optionId: number;
-  placeId: number;
-  placeName: string;
-  placeImage: string | null;
+type OptionPlace = {
+  id: number;
+  image: string | null;
   cityName: string;
   citySlug: string;
-  placeSlug: string;
+  slug: string;
   address: string;
   mapsUrl: string | null;
+};
+
+type OptionRow = {
+  optionId: number;
+  label: string;
+  /** Null when the host typed the choice as free text instead of picking a journal place. */
+  place: OptionPlace | null;
   votes: number;
   selected: boolean;
   isWinner: boolean;
@@ -187,7 +192,7 @@ export function RoomBoard({
   const voterKeyRef = useRef(voterKey);
   const optionIdsRef = useRef(new Set(initialOptions.map((o) => o.optionId)));
   const optionsRef = useRef(initialOptions);
-  const channelRef = useRef<RealtimeChannel | null>(null);
+  const socketRef = useRef<Socket | null>(null);
   const voteSeqRef = useRef(0);
   const pendingIntentRef = useRef<{
     seq: number;
@@ -239,8 +244,6 @@ export function RoomBoard({
   }, []);
 
   useEffect(() => {
-    const supabase = createClient();
-
     const patchOptions = (fn: (prev: OptionRow[]) => OptionRow[]) => {
       setOptions((prev) => {
         const next = fn(prev);
@@ -249,9 +252,10 @@ export function RoomBoard({
       });
     };
 
-    const onBroadcast = (msg: { payload?: BroadcastVote }) => {
-      const payload = msg.payload;
+    const onVote = (payload: BroadcastVote) => {
       if (!payload?.voterKey) return;
+      // Our own vote is already on screen optimistically, and the server echoes
+      // it back to the whole room after the write — ignore the echo.
       if (voterKeyRef.current && payload.voterKey === voterKeyRef.current) return;
       if (payload.action === "set" && payload.optionId != null) {
         if (!optionIdsRef.current.has(payload.optionId)) return;
@@ -259,26 +263,14 @@ export function RoomBoard({
       patchOptions((prev) => applyRemoteVote(prev, payload));
     };
 
-    const channel = supabase.channel(`room-${code}`);
-    // supabase-js overload resolution fails for "broadcast" with a typed callback.
-    (channel as RealtimeChannel).on(
-      "broadcast" as "broadcast",
-      { event: "vote" },
-      ((msg: { payload?: BroadcastVote }) => {
-        onBroadcast(msg);
-      }) as (payload: {
-        type: "broadcast";
-        event: string;
-        [key: string]: unknown;
-      }) => void,
-    );
-    channel.subscribe();
-
-    channelRef.current = channel;
+    const socket = connectRoomSocket(code);
+    socket.on("vote", onVote);
+    socketRef.current = socket;
 
     return () => {
-      channelRef.current = null;
-      void supabase.removeChannel(channel);
+      socketRef.current = null;
+      socket.off("vote", onVote);
+      socket.disconnect();
     };
   }, [code, realtimeKey]);
 
@@ -298,7 +290,7 @@ export function RoomBoard({
 
   const listed = useMemo(() => {
     return [...options].sort(
-      (a, b) => a.placeName.localeCompare(b.placeName) || a.optionId - b.optionId,
+      (a, b) => a.label.localeCompare(b.label) || a.optionId - b.optionId,
     );
   }, [options]);
 
@@ -420,16 +412,12 @@ export function RoomBoard({
     };
 
     // Tell peers immediately (before server round-trip).
-    void channelRef.current?.send({
-      type: "broadcast",
-      event: "vote",
-      payload: {
-        optionId: clear ? null : optionId,
-        voterKey: key,
-        displayName: myName,
-        action: clear ? "clear" : "set",
-      } satisfies BroadcastVote,
-    });
+    socketRef.current?.emit("vote", {
+      optionId: clear ? null : optionId,
+      voterKey: key,
+      displayName: myName,
+      action: clear ? "clear" : "set",
+    } satisfies BroadcastVote);
 
     scheduleFlush();
   };
@@ -479,7 +467,7 @@ export function RoomBoard({
     void trackRoomClientEvent("winner_maps_open", {
       roomId,
       code,
-      placeId: winner.placeId,
+      placeId: winner.place?.id ?? null,
     });
   };
 
@@ -594,10 +582,10 @@ export function RoomBoard({
       {!open && winner && (
         <section className="space-y-3">
           <div className="tile overflow-hidden border-live/25">
-            {winner.placeImage ? (
+            {winner.place?.image ? (
               <MediaImage
-                src={winner.placeImage}
-                alt={winner.placeName}
+                src={winner.place.image}
+                alt={winner.label}
                 variant="card"
                 className="rounded-none"
               />
@@ -607,53 +595,69 @@ export function RoomBoard({
                 <div className="min-w-0">
                   <p className="meta mb-1">Tonight’s pick</p>
                   <h2 className="break-words font-heading text-2xl font-bold tracking-tight sm:text-3xl">
-                    {winner.placeName}
+                    {winner.label}
                   </h2>
-                  <p className="meta mt-1 line-clamp-2">
-                    {winner.cityName}
-                    {" · "}
-                    {winner.address}
-                  </p>
+                  {winner.place && (
+                    <p className="meta mt-1 line-clamp-2">
+                      {winner.place.cityName}
+                      {" · "}
+                      {winner.place.address}
+                    </p>
+                  )}
                 </div>
                 <span className="chip-live shrink-0">Winner</span>
               </div>
+              {/* Maps, journal and place links only exist for a place-backed
+                  winner. A free-text winner gets the one action that always
+                  makes sense: run the next round. */}
               <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-                <a
-                  href={mapsDirectionsHref({
-                    mapsUrl: winner.mapsUrl,
-                    name: winner.placeName,
-                    address: winner.address,
-                  })}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={openWinnerMaps}
-                  className={cn(buttonVariants(), "w-full justify-center sm:w-auto")}
-                >
-                  <MapPin className="size-3.5" />
-                  Open in Maps
-                </a>
-                <Link
-                  href={
-                    isSignedIn
-                      ? logVisitHref({ placeId: winner.placeId })
-                      : `/login?next=${encodeURIComponent(logVisitHref({ placeId: winner.placeId }))}`
-                  }
-                  className={cn(
-                    buttonVariants({ variant: "outline" }),
-                    "w-full justify-center sm:w-auto",
-                  )}
-                >
-                  {isSignedIn ? "Save to journal" : "Sign in to log"}
-                </Link>
-                <Link
-                  href={placeHref(winner.citySlug, winner.placeSlug)}
-                  className={cn(
-                    buttonVariants({ variant: "ghost" }),
-                    "w-full justify-center text-muted-foreground sm:w-auto",
-                  )}
-                >
-                  Place page
-                </Link>
+                {winner.place ? (
+                  <>
+                    <a
+                      href={mapsDirectionsHref({
+                        mapsUrl: winner.place.mapsUrl,
+                        name: winner.label,
+                        address: winner.place.address,
+                      })}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={openWinnerMaps}
+                      className={cn(buttonVariants(), "w-full justify-center sm:w-auto")}
+                    >
+                      <MapPin className="size-3.5" />
+                      Open in Maps
+                    </a>
+                    <Link
+                      href={
+                        isSignedIn
+                          ? logVisitHref({ placeId: winner.place.id })
+                          : `/login?next=${encodeURIComponent(logVisitHref({ placeId: winner.place.id }))}`
+                      }
+                      className={cn(
+                        buttonVariants({ variant: "outline" }),
+                        "w-full justify-center sm:w-auto",
+                      )}
+                    >
+                      {isSignedIn ? "Save to journal" : "Sign in to log"}
+                    </Link>
+                    <Link
+                      href={placeHref(winner.place.citySlug, winner.place.slug)}
+                      className={cn(
+                        buttonVariants({ variant: "ghost" }),
+                        "w-full justify-center text-muted-foreground sm:w-auto",
+                      )}
+                    >
+                      Place page
+                    </Link>
+                  </>
+                ) : (
+                  <Link
+                    href="/rooms/new"
+                    className={cn(buttonVariants(), "w-full justify-center sm:w-auto")}
+                  >
+                    Start another room
+                  </Link>
+                )}
               </div>
             </div>
           </div>
@@ -667,7 +671,7 @@ export function RoomBoard({
           <span className="chip">
             {showResults
               ? `${totalVotes} ${totalVotes === 1 ? "vote" : "votes"}`
-              : `${listed.length} places`}
+              : `${listed.length} choices`}
           </span>
         </div>
         <ul className="space-y-2">
@@ -710,10 +714,10 @@ export function RoomBoard({
                       {opt.selected ? <Check className="size-3" strokeWidth={3} /> : null}
                     </span>
 
-                    {opt.placeImage ? (
+                    {opt.place?.image ? (
                       <MediaImage
-                        src={opt.placeImage}
-                        alt={opt.placeName}
+                        src={opt.place.image}
+                        alt={opt.label}
                         variant="thumb"
                         className="size-11 rounded-lg sm:size-12"
                       />
@@ -721,18 +725,20 @@ export function RoomBoard({
 
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-heading text-[15px] font-semibold sm:text-base">
-                        {opt.placeName}
+                        {opt.label}
                         {opt.selected ? (
                           <span className="meta ml-2 font-sans font-medium normal-case tracking-normal">
                             · Your vote
                           </span>
                         ) : null}
                       </span>
-                      <span className="meta mt-0.5 block truncate text-xs sm:text-[13px]">
-                        {opt.cityName}
-                        {" · "}
-                        {opt.address}
-                      </span>
+                      {opt.place ? (
+                        <span className="meta mt-0.5 block truncate text-xs sm:text-[13px]">
+                          {opt.place.cityName}
+                          {" · "}
+                          {opt.place.address}
+                        </span>
+                      ) : null}
                       {showVoters ? (
                         <span className="mt-1 block h-4 truncate text-xs text-muted-foreground">
                           {showResults && opt.voters.length > 0

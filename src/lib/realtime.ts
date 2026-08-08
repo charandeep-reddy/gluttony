@@ -1,26 +1,15 @@
-import { createClient } from "@supabase/supabase-js";
-
 /**
- * Server-side sender for the room-vote broadcast bus. Supabase Realtime stays
- * in place purely as a message bus after the DB/Auth move to Neon — broadcast
- * channels don't touch Postgres at all, so which database holds the actual
- * vote rows is irrelevant here.
+ * Server-side sender for the room-vote broadcast bus.
  *
- * Stateless singleton (no cookies, no session) — anon key is sufficient,
- * `channel.send()` for broadcast doesn't need elevated privileges.
+ * The bus is a standalone Socket.IO sidecar (`server/realtime.mjs`), not a
+ * hosted service — Next posts to its private `/emit` endpoint and the sidecar
+ * fans the message out to every socket in the room. Plain `fetch` rather than
+ * a socket.io-client connection so each Next worker stays stateless (no
+ * long-lived socket per pm2 instance to keep alive or reconnect).
  */
-let client: ReturnType<typeof createClient> | undefined;
 
-function getClient() {
-  if (!client) {
-    client = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
-      { auth: { autoRefreshToken: false, persistSession: false } },
-    );
-  }
-  return client;
-}
+/** Internal origin of the sidecar — must not be publicly routable. */
+const EMIT_URL = process.env.REALTIME_INTERNAL_URL || "http://127.0.0.1:3002";
 
 export type VoteBroadcastPayload = {
   optionId: number | null;
@@ -32,17 +21,27 @@ export type VoteBroadcastPayload = {
 /**
  * Fire-and-forget: a vote already succeeded in Postgres by the time this is
  * called, so a broadcast failure must never surface as a vote failure —
- * matches src/lib/events.ts's trackEvent pattern.
+ * matches src/lib/events.ts's trackEvent pattern. The timeout matters here in
+ * a way it didn't for the old SDK call: a hung sidecar must not pin a Node
+ * socket open for the default fetch timeout.
  */
 export async function sendVoteBroadcast(
   code: string,
   payload: VoteBroadcastPayload,
 ): Promise<void> {
+  const secret = process.env.REALTIME_SECRET;
+  if (!secret) return;
+
   try {
-    await getClient().channel(`room-${code}`).send({
-      type: "broadcast",
-      event: "vote",
-      payload,
+    await fetch(`${EMIT_URL}/emit`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-realtime-secret": secret,
+      },
+      body: JSON.stringify({ code, payload }),
+      signal: AbortSignal.timeout(2000),
+      cache: "no-store",
     });
   } catch {
     // best-effort — see doc comment above

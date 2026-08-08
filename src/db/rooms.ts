@@ -10,7 +10,7 @@ import {
   pollVotes,
   profiles,
 } from "./schema";
-import { normalizeUsername, resolveVoter } from "@/lib/auth";
+import { normalizeUsername, ownsRoom, resolveVoter, type RoomHost } from "@/lib/auth";
 import { getCloseFriendIds } from "@/db/social";
 import { countSavedPlacesFromList } from "@/db/saved-places";
 import { trackEvent } from "@/lib/events";
@@ -192,11 +192,59 @@ function roomCode(): string {
   return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
 }
 
-export type CreateRoomInput = {
-  userId: string;
-  username: string;
-  title: string;
+/** One poll choice: a journal place, or free text typed straight into the form. */
+export type RoomOptionInput = { placeId: number } | { label: string };
+
+export const MAX_OPTION_LABEL = 60;
+const MAX_OPTIONS = 12;
+
+type NormalizedOptions = {
   placeIds: number[];
+  labels: string[];
+  /** Original order across both kinds, so sortOrder matches what the host typed. */
+  ordered: RoomOptionInput[];
+};
+
+/**
+ * Trim, cap and de-duplicate the submitted choices. Labels de-dupe
+ * case-insensitively (the DB's unique index is exact-match, so "Pizza" and
+ * "pizza" would both survive it and read as a bug to the host).
+ */
+function normalizeOptions(input: RoomOptionInput[]): NormalizedOptions | { error: string } {
+  const placeIds: number[] = [];
+  const labels: string[] = [];
+  const ordered: RoomOptionInput[] = [];
+  const seenPlaces = new Set<number>();
+  const seenLabels = new Set<string>();
+
+  for (const opt of input) {
+    if ("placeId" in opt) {
+      const id = Number(opt.placeId);
+      if (!Number.isInteger(id) || id <= 0 || seenPlaces.has(id)) continue;
+      seenPlaces.add(id);
+      placeIds.push(id);
+      ordered.push({ placeId: id });
+    } else {
+      const label = opt.label.trim().slice(0, MAX_OPTION_LABEL);
+      const key = label.toLowerCase();
+      if (!label || seenLabels.has(key)) continue;
+      seenLabels.add(key);
+      labels.push(label);
+      ordered.push({ label });
+    }
+  }
+
+  if (ordered.length < 2) return { error: "Add at least two choices." };
+  if (ordered.length > MAX_OPTIONS) return { error: `Rooms hold up to ${MAX_OPTIONS} choices.` };
+  return { placeIds, labels, ordered };
+}
+
+export type CreateRoomInput = {
+  host: RoomHost;
+  /** The host's own username, so they aren't invited to their own room. Null for guests. */
+  username: string | null;
+  title: string;
+  options: RoomOptionInput[];
   inviteUsernamesRaw: string;
   groupIds: number[];
   inviteCloseFriends: boolean;
@@ -204,22 +252,20 @@ export type CreateRoomInput = {
 };
 
 export async function createRoomCore(input: CreateRoomInput): Promise<RoomActionResult> {
-  const { userId, username, showVoters } = input;
+  const { host, username, showVoters } = input;
   const title = input.title.trim();
   if (!title) return { error: "Give the room a title." };
 
-  const uniquePlaces = [...new Set(input.placeIds)];
-  if (uniquePlaces.length < 2) return { error: "Pick at least two places." };
+  const normalized = normalizeOptions(input.options);
+  if ("error" in normalized) return normalized;
+  const { placeIds, ordered } = normalized;
 
-  const found = await db.select({ id: places.id }).from(places).where(inArray(places.id, uniquePlaces));
-  if (found.length !== uniquePlaces.length) {
-    return { error: "One or more places were not found." };
+  if (placeIds.length > 0) {
+    const found = await db.select({ id: places.id }).from(places).where(inArray(places.id, placeIds));
+    if (found.length !== placeIds.length) {
+      return { error: "One or more places were not found." };
+    }
   }
-
-  const inviteNames = input.inviteUsernamesRaw
-    .split(/[\s,]+/)
-    .map(normalizeUsername)
-    .filter(Boolean);
 
   let code = roomCode();
   for (let i = 0; i < 5; i++) {
@@ -230,14 +276,50 @@ export async function createRoomCore(input: CreateRoomInput): Promise<RoomAction
 
   const [room] = await db
     .insert(pollRooms)
-    .values({ code, title, hostUserId: userId, status: "open", showVoters })
+    .values({
+      code,
+      title,
+      hostUserId: host.userId,
+      hostGuestKey: host.guestKey,
+      status: "open",
+      showVoters,
+    })
     .returning();
+
+  await db.insert(pollOptions).values(
+    ordered.map((opt, i) => ({
+      roomId: room.id,
+      placeId: "placeId" in opt ? opt.placeId : null,
+      label: "label" in opt ? opt.label : null,
+      sortOrder: i,
+    })),
+  );
+
+  // Everything below is membership, which is keyed on a user id — a guest host
+  // has none, so their room is share-link-only until they claim it by signing
+  // in (see claimGuestRooms).
+  const userId = host.userId;
+  if (!userId) {
+    await trackEvent("room_created", {
+      guestKey: host.guestKey,
+      properties: {
+        roomId: room.id,
+        code: room.code,
+        placeCount: ordered.length,
+        inviteCount: 0,
+        fromSavedCount: 0,
+        guestHosted: true,
+      },
+    });
+    return { ok: true, code: room.code };
+  }
 
   await db.insert(pollMembers).values({ roomId: room.id, userId, role: "host" });
 
-  await db.insert(pollOptions).values(
-    uniquePlaces.map((placeId, i) => ({ roomId: room.id, placeId, sortOrder: i })),
-  );
+  const inviteNames = input.inviteUsernamesRaw
+    .split(/[\s,]+/)
+    .map(normalizeUsername)
+    .filter(Boolean);
 
   const inviteUserIds = new Set<string>();
 
@@ -271,20 +353,43 @@ export async function createRoomCore(input: CreateRoomInput): Promise<RoomAction
       .onConflictDoNothing();
   }
 
-  const savedPlaceCount = await countSavedPlacesFromList(userId, uniquePlaces);
+  const savedPlaceCount =
+    placeIds.length > 0 ? await countSavedPlacesFromList(userId, placeIds) : 0;
 
   await trackEvent("room_created", {
     userId,
     properties: {
       roomId: room.id,
       code: room.code,
-      placeCount: uniquePlaces.length,
+      placeCount: ordered.length,
       inviteCount: inviteUserIds.size,
       fromSavedCount: savedPlaceCount,
     },
   });
 
   return { ok: true, code: room.code };
+}
+
+/**
+ * Hand every room hosted by `guestKey` to `userId`. Called right after sign-in
+ * so a guest who started a room and then made an account keeps it, along with
+ * host controls (close/delete/invite) that are only reachable via a user id.
+ */
+export async function claimGuestRooms(userId: string, guestKey: string): Promise<number> {
+  const claimed = await db
+    .update(pollRooms)
+    .set({ hostUserId: userId, hostGuestKey: null })
+    .where(eq(pollRooms.hostGuestKey, guestKey))
+    .returning({ id: pollRooms.id });
+
+  if (claimed.length === 0) return 0;
+
+  await db
+    .insert(pollMembers)
+    .values(claimed.map(({ id }) => ({ roomId: id, userId, role: "host" as const })))
+    .onConflictDoNothing();
+
+  return claimed.length;
 }
 
 export async function inviteByUsernameCore(
@@ -384,9 +489,9 @@ export async function inviteCloseFriendsCore(
   };
 }
 
-export async function closeRoomCore(userId: string, code: string): Promise<RoomActionResult> {
+export async function closeRoomCore(host: RoomHost, code: string): Promise<RoomActionResult> {
   const [room] = await db.select().from(pollRooms).where(eq(pollRooms.code, code)).limit(1);
-  if (!room || room.hostUserId !== userId) {
+  if (!room || !ownsRoom(room, host)) {
     return { error: "Only the host can close this room." };
   }
   if (room.status !== "open") return { error: "Room is already closed." };
@@ -399,16 +504,17 @@ export async function closeRoomCore(userId: string, code: string): Promise<RoomA
 
   await db.update(pollRooms).set({ status: "closed" }).where(eq(pollRooms.id, room.id));
   await trackEvent("room_closed", {
-    userId,
+    userId: host.userId,
+    guestKey: host.guestKey,
     properties: { roomId: room.id, code, voterCount: Number(voteStats?.voterCount ?? 0) },
   });
 
   return { ok: true, code };
 }
 
-export async function deleteRoomCore(userId: string, code: string): Promise<RoomActionResult> {
+export async function deleteRoomCore(host: RoomHost, code: string): Promise<RoomActionResult> {
   const [room] = await db.select().from(pollRooms).where(eq(pollRooms.code, code)).limit(1);
-  if (!room || room.hostUserId !== userId) {
+  if (!room || !ownsRoom(room, host)) {
     return { error: "Only the host can delete this room." };
   }
   await db.delete(pollRooms).where(eq(pollRooms.id, room.id));

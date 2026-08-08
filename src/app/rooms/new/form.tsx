@@ -21,6 +21,9 @@ type PlaceOpt = { id: number; name: string; cityId: number; cityName: string };
 type CityOpt = { id: number; name: string };
 type GroupOpt = { id: number; name: string; memberCount: number };
 
+const MAX_LABEL = 60;
+const MAX_CHOICES = 12;
+
 export function NewRoomForm({
   places: initialPlaces,
   cities: cityOptions,
@@ -28,13 +31,16 @@ export function NewRoomForm({
   closeFriendsCount,
   savedPlaces: initialSavedPlaces,
   selfUsername,
+  signedIn,
 }: {
   places: PlaceOpt[];
   cities: CityOpt[];
   groups: GroupOpt[];
   closeFriendsCount: number;
   savedPlaces: PlaceOpt[];
-  selfUsername: string;
+  /** Null for a guest host — there's no profile to exclude from invites. */
+  selfUsername: string | null;
+  signedIn: boolean;
 }) {
   const [placeState, placeAction, placePending] = useActionState(
     createPlaceInline,
@@ -42,6 +48,10 @@ export function NewRoomForm({
   );
   const [places, setPlaces] = useState(initialPlaces);
   const [selected, setSelected] = useState<number[]>([]);
+  // Two blank rows up front: the room is usable the second the page loads,
+  // which is the whole point of the free-text path.
+  const [labels, setLabels] = useState<string[]>(["", ""]);
+  const [showJournal, setShowJournal] = useState(false);
   const [selectedGroups, setSelectedGroups] = useState<number[]>([]);
   const [inviteCloseFriends, setInviteCloseFriends] = useState(false);
   const [showNewPlace, setShowNewPlace] = useState(false);
@@ -102,6 +112,33 @@ export function NewRoomForm({
     cityId !== "" ? citiesFromPlaces.find((c) => c.id === cityId)?.name : undefined;
 
   const busy = placePending;
+
+  const filledLabels = useMemo(() => {
+    const seen = new Set<string>();
+    return labels
+      .map((l) => l.trim())
+      .filter((l) => {
+        const key = l.toLowerCase();
+        if (!l || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+  }, [labels]);
+
+  const choiceCount = filledLabels.length + selected.length;
+  const canSubmit = choiceCount >= 2 && choiceCount <= MAX_CHOICES;
+
+  const setLabelAt = (index: number, value: string) => {
+    setLabels((prev) => prev.map((l, i) => (i === index ? value : l)));
+  };
+
+  const addLabel = () => {
+    setLabels((prev) => (prev.length >= MAX_CHOICES ? prev : [...prev, ""]));
+  };
+
+  const removeLabelAt = (index: number) => {
+    setLabels((prev) => (prev.length <= 2 ? prev : prev.filter((_, i) => i !== index)));
+  };
 
   const toggle = (id: number) => {
     setSelected((prev) =>
@@ -197,7 +234,7 @@ export function NewRoomForm({
         gap="gap-8"
         submitLabel="Create room"
         pendingLabel="Creating…"
-        submitDisabled={selected.length < 2}
+        submitDisabled={!canSubmit}
         fieldsetDisabled={busy}
         hideSubmit
         className="pb-2"
@@ -205,6 +242,9 @@ export function NewRoomForm({
           <>
             {selected.map((id) => (
               <input key={id} type="hidden" name="placeIds" value={id} />
+            ))}
+            {filledLabels.map((label) => (
+              <input key={`l-${label}`} type="hidden" name="labels" value={label} />
             ))}
             {selectedGroups.map((id) => (
               <input key={`g-${id}`} type="hidden" name="groupIds" value={id} />
@@ -218,13 +258,15 @@ export function NewRoomForm({
           <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 border-t border-border/60 bg-background/95 px-4 py-3 backdrop-blur-md md:static md:z-auto md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
             <div className="mx-auto flex max-w-xl items-center gap-3">
               <p className="meta min-w-0 flex-1 truncate">
-                {selected.length < 2
-                  ? "Pick at least 2 places"
-                  : `${selected.length} places selected`}
+                {choiceCount < 2
+                  ? "Add at least 2 choices"
+                  : choiceCount > MAX_CHOICES
+                    ? `Up to ${MAX_CHOICES} choices`
+                    : `${choiceCount} choices`}
               </p>
               <Button
                 type="submit"
-                disabled={busy || pending || selected.length < 2}
+                disabled={busy || pending || !canSubmit}
                 className="min-h-11 shrink-0"
               >
                 {pending ? "Creating…" : "Create room"}
@@ -237,7 +279,63 @@ export function NewRoomForm({
           <FieldInput name="title" required placeholder="Friday dinner" />
         </Field>
 
-        {citiesFromPlaces.length > 0 && (
+        <div className="space-y-3">
+          <p className="meta">Choices</p>
+          <ul className="space-y-2">
+            {labels.map((label, i) => (
+              <li key={i} className="flex items-center gap-2">
+                {/* Unnamed on purpose — the trimmed, de-duplicated values go
+                    up through the hidden `labels` inputs instead. */}
+                <FieldInput
+                  value={label}
+                  maxLength={MAX_LABEL}
+                  onChange={(e) => setLabelAt(i, e.target.value)}
+                  placeholder={i === 0 ? "Biryani" : i === 1 ? "Pizza" : "Something else"}
+                  className="flex-1"
+                />
+                {labels.length > 2 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => removeLabelAt(i)}
+                    aria-label={`Remove choice ${i + 1}`}
+                    className="min-h-11 shrink-0 px-3 text-muted-foreground md:h-9 md:min-h-0"
+                  >
+                    Remove
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy || labels.length >= MAX_CHOICES}
+            onClick={addLabel}
+            className="min-h-11 md:h-9 md:min-h-0"
+          >
+            Add choice
+          </Button>
+        </div>
+
+        {/* The journal picker only helps someone who has a journal — for
+            everyone else it's an empty box between them and a working room. */}
+        {signedIn && (
+          <div className="space-y-3">
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => setShowJournal((v) => !v)}
+              className="min-h-11 px-0 text-primary md:h-9 md:min-h-0"
+            >
+              {showJournal ? "Hide journal places" : "Add places from your journal"}
+            </Button>
+          </div>
+        )}
+
+        {signedIn && showJournal && citiesFromPlaces.length > 0 && (
           <Field label="City">
             <FieldSelect
               value={cityId === "" ? "" : String(cityId)}
@@ -252,7 +350,7 @@ export function NewRoomForm({
           </Field>
         )}
 
-        {savedForCity.length > 0 && (
+        {signedIn && showJournal && savedForCity.length > 0 && (
           <div className="space-y-3">
             <p className="meta">
               From visit next
@@ -274,6 +372,7 @@ export function NewRoomForm({
           </div>
         )}
 
+        {signedIn && showJournal && (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="meta">More places ({selected.length} selected)</p>
@@ -287,9 +386,6 @@ export function NewRoomForm({
               {showNewPlace ? "Cancel new place" : "New place"}
             </Button>
           </div>
-          {selected.length < 2 && (
-            <p className="text-sm text-muted-foreground">Pick at least two places.</p>
-          )}
           {placeFlash && (
             <p className="text-sm font-medium text-primary">{placeFlash}</p>
           )}
@@ -319,17 +415,23 @@ export function NewRoomForm({
             </ul>
           )}
         </div>
+        )}
 
+        {/* Invites need a social graph, which needs an account. A guest host
+            shares the room by link instead — see the share button on the board. */}
+        {signedIn && (
         <Field label="Invite people (optional)">
           <UsernamePicker
             name="invites"
             mode="multi"
-            exclude={[selfUsername]}
+            exclude={selfUsername ? [selfUsername] : []}
             placeholder="Search username…"
             disabled={busy}
           />
         </Field>
+        )}
 
+        {signedIn && (
         <div className="space-y-3">
           <p className="meta">Close friends</p>
           {closeFriendsCount === 0 ? (
@@ -348,7 +450,9 @@ export function NewRoomForm({
             />
           )}
         </div>
+        )}
 
+        {signedIn && (
         <div className="space-y-3">
           <p className="meta">Invite groups (optional)</p>
           {groups.length === 0 ? (
@@ -373,6 +477,7 @@ export function NewRoomForm({
             </ul>
           )}
         </div>
+        )}
 
         <label className="tile flex cursor-pointer items-start gap-3 p-4">
           <input
@@ -384,7 +489,7 @@ export function NewRoomForm({
           <span>
             <span className="block text-base font-medium">Show who voted</span>
             <span className="meta mt-1 block">
-              After voting, everyone can see which names picked each place.
+              After voting, everyone can see which names picked each choice.
             </span>
           </span>
         </label>

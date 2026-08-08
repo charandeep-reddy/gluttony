@@ -139,6 +139,49 @@ export async function getOrCreateGuestVoterKey(): Promise<string> {
   return key;
 }
 
+/**
+ * Who owns a room. Rooms can be hosted by a signed-in user OR by an anonymous
+ * guest identified by their `poll_voter` cookie — exactly one of the two, which
+ * mirrors the `poll_rooms_host_one_of` CHECK constraint.
+ */
+export type RoomHost =
+  | { userId: string; guestKey: null }
+  | { userId: null; guestKey: string };
+
+/**
+ * Host identity for a *write* — creating, closing or deleting a room. Mints the
+ * guest cookie when there isn't one, so a first-time visitor can host without
+ * signing up. Only call from a Server Action or Route Handler; setting a cookie
+ * during a page render throws.
+ */
+export async function requireRoomHost(): Promise<RoomHost> {
+  const user = await getUser();
+  if (user) return { userId: user.id, guestKey: null };
+  return { userId: null, guestKey: await getOrCreateGuestVoterKey() };
+}
+
+/**
+ * Host identity for a *read* — deciding whether to show host controls. Never
+ * writes a cookie, so it's safe during render; returns null for a visitor who
+ * has neither a session nor a guest key (they can't own anything yet).
+ */
+export async function getRoomHost(): Promise<RoomHost | null> {
+  const user = await getUser();
+  if (user) return { userId: user.id, guestKey: null };
+  const guestKey = await getGuestVoterKey();
+  return guestKey ? { userId: null, guestKey } : null;
+}
+
+/** Does `host` own `room`? Null-safe on both sides — never matches null-to-null. */
+export function ownsRoom(
+  room: { hostUserId: string | null; hostGuestKey: string | null },
+  host: RoomHost | null,
+): boolean {
+  if (!host) return false;
+  if (host.userId) return room.hostUserId === host.userId;
+  return room.hostGuestKey === host.guestKey;
+}
+
 export async function resolveVoter(preferredGuestKey?: string | null): Promise<{
   voterKey: string;
   displayName: string;

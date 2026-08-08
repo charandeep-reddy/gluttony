@@ -1,5 +1,5 @@
 import { after } from "next/server";
-import { getGuestVoterKey, getProfile, type AuthUser } from "@/lib/auth";
+import { getGuestVoterKey, getProfile, ownsRoom, type AuthUser } from "@/lib/auth";
 import { addPollMember } from "@/db/rooms";
 import { listCloseFriends } from "@/db/social";
 import { getRoomBoard, listMyGroups } from "./actions";
@@ -10,7 +10,7 @@ export type RoomBoardData = {
     code: string;
     title: string;
     status: string;
-    hostUserId: string;
+    hostUserId: string | null;
     showVoters: boolean;
   };
   isHost: boolean;
@@ -20,14 +20,18 @@ export type RoomBoardData = {
   displayNameHint: string;
   options: {
     optionId: number;
-    placeId: number;
-    placeName: string;
-    placeImage: string | null;
-    cityName: string;
-    citySlug: string;
-    placeSlug: string;
-    address: string;
-    mapsUrl: string | null;
+    /** What the option is called — a place's name, or the host's free text. */
+    label: string;
+    /** Null for free-text options; only place-backed ones get maps/journal links. */
+    place: {
+      id: number;
+      image: string | null;
+      cityName: string;
+      citySlug: string;
+      slug: string;
+      address: string;
+      mapsUrl: string | null;
+    } | null;
     votes: number;
     selected: boolean;
     isWinner: boolean;
@@ -54,11 +58,22 @@ export async function getRoomBoardData(
   const board = await getRoomBoard(code);
   if (!board) return null;
 
-  const isHost = user?.id === board.room.hostUserId;
-
-  const [profile, guestKey, hostGroups, hostCloseFriends] = await Promise.all([
+  // A guest host is identified by their `poll_voter` cookie, so the guest key
+  // has to be read before we can know whether this visitor owns the room.
+  const [profile, guestKey] = await Promise.all([
     user ? getProfile(user.id) : Promise.resolve(null),
     user ? Promise.resolve(null as string | null) : getGuestVoterKey(),
+  ]);
+
+  const host = user
+    ? ({ userId: user.id, guestKey: null } as const)
+    : guestKey
+      ? ({ userId: null, guestKey } as const)
+      : null;
+  const isHost = ownsRoom(board.room, host);
+
+  // Invite pickers are user-only features — a guest host has no social graph.
+  const [hostGroups, hostCloseFriends] = await Promise.all([
     isHost && user ? listMyGroups() : Promise.resolve([]),
     isHost && user ? listCloseFriends(user.id) : Promise.resolve([]),
   ]);
@@ -142,14 +157,21 @@ export async function getRoomBoardData(
     displayNameHint: profile?.displayName ?? "Guest",
     options: board.options.map((o) => ({
       optionId: o.option.id,
-      placeId: o.place.id,
-      placeName: o.place.name,
-      placeImage: o.place.image,
-      cityName: o.city.name,
-      citySlug: o.city.slug,
-      placeSlug: o.place.slug,
-      address: o.place.address,
-      mapsUrl: o.place.mapsUrl,
+      // The CHECK constraint guarantees exactly one of place/label is set, so
+      // the fallback is unreachable — it just keeps the type honest.
+      label: o.place?.name ?? o.option.label ?? "Option",
+      place:
+        o.place && o.city
+          ? {
+              id: o.place.id,
+              image: o.place.image,
+              cityName: o.city.name,
+              citySlug: o.city.slug,
+              slug: o.place.slug,
+              address: o.place.address,
+              mapsUrl: o.place.mapsUrl,
+            }
+          : null,
       votes: Number(o.votes),
       selected: mySelected.has(o.option.id),
       isWinner: winnerId === o.option.id,

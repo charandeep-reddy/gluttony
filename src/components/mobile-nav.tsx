@@ -8,11 +8,13 @@ import { cn } from "@/lib/utils";
 
 const PILL_SPRING = { type: "spring" as const, stiffness: 480, damping: 36, mass: 0.7 };
 
+// Rooms first — it's the reason most people open the app, and on mobile the
+// leading slot is the one thumb reaches without looking.
 const MOBILE_NAV = [
+  { href: "/rooms", label: "Rooms", icon: Users, prefetch: true },
+  { href: "/pick", label: "Pick", icon: Dices },
   { href: "/places", label: "Places", icon: MapPin, prefetch: true },
   { href: "/search", label: "Search", icon: Search },
-  { href: "/pick", label: "Pick", icon: Dices },
-  { href: "/rooms", label: "Rooms", icon: Users },
   { href: "/admin", label: "Journal", icon: LayoutGrid },
 ] as const;
 

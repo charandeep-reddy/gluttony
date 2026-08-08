@@ -1,6 +1,5 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { getProfile, requireUser } from "@/lib/auth";
+import { getProfile, getUser } from "@/lib/auth";
 import { profileHref } from "@/lib/links";
 import { listMyRooms } from "../actions";
 import { DeleteRoomButton } from "../delete-room-button";
@@ -11,29 +10,43 @@ import { cn } from "@/lib/utils";
 
 export const metadata = {
   title: "Rooms — Gluttony",
-  description: "Your poll rooms — invite friends and decide together.",
+  description: "Start a room, share the link, everyone votes. No account needed.",
 };
 
+const ROLE_LABEL = {
+  host: "Hosting",
+  member: "Invited",
+  voter: "You voted",
+} as const;
+
+/**
+ * Open to guests. Someone who arrived through a shared link has a real history
+ * here — the rooms they voted in, and any they hosted off their own cookie —
+ * and a login wall at this point loses exactly the people the link just brought.
+ */
 export default async function RoomsPage() {
-  const user = await requireUser();
+  const user = await getUser();
   const [profile, rooms] = await Promise.all([
-    getProfile(user.id),
+    user ? getProfile(user.id) : Promise.resolve(null),
     listMyRooms(),
   ]);
-  if (!profile) redirect("/onboarding/username");
+
+  const hasGuestRooms = !user && rooms.length > 0;
 
   return (
     <main className="shell">
       <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="meta mb-2">
-            <Link href={profileHref(profile.username)} className="hover:text-primary">
-              @{profile.username}
-            </Link>
-          </p>
+          {profile ? (
+            <p className="meta mb-2">
+              <Link href={profileHref(profile.username)} className="hover:text-primary">
+                @{profile.username}
+              </Link>
+            </p>
+          ) : null}
           <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Rooms</h1>
           <p className="lede mt-3 max-w-md">
-            Invite the crew when nobody can decide.
+            Nobody can decide? Start a room, share the link, watch the votes land.
           </p>
         </div>
         <Link href="/rooms/new" className={cn(buttonVariants())}>
@@ -44,8 +57,8 @@ export default async function RoomsPage() {
       {rooms.length === 0 ? (
         <EmptyState
           title="No rooms yet"
-          description="Invite the crew when nobody can decide."
-          action={{ href: "/rooms/new", label: "Create a room" }}
+          description="Add a couple of choices, share the link, and everyone votes — no account needed."
+          action={{ href: "/rooms/new", label: "Start a room" }}
         />
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">
@@ -59,7 +72,7 @@ export default async function RoomsPage() {
                   <span className={room.status === "open" ? "chip-live" : "chip"}>
                     {room.status === "open" ? "Open · voting" : "Closed · winner picked"}
                   </span>
-                  <span className="chip">{role}</span>
+                  <span className="chip">{ROLE_LABEL[role]}</span>
                   <CopyRoomCode code={room.code} />
                 </div>
               </Link>
@@ -69,6 +82,19 @@ export default async function RoomsPage() {
             </li>
           ))}
         </ul>
+      )}
+
+      {hasGuestRooms && (
+        <p className="lede mt-8 max-w-md">
+          These rooms live on this device.{" "}
+          <Link
+            href="/login?next=/rooms"
+            className="font-medium text-primary underline-offset-2 hover:underline"
+          >
+            Sign in
+          </Link>{" "}
+          to keep them and invite people by username.
+        </p>
       )}
     </main>
   );

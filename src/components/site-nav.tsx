@@ -5,11 +5,13 @@ import { usePathname } from "next/navigation";
 import { Search, MapPin, Dices, Users, LayoutGrid } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+// Rooms leads: it's the surface people arrive on from a shared link and the
+// one they come back for. Journal trails as the personal-archive section.
 const DESKTOP_NAV = [
-  { href: "/search", label: "Search", icon: Search },
-  { href: "/places", label: "Places", icon: MapPin, prefetch: true },
-  { href: "/pick", label: "Pick", icon: Dices, prefetch: true },
   { href: "/rooms", label: "Rooms", icon: Users, prefetch: true },
+  { href: "/pick", label: "Pick", icon: Dices, prefetch: true },
+  { href: "/places", label: "Places", icon: MapPin, prefetch: true },
+  { href: "/search", label: "Search", icon: Search },
   { href: "/admin", label: "Journal", icon: LayoutGrid },
 ] as const;
 

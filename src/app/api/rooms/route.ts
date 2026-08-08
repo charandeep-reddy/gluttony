@@ -16,6 +16,8 @@ export async function GET() {
 type CreateRoomBody = {
   title?: string;
   placeIds?: number[];
+  /** Free-text choices, for rooms that aren't about journal places. */
+  labels?: string[];
   invites?: string;
   groupIds?: number[];
   inviteCloseFriends?: boolean;
@@ -33,12 +35,16 @@ export async function POST(req: Request) {
     const groupIds = Array.isArray(body.groupIds)
       ? body.groupIds.map(Number).filter((n: number) => Number.isInteger(n) && n > 0)
       : [];
+    const labels = Array.isArray(body.labels) ? body.labels.map(String) : [];
 
     const result = await createRoomCore({
-      userId: user.id,
+      host: { userId: user.id, guestKey: null },
       username: profile.username,
       title: String(body.title ?? ""),
-      placeIds,
+      options: [
+        ...placeIds.map((placeId) => ({ placeId })),
+        ...labels.map((label) => ({ label })),
+      ],
       inviteUsernamesRaw: String(body.invites ?? ""),
       groupIds,
       inviteCloseFriends: body.inviteCloseFriends === true,

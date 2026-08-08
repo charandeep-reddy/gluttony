@@ -5,8 +5,14 @@ import { headers } from "next/headers";
 import { APIError } from "better-auth/api";
 import { auth } from "@/lib/better-auth/server";
 import { resolveAuthIdentity } from "@/lib/better-auth/identity";
-import { getProfile, setProfileReadyCookie, clearProfileReadyCookie } from "@/lib/auth";
+import {
+  getGuestVoterKey,
+  getProfile,
+  setProfileReadyCookie,
+  clearProfileReadyCookie,
+} from "@/lib/auth";
 import { claimUsernameCore } from "@/db/profile-actions";
+import { claimGuestRooms } from "@/db/rooms";
 
 export type AuthState = {
   error?: string;
@@ -21,6 +27,23 @@ export type AuthState = {
 function authErrorMessage(err: unknown, fallback: string): string {
   if (err instanceof APIError) return err.body?.message ?? fallback;
   throw err;
+}
+
+/**
+ * Hand over rooms this browser hosted as a guest. Someone who started a room
+ * from a shared link and then signed up expects to still own it — without this
+ * the room silently becomes unmanageable the moment they get an account.
+ */
+async function claimGuestWork(userId: string) {
+  const guestKey = await getGuestVoterKey();
+  if (!guestKey) return;
+  try {
+    await claimGuestRooms(userId, guestKey);
+  } catch (err) {
+    // Never block sign-in on this — the rooms stay guest-hosted and still work
+    // from their share links.
+    console.error("[rooms] guest room claim failed:", err);
+  }
 }
 
 export async function login(
@@ -46,6 +69,8 @@ export async function login(
     return { error: authErrorMessage(err, "Could not sign in.") };
   }
 
+  if (userId) await claimGuestWork(userId);
+
   const profile = userId ? await getProfile(userId) : null;
   if (!profile) redirect("/onboarding/username");
   await setProfileReadyCookie();
@@ -70,14 +95,18 @@ export async function signup(
     return { error: "Passwords do not match." };
   }
 
+  let newUserId: string | undefined;
   try {
-    await auth.api.signUpEmail({
+    const result = await auth.api.signUpEmail({
       body: { email, password, name: email },
       headers: await headers(),
     });
+    newUserId = result.user?.id;
   } catch (err) {
     return { error: authErrorMessage(err, "Could not sign up.") };
   }
+
+  if (newUserId) await claimGuestWork(newUserId);
 
   redirect("/onboarding/username");
 }

@@ -24,5 +24,25 @@ module.exports = {
         PORT: "3001",
       },
     },
+    // Socket.IO bus for live room voting. Deliberately fork mode with a single
+    // instance: Socket.IO needs every request of a connection to hit the same
+    // process, and one process means the in-memory room registry is the whole
+    // state — no sticky sessions, no Redis adapter. Caddy proxies /socket.io
+    // here; :3002 itself stays private because POST /emit can spoof any voter.
+    {
+      name: "realtime",
+      script: "server/realtime.mjs",
+      // Next loads .env on its own; a bare node process does not, and the
+      // sidecar refuses to start without REALTIME_SECRET.
+      node_args: "--env-file=.env",
+      cwd: __dirname,
+      instances: 1,
+      exec_mode: "fork",
+      max_memory_restart: "256M",
+      env: {
+        NODE_ENV: "production",
+        REALTIME_PORT: "3002",
+      },
+    },
   ],
 };

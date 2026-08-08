@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { getUser, getProfile, type AuthUser } from "@/lib/auth";
+import { getUser, getProfile, getRoomHost, ownsRoom, type AuthUser } from "@/lib/auth";
 import { profileHref } from "@/lib/links";
 import { getRoomMeta } from "../actions";
 import { getRoomBoardData } from "../board-data";
@@ -14,23 +14,23 @@ export async function generateMetadata({ params }: PageProps) {
   const { code } = await params;
   const room = await getRoomMeta(code);
   if (!room) return { title: "Room not found" };
+  // No sign-up needed to vote, and the preview should say so — that promise is
+  // what gets the link tapped when it lands in a group chat.
+  const description = "Tap to vote — no sign-up needed.";
   return {
     title: `${room.title} — Room`,
-    description: `Join room ${room.code} on Gluttony and cast your vote.`,
-    openGraph: {
-      title: room.title,
-      description: `Join room ${room.code} on Gluttony and cast your vote.`,
-    },
+    description,
+    openGraph: { title: room.title, description },
   };
 }
 
 export default async function RoomPage({ params }: PageProps) {
   const { code } = await params;
-  const [room, user] = await Promise.all([getRoomMeta(code), getUser()]);
+  const [room, user, host] = await Promise.all([getRoomMeta(code), getUser(), getRoomHost()]);
   if (!room) notFound();
 
-  const isHost = user?.id === room.hostUserId;
-  const hostProfile = await getProfile(room.hostUserId);
+  const isHost = ownsRoom(room, host);
+  const hostProfile = room.hostUserId ? await getProfile(room.hostUserId) : null;
 
   return (
     <main className="shell">
@@ -55,7 +55,7 @@ export default async function RoomPage({ params }: PageProps) {
         <h1 className="break-words text-3xl font-bold tracking-tight sm:text-5xl">{room.title}</h1>
         <p className="lede mt-3 max-w-md">
           {room.status === "open"
-            ? "Pick one place. Live percentages for everyone at the table."
+            ? "Pick one. Live percentages for everyone at the table — no sign-up needed."
             : "Voting is closed — here’s how the table landed."}
           {room.showVoters ? " Names show with each pick." : null}
         </p>
