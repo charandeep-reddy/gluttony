@@ -6,7 +6,7 @@ import type { Socket } from "socket.io-client";
 import { Check, Share2, MapPin } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { MediaImage } from "@/components/media-image";
-import { connectRoomSocket } from "@/lib/realtime-client";
+import { connectRoomSocket, reviveRoomSocket } from "@/lib/realtime-client";
 import {
   castVote,
   closeRoom,
@@ -187,7 +187,6 @@ export function RoomBoard({
   const [inviteOpen, setInviteOpen] = useState(false);
   const [voterKey, setVoterKey] = useState(initialVoterKey ?? "");
   const voteListRef = useRef<HTMLElement | null>(null);
-  const [realtimeKey, setRealtimeKey] = useState(0);
 
   const voterKeyRef = useRef(voterKey);
   const optionIdsRef = useRef(new Set(initialOptions.map((o) => o.optionId)));
@@ -238,7 +237,10 @@ export function RoomBoard({
   }, [members]);
 
   useEffect(() => {
-    const onResume = () => setRealtimeKey((k) => k + 1);
+    const onResume = () => {
+      const socket = socketRef.current;
+      if (socket) reviveRoomSocket(socket);
+    };
     window.addEventListener(APP_RESUME_EVENT, onResume);
     return () => window.removeEventListener(APP_RESUME_EVENT, onResume);
   }, []);
@@ -272,13 +274,54 @@ export function RoomBoard({
       socket.off("vote", onVote);
       socket.disconnect();
     };
-  }, [code, realtimeKey]);
+  }, [code]);
 
   useEffect(() => {
     return () => {
       if (flushTimerRef.current) clearTimeout(flushTimerRef.current);
     };
   }, []);
+
+  // The debounce window is a hole: a vote tapped and then abandoned within
+  // VOTE_DEBOUNCE_MS never reaches Postgres, so peers see it (the socket relay
+  // is immediate) but it's gone on the next load. sendBeacon survives the
+  // teardown that would kill a normal fetch or a server action.
+  //
+  // Hits the same castVoteCore as the debounced path, so a race with an
+  // in-flight flush just re-applies the identical clear-then-insert — the
+  // final row is the same either way.
+  useEffect(() => {
+    const flushOnHide = () => {
+      const intent = pendingIntentRef.current;
+      if (!intent) return;
+      if (typeof navigator.sendBeacon !== "function") return;
+
+      // Claim it first: pagehide and visibilitychange both fire on a real
+      // close, and two beacons would double the write.
+      pendingIntentRef.current = null;
+
+      const body = JSON.stringify({
+        optionId: intent.clear ? 0 : intent.optionId,
+        clear: intent.clear,
+        voterKey: intent.key,
+      });
+      navigator.sendBeacon(
+        `/api/rooms/${code}/vote`,
+        new Blob([body], { type: "application/json" }),
+      );
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") flushOnHide();
+    };
+
+    window.addEventListener("pagehide", flushOnHide);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", flushOnHide);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [code]);
 
   const totalVotes = useMemo(
     () => options.reduce((sum, o) => sum + o.votes, 0),
@@ -371,6 +414,17 @@ export function RoomBoard({
     const wasSelected = prev.find((o) => o.optionId === optionId)?.selected ?? false;
     const clear = wasSelected;
 
+    // Hand the frame to the network before rebuilding local state. Peers are a
+    // round trip away; our own re-render is not, and on a low-end phone the
+    // map + reconcile below is the difference. Everything it needs (`clear`)
+    // is already known.
+    socketRef.current?.emit("vote", {
+      optionId: clear ? null : optionId,
+      voterKey: key,
+      displayName: myName,
+      action: clear ? "clear" : "set",
+    } satisfies BroadcastVote);
+
     const next = prev.map((opt) => {
       if (wasSelected) {
         if (opt.optionId !== optionId) return opt;
@@ -410,14 +464,6 @@ export function RoomBoard({
       key,
       snapshot,
     };
-
-    // Tell peers immediately (before server round-trip).
-    socketRef.current?.emit("vote", {
-      optionId: clear ? null : optionId,
-      voterKey: key,
-      displayName: myName,
-      action: clear ? "clear" : "set",
-    } satisfies BroadcastVote);
 
     scheduleFlush();
   };

@@ -90,6 +90,14 @@ const io = new Server(httpServer, {
   path: "/socket.io",
   serveClient: false,
   cors: { origin: ORIGINS.includes("*") ? true : ORIGINS },
+  // Defaults (25s interval / 20s timeout) mean a socket killed silently — a
+  // phone moving from wifi to cellular, a suspended PWA — can look alive for
+  // ~45s, during which the client cheerfully emits votes into a dead pipe and
+  // receives none. Voting sessions last a couple of minutes, so that window is
+  // most of the session. 10s/10s bounds the blind spot to ~20s at a cost of
+  // one tiny frame per socket per 10s.
+  pingInterval: 10_000,
+  pingTimeout: 10_000,
 });
 
 io.on("connection", (socket) => {
@@ -101,6 +109,14 @@ io.on("connection", (socket) => {
   }
   const room = `room-${code}`;
   void socket.join(room);
+
+  // Liveness probe for app resume. A suspended phone often wakes holding a
+  // half-open socket that still reports `connected` — this lets the client
+  // find out in one round trip instead of waiting for the ping timeout, and
+  // lets it keep a socket that turns out to be healthy.
+  socket.on("probe", (ack) => {
+    if (typeof ack === "function") ack();
+  });
 
   socket.on("vote", (payload) => {
     // Pure relay, exactly like the old Supabase broadcast channel: rooms are
