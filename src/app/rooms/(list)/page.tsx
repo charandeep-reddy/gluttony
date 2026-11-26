@@ -9,7 +9,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export const metadata = {
-  title: "Rooms — Gluttony",
+  title: "Plans — Gluttony",
   description: "Start a room, share the link, everyone votes. No account needed.",
 };
 
@@ -44,21 +44,21 @@ export default async function RoomsPage() {
               </Link>
             </p>
           ) : null}
-          <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Rooms</h1>
+          <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Plans</h1>
           <p className="lede mt-3 max-w-md">
-            Nobody can decide? Start a room, share the link, watch the votes land.
+            Nobody can decide? Start a plan, share the link, watch the votes land.
           </p>
         </div>
         <Link href="/rooms/new" className={cn(buttonVariants())}>
-          New room
+          New plan
         </Link>
       </header>
 
       {rooms.length === 0 ? (
         <EmptyState
-          title="No rooms yet"
+          title="No plans yet"
           description="Add a couple of choices, share the link, and everyone votes — no account needed."
-          action={{ href: "/rooms/new", label: "Start a room" }}
+          action={{ href: "/rooms/new", label: "Start a plan" }}
         />
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">
@@ -86,7 +86,7 @@ export default async function RoomsPage() {
 
       {hasGuestRooms && (
         <p className="lede mt-8 max-w-md">
-          These rooms live on this device.{" "}
+          These plans live on this device.{" "}
           <Link
             href="/login?next=/rooms"
             className="font-medium text-primary underline-offset-2 hover:underline"

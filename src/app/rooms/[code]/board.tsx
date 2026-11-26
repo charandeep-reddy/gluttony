@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import type { Socket } from "socket.io-client";
-import { Check, Share2, MapPin } from "lucide-react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Check, Share2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { MediaImage } from "@/components/media-image";
 import { connectRoomSocket, reviveRoomSocket } from "@/lib/realtime-client";
 import {
@@ -17,12 +17,11 @@ import {
   type RoomActionState,
 } from "../actions";
 import { DeleteRoomButton } from "../delete-room-button";
+import { PlanResult } from "./result";
 import { UsernamePicker } from "@/components/username-picker";
 import { InstallNudge } from "@/components/install-nudge";
 import { ProfileLinkHint } from "@/components/profile-link-hint";
 import { APP_RESUME_EVENT } from "@/lib/app-resume";
-import { logVisitHref, placeHref } from "@/lib/links";
-import { mapsDirectionsHref } from "@/lib/maps";
 import { cn } from "@/lib/utils";
 
 type GroupOpt = {
@@ -60,6 +59,7 @@ type OptionRow = {
   votes: number;
   selected: boolean;
   isWinner: boolean;
+  tied: boolean;
   voters: VoterEntry[];
 };
 
@@ -204,6 +204,7 @@ export function RoomBoard({
   const writingRef = useRef(false);
   const open = status === "open";
   const winner = useMemo(() => options.find((o) => o.isWinner) ?? null, [options]);
+  const tiedOptions = useMemo(() => options.filter((o) => o.tied), [options]);
 
   useEffect(() => {
     voterKeyRef.current = voterKey;
@@ -508,13 +509,8 @@ export function RoomBoard({
     }
   };
 
-  const openWinnerMaps = () => {
-    if (!winner) return;
-    void trackRoomClientEvent("winner_maps_open", {
-      roomId,
-      code,
-      placeId: winner.place?.id ?? null,
-    });
+  const openResultMaps = (placeId: number | null) => {
+    void trackRoomClientEvent("winner_maps_open", { roomId, code, placeId });
   };
 
   const invite = (username: string) => {
@@ -618,98 +614,23 @@ export function RoomBoard({
           <form action={closeRoom}>
             <input type="hidden" name="code" value={code} />
             <Button type="submit" variant="secondary" className="min-h-11 md:h-9 md:min-h-0">
-              Close poll
+              Close voting
             </Button>
           </form>
         )}
         {isHost && <DeleteRoomButton code={code} title={title} />}
       </div>
 
-      {!open && winner && (
-        <section className="space-y-3">
-          <div className="tile overflow-hidden border-live/25">
-            {winner.place?.image ? (
-              <MediaImage
-                src={winner.place.image}
-                alt={winner.label}
-                variant="card"
-                className="rounded-none"
-              />
-            ) : null}
-            <div className="space-y-4 p-4 sm:p-5">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="meta mb-1">Tonight’s pick</p>
-                  <h2 className="break-words font-heading text-2xl font-bold tracking-tight sm:text-3xl">
-                    {winner.label}
-                  </h2>
-                  {winner.place && (
-                    <p className="meta mt-1 line-clamp-2">
-                      {winner.place.cityName}
-                      {" · "}
-                      {winner.place.address}
-                    </p>
-                  )}
-                </div>
-                <span className="chip-live shrink-0">Winner</span>
-              </div>
-              {/* Maps, journal and place links only exist for a place-backed
-                  winner. A free-text winner gets the one action that always
-                  makes sense: run the next round. */}
-              <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-                {winner.place ? (
-                  <>
-                    <a
-                      href={mapsDirectionsHref({
-                        mapsUrl: winner.place.mapsUrl,
-                        name: winner.label,
-                        address: winner.place.address,
-                      })}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={openWinnerMaps}
-                      className={cn(buttonVariants(), "w-full justify-center sm:w-auto")}
-                    >
-                      <MapPin className="size-3.5" />
-                      Open in Maps
-                    </a>
-                    <Link
-                      href={
-                        isSignedIn
-                          ? logVisitHref({ placeId: winner.place.id })
-                          : `/login?next=${encodeURIComponent(logVisitHref({ placeId: winner.place.id }))}`
-                      }
-                      className={cn(
-                        buttonVariants({ variant: "outline" }),
-                        "w-full justify-center sm:w-auto",
-                      )}
-                    >
-                      {isSignedIn ? "Save to journal" : "Sign in to log"}
-                    </Link>
-                    <Link
-                      href={placeHref(winner.place.citySlug, winner.place.slug)}
-                      className={cn(
-                        buttonVariants({ variant: "ghost" }),
-                        "w-full justify-center text-muted-foreground sm:w-auto",
-                      )}
-                    >
-                      Place page
-                    </Link>
-                  </>
-                ) : (
-                  <Link
-                    href="/rooms/new"
-                    className={cn(buttonVariants(), "w-full justify-center sm:w-auto")}
-                  >
-                    Start another room
-                  </Link>
-                )}
-              </div>
-            </div>
-          </div>
-          <InstallNudge trigger="room" />
-        </section>
+      {!open && (
+        <PlanResult
+          winner={winner}
+          tiedOptions={tiedOptions}
+          noVotes={totalVotes === 0}
+          isSignedIn={isSignedIn}
+          onOpenMaps={openResultMaps}
+        />
       )}
+      {!open && winner && <InstallNudge trigger="room" />}
 
       <section ref={voteListRef} className="scroll-mt-24">
         <div className="section-head">

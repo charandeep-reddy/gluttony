@@ -5,7 +5,7 @@ type PageProps = { searchParams: Promise<{ next?: string }> };
 
 export const metadata = {
   title: "Login — Gluttony",
-  description: "Sign in to Gluttony — host rooms, invite friends, open the desk.",
+  description: "Sign in to Gluttony — make plans, invite friends, open the desk.",
 };
 
 export default async function LoginPage({ searchParams }: PageProps) {

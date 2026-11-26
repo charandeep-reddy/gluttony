@@ -29,7 +29,7 @@ export function CopyRoomCode({ code }: { code: string }) {
         "chip inline-flex min-h-11 min-w-11 items-center justify-center gap-1 px-3.5 font-mono tabular-nums transition-colors hover:bg-accent",
         copied && "text-live",
       )}
-      aria-label={copied ? "Room code copied" : `Copy room code ${code}`}
+      aria-label={copied ? "Plan code copied" : `Copy plan code ${code}`}
     >
       {code}
       {copied ? <Check className="size-3" aria-hidden /> : null}

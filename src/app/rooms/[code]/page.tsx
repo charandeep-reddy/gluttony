@@ -13,12 +13,12 @@ type PageProps = { params: Promise<{ code: string }> };
 export async function generateMetadata({ params }: PageProps) {
   const { code } = await params;
   const room = await getRoomMeta(code);
-  if (!room) return { title: "Room not found" };
+  if (!room) return { title: "Plan not found" };
   // No sign-up needed to vote, and the preview should say so — that promise is
   // what gets the link tapped when it lands in a group chat.
   const description = "Tap to vote — no sign-up needed.";
   return {
-    title: `${room.title} — Room`,
+    title: `${room.title} — Plan`,
     description,
     openGraph: { title: room.title, description },
   };
@@ -36,7 +36,7 @@ export default async function RoomPage({ params }: PageProps) {
     <main className="shell">
       <header className="mb-2">
         <nav className="crumb mb-5" aria-label="Breadcrumb">
-          <Link href="/rooms">Rooms</Link>
+          <Link href="/rooms">Plans</Link>
           <span className="crumb-sep" aria-hidden>
             ·
           </span>

@@ -11,6 +11,7 @@ import {
 } from "@/components/form/fields";
 import { ActionForm } from "@/components/form/action-form";
 import { PlaceFields } from "@/components/form/place-fields";
+import { ImagePicker } from "@/components/admin/image-picker";
 import { VisibilityField } from "@/components/form/visibility-field";
 import { DishFields } from "@/components/form/dish-fields";
 import { Button } from "@/components/ui/button";
@@ -26,11 +27,13 @@ export function VisitForm({
   places,
   defaultPlaceId,
   recentPlaceIds = [],
+  canPostPhotos = false,
 }: {
   cities: City[];
   places: PlaceOption[];
   defaultPlaceId?: number;
   recentPlaceIds?: number[];
+  canPostPhotos?: boolean;
 }) {
   const [mode, setMode] = useState<"existing" | "new">("existing");
   const [dishes, setDishes] = useState<DishRow[]>([]);
@@ -134,6 +137,13 @@ export function VisitForm({
           Add note
         </button>
       )}
+
+      {canPostPhotos ? (
+        <div className="space-y-1.5">
+          <ImagePicker name="visitPhoto" label="Photo for the feed" />
+          <p className="meta">Public visits with a photo appear in Latest. Close friends visits never do.</p>
+        </div>
+      ) : null}
 
       <VisibilityField />
 

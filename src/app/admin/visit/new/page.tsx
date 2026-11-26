@@ -1,7 +1,7 @@
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { cities, places } from "@/db/schema";
-import { requireUser } from "@/lib/auth";
+import { isCreatorEmail, requireUser } from "@/lib/auth";
 import { getRecentPlaceIdsForUser } from "@/db/queries";
 import { PathCrumbs } from "@/components/path-crumbs";
 import { VisitForm } from "./form";
@@ -56,6 +56,7 @@ export default async function NewVisitPage({ searchParams }: PageProps) {
         cities={cityRows}
         places={sortedPlaces}
         recentPlaceIds={recentPlaceIds}
+        canPostPhotos={isCreatorEmail(user.email)}
         defaultPlaceId={
           defaultPlaceId != null && Number.isInteger(defaultPlaceId) ? defaultPlaceId : undefined
         }

@@ -27,7 +27,7 @@ const heading = Instrument_Sans({
 
 const APP_NAME = "Gluttony";
 const APP_DESCRIPTION =
-  "Your food memory — eat, note, return. Spin or start a room when nobody can decide.";
+  "Your food memory — eat, note, return. Spin or start a plan when nobody can decide.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://gluttony.psydevx.app"),

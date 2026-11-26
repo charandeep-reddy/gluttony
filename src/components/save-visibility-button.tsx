@@ -12,7 +12,7 @@ type SaveState = {
   visibility: VisitVisibility;
 };
 
-const VISIBILITY_OPTIONS: {
+export const VISIBILITY_OPTIONS: {
   value: VisitVisibility;
   label: string;
   hint: string;
@@ -31,6 +31,7 @@ const VISIBILITY_OPTIONS: {
 
 export function SaveVisibilityButton({
   label,
+  savedLabel,
   dialogTitle,
   icon: Icon,
   savedIcon: SavedIcon,
@@ -42,6 +43,8 @@ export function SaveVisibilityButton({
   onUnsave,
 }: {
   label: string;
+  /** Shown instead of `label` once saved, when given. */
+  savedLabel?: string;
   dialogTitle: string;
   icon: LucideIcon;
   savedIcon: LucideIcon;
@@ -144,7 +147,7 @@ export function SaveVisibilityButton({
           className="md:h-9 md:px-3.5 md:text-sm"
         >
           <ActiveIcon className="size-3.5" />
-          {label}
+          {optimistic.saved && savedLabel ? savedLabel : label}
         </Button>
         {error && !menuOpen && <p className="text-xs text-destructive">{error}</p>}
       </div>

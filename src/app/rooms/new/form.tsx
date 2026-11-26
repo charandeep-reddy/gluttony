@@ -234,7 +234,7 @@ export function NewRoomForm({
       <ActionForm
         action={createRoom}
         gap="gap-8"
-        submitLabel="Create room"
+        submitLabel="Create plan"
         pendingLabel="Creating…"
         submitDisabled={!canSubmit}
         fieldsetDisabled={busy}
@@ -271,7 +271,7 @@ export function NewRoomForm({
                 disabled={busy || pending || !canSubmit}
                 className="min-h-11 shrink-0"
               >
-                {pending ? "Creating…" : "Create room"}
+                {pending ? "Creating…" : "Create plan"}
               </Button>
             </div>
           </div>

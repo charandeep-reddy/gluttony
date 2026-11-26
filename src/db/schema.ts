@@ -51,6 +51,8 @@ export const visits = pgTable(
     visibility: text("visibility").notNull().default("public"),
     date: timestamp("date").notNull(),
     review: text("review"),
+    /** Optional photo for a post (public URL in the `images` bucket). Null for every existing visit. */
+    image: text("image"),
     rating: integer("rating").notNull().default(0),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },

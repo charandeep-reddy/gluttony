@@ -71,7 +71,7 @@ export function InstallNudge({ trigger }: { trigger: "log" | "room" }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/70 bg-secondary/40 px-4 py-3">
       <p className="min-w-0 flex-1 text-sm text-muted-foreground">
-        Install Gluttony — open rooms from your home screen.
+        Install Gluttony — open plans from your home screen.
       </p>
       <div className="flex shrink-0 gap-2">
         <Button

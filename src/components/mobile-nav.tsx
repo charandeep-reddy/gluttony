@@ -3,20 +3,27 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
-import { Search, MapPin, Dices, Users, LayoutGrid } from "lucide-react";
+import { Home, Compass, Users, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const PILL_SPRING = { type: "spring" as const, stiffness: 480, damping: 36, mass: 0.7 };
 
-// Rooms first — it's the reason most people open the app, and on mobile the
-// leading slot is the one thumb reaches without looking.
+// Four plain destinations. Surprise me and Search live on Explore; the journal
+// desk is under You. "match" lets a destination stay active on its child routes.
 const MOBILE_NAV = [
-  { href: "/rooms", label: "Rooms", icon: Users, prefetch: true },
-  { href: "/pick", label: "Pick", icon: Dices },
-  { href: "/places", label: "Places", icon: MapPin, prefetch: true },
-  { href: "/search", label: "Search", icon: Search },
-  { href: "/admin", label: "Journal", icon: LayoutGrid },
+  { href: "/", label: "Home", icon: Home, match: ["/"] },
+  { href: "/places", label: "Explore", icon: Compass, match: ["/places", "/search", "/pick", "/feed"], prefetch: true },
+  { href: "/rooms", label: "Plans", icon: Users, match: ["/rooms"], prefetch: true },
+  { href: "/me", label: "You", icon: UserRound, match: ["/me", "/profile", "/u", "/admin"] },
 ] as const;
+
+// First path segments that are not cities. Anything else below "/" is a city or
+// place page, which belongs to Explore, so new cities need no change here.
+const NON_CITY_ROOTS = new Set(["", "places", "search", "pick", "feed", "rooms", "me", "profile", "u", "admin", "login", "onboarding", "privacy", "terms", "~offline", "api", "serwist"]);
+
+function isCityPath(pathname: string) {
+  return !NON_CITY_ROOTS.has(pathname.split("/")[1] ?? "");
+}
 
 function isActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
@@ -27,7 +34,8 @@ export function MobileNav() {
   const pathname = usePathname();
   const reduceMotion = useReducedMotion();
 
-  const activeIndex = MOBILE_NAV.findIndex(({ href }) => isActive(pathname, href));
+  const found = MOBILE_NAV.findIndex(({ match }) => match.some((m) => isActive(pathname, m)));
+  const activeIndex = found >= 0 ? found : isCityPath(pathname) ? 1 : -1;
 
   return (
     <nav
@@ -45,8 +53,8 @@ export function MobileNav() {
             transition={reduceMotion ? { duration: 0 } : PILL_SPRING}
           />
         ) : null}
-        {MOBILE_NAV.map(({ href, label, icon: Icon, ...rest }) => {
-          const active = isActive(pathname, href);
+        {MOBILE_NAV.map(({ href, label, icon: Icon, ...rest }, index) => {
+          const active = index === activeIndex;
           return (
             <li key={href} className="relative z-10 flex-1">
               <Link

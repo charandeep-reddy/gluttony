@@ -3,7 +3,7 @@
 import { redirect, unstable_rethrow } from "next/navigation";
 import { revalidateTag } from "next/cache";
 import { and, eq, ne } from "drizzle-orm";
-import { isAdminEmail, requireAdminEmail, requireUser } from "@/lib/auth";
+import { isAdminEmail, isCreatorEmail, requireAdminEmail, requireUser } from "@/lib/auth";
 import { db } from "@/db/client";
 import { cities, items, places, visits } from "@/db/schema";
 import { createPlaceCore, uniquePlaceSlug } from "@/lib/create-place";
@@ -275,12 +275,21 @@ export async function createVisitWithItems(
 
     if (!placeRow) return { error: "Place not found." };
 
+    // A photo turns a visit into a feed post, so it is limited to invited
+    // creators for now. Plain visits (no photo) stay open to every signed-in user.
+    const visitPhoto = file(formData, "visitPhoto");
+    if (visitPhoto && !isCreatorEmail(user.email)) {
+      return { error: "Photo posts are open to invited creators for now. You can still log the visit without a photo." };
+    }
+    const visitImage = visitPhoto ? await uploadImage(visitPhoto, `posts/${user.id}`) : null;
+
     const [visit] = await db
       .insert(visits)
       .values({
         placeId,
         date,
         review: optStr(formData, "review"),
+        image: visitImage,
         rating: rating(formData, "rating"),
         userId: user.id,
         visibility: vis.visibility,
@@ -309,6 +318,7 @@ export async function createVisitWithItems(
         placeId,
         visibility: vis.visibility,
         dishes: dishList.length,
+        photo: !!visitImage,
       },
     });
 

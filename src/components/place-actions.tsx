@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { ExternalLink, MoreHorizontal } from "lucide-react";
+import { MoreHorizontal, Navigation, Users } from "lucide-react";
 import { useState } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { VisitNextButton } from "@/components/visit-next-button";
+import { QuickVisitButton } from "@/components/quick-visit-button";
 import { cn } from "@/lib/utils";
 import type { VisitVisibility } from "@/lib/visibility";
 
@@ -38,25 +39,15 @@ export function PlaceActions({
 
   return (
     <div className="flex flex-wrap gap-2.5">
-      <Link
-        href={logVisitHref}
-        className={cn(buttonVariants({ size: "default" }), "md:h-9 md:px-3.5 md:text-sm")}
-      >
-        Mark a visit
-      </Link>
-      <Link href={`/rooms/new?placeId=${placeId}`} className={cn(buttonVariants({ variant: "outline" }))}>Ask friends</Link>
       {mapsUrl ? (
         <a
           href={mapsUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className={cn(
-            buttonVariants({ variant: "outline", size: "default" }),
-            "md:h-9 md:px-3.5 md:text-sm",
-          )}
+          className={cn(buttonVariants({ size: "default" }), "md:h-9 md:px-3.5 md:text-sm")}
         >
-          <ExternalLink className="size-3.5" />
-          Maps
+          <Navigation className="size-3.5" aria-hidden />
+          Directions
         </a>
       ) : null}
       <VisitNextButton
@@ -65,6 +56,22 @@ export function PlaceActions({
         initialVisibility={initialVisibility}
         loginNext={loginNext}
         signedOut={signedOut}
+      />
+      <Link
+        href={`/rooms/new?placeId=${placeId}`}
+        className={cn(
+          buttonVariants({ variant: mapsUrl ? "outline" : "default", size: "default" }),
+          "md:h-9 md:px-3.5 md:text-sm",
+        )}
+      >
+        <Users className="size-3.5" aria-hidden />
+        Plan with friends
+      </Link>
+      <QuickVisitButton
+        placeId={placeId}
+        loginNext={loginNext}
+        signedOut={signedOut}
+        className="md:h-9 md:px-3.5 md:text-sm"
       />
       <button
         type="button"
@@ -85,6 +92,12 @@ export function PlaceActions({
           moreOpen && "flex w-full basis-full md:hidden",
         )}
       >
+        <Link
+          href={logVisitHref}
+          className={cn(buttonVariants({ variant: "outline", size: "default" }), "md:h-9 md:px-3.5 md:text-sm")}
+        >
+          Log a visit with notes
+        </Link>
         <Link
           href={itemsHref}
           className={cn(buttonVariants({ variant: "outline", size: "default" }), "md:h-9 md:px-3.5 md:text-sm")}

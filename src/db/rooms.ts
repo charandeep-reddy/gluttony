@@ -99,7 +99,7 @@ export async function castVoteCore({
     .where(eq(pollRooms.id, roomId))
     .limit(1);
 
-  if (!check) return { error: "Room not found." };
+  if (!check) return { error: "Plan not found." };
   if (check.roomStatus !== "open") return { error: "Voting is closed." };
   if (!clear && !check.optionId) return { error: "Option not found." };
 
@@ -235,7 +235,7 @@ function normalizeOptions(input: RoomOptionInput[]): NormalizedOptions | { error
   }
 
   if (ordered.length < 2) return { error: "Add at least two choices." };
-  if (ordered.length > MAX_OPTIONS) return { error: `Rooms hold up to ${MAX_OPTIONS} choices.` };
+  if (ordered.length > MAX_OPTIONS) return { error: `Plans hold up to ${MAX_OPTIONS} choices.` };
   return { placeIds, labels, ordered };
 }
 
@@ -254,7 +254,7 @@ export type CreateRoomInput = {
 export async function createRoomCore(input: CreateRoomInput): Promise<RoomActionResult> {
   const { host, username, showVoters } = input;
   const title = input.title.trim();
-  if (!title) return { error: "Give the room a title." };
+  if (!title) return { error: "Give the plan a title." };
 
   const normalized = normalizeOptions(input.options);
   if ("error" in normalized) return normalized;
@@ -403,7 +403,7 @@ export async function inviteByUsernameCore(
   if (targetUsername === username) return { error: "You are already in this room." };
 
   const [room] = await db.select().from(pollRooms).where(eq(pollRooms.code, code)).limit(1);
-  if (!room) return { error: "Room not found." };
+  if (!room) return { error: "Plan not found." };
   if (room.hostUserId !== userId) return { error: "Only the host can invite." };
   if (room.status !== "open") return { error: "Room is closed." };
 
@@ -429,7 +429,7 @@ export async function inviteGroupCore(
   if (!code || !Number.isInteger(groupId) || groupId <= 0) return { error: "Pick a group." };
 
   const [room] = await db.select().from(pollRooms).where(eq(pollRooms.code, code)).limit(1);
-  if (!room) return { error: "Room not found." };
+  if (!room) return { error: "Plan not found." };
   if (room.hostUserId !== userId) return { error: "Only the host can invite." };
   if (room.status !== "open") return { error: "Room is closed." };
 
@@ -462,7 +462,7 @@ export async function inviteCloseFriendsCore(
   if (!code) return { error: "Missing room." };
 
   const [room] = await db.select().from(pollRooms).where(eq(pollRooms.code, code)).limit(1);
-  if (!room) return { error: "Room not found." };
+  if (!room) return { error: "Plan not found." };
   if (room.hostUserId !== userId) return { error: "Only the host can invite." };
   if (room.status !== "open") return { error: "Room is closed." };
 

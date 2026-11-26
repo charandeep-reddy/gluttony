@@ -9,8 +9,8 @@ import { NewRoomForm } from "./form";
 import { PathCrumbs } from "@/components/path-crumbs";
 
 export const metadata = {
-  title: "New room — Gluttony",
-  description: "Start a poll room — no account needed. Share the link, everyone votes.",
+  title: "New plan — Gluttony",
+  description: "Start a plan — no account needed. Share the link, everyone votes.",
 };
 
 const EMPTY = {
@@ -71,11 +71,11 @@ export default async function NewRoomPage({ searchParams }: { searchParams: Prom
       <header className="mb-8">
         <PathCrumbs
           items={[
-            { label: "Rooms", href: "/rooms" },
+            { label: "Plans", href: "/rooms" },
             { label: "New" },
           ]}
         />
-        <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">New room</h1>
+        <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">New plan</h1>
         <p className="lede mt-3 max-w-md">
           {profile
             ? "Name it, add at least two choices, and share the link. Pull in journal places or invite people if you want."

@@ -1,19 +1,19 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Dices, Users } from "lucide-react";
+import { Compass, Dices, MapPin, Users } from "lucide-react";
 import { getHomeData, getPersonalizedHome, getPlacesDirectory } from "@/db/queries";
 import { getUser, getProfile } from "@/lib/auth";
-import { getProfilesByUserIds } from "@/db/social";
-import { placeHref, profileHref, visitHref } from "@/lib/links";
+import { placeHref, profileHref } from "@/lib/links";
 import { Rating } from "@/components/rating";
 import { MediaImage, MediaFallback } from "@/components/media-image";
 import { EmptyState } from "@/components/empty-state";
 import { SavedPlaceCard } from "@/components/saved-place-card";
-import { SavedItemCard } from "@/components/saved-item-card";
+import { PlaceCard } from "@/components/place-card";
+import { PostCard } from "@/components/post-card";
+import { getPublicFeed, getSavedPlaceIds } from "@/db/feed";
 import { PrefetchLikelyRoutes } from "@/components/prefetch-likely-routes";
 import { listMyRooms } from "@/app/rooms/actions";
 import { buttonVariants } from "@/components/ui/button";
-import { VisitRowCard } from "@/components/visit-row-card";
 import { cn } from "@/lib/utils";
 
 export default async function Home() {
@@ -27,39 +27,115 @@ export default async function Home() {
   return <GuestHome />;
 }
 
+// Anantapur is where Gluttony starts. Other cities appear through Explore once
+// they have places; this constant is the only thing the home page hardcodes.
+const HOME_CITY_SLUG = "anantapur";
+
 async function DiscoveryIntro() {
   return (
-    <section className="relative overflow-hidden rounded-3xl bg-card px-6 py-9 shadow-[var(--shadow-tile)] sm:px-10 sm:py-12">
-      <div aria-hidden className="pointer-events-none absolute -right-12 -top-16 size-64 rounded-full bg-primary/15 blur-3xl" />
-      <p className="meta relative mb-3">A little more to discover</p>
-      <h1 className="relative max-w-[14ch] font-heading text-4xl font-bold leading-[1.05] tracking-tight sm:text-6xl">Explore Anantapur.</h1>
-      <p className="lede relative mt-4 max-w-md">Find places and experiences to enjoy, save ideas for later, and make plans with friends.</p>
-      <div className="relative mt-7 flex flex-wrap gap-2.5">
-        <Link href="/places#city-anantapur" className={cn(buttonVariants(), "justify-center")}>Explore places →</Link>
-        <Link href="/pick" className={cn(buttonVariants({ variant: "outline" }), "justify-center")}><Dices className="size-4" /> Surprise me</Link>
+    <section className="rounded-3xl bg-primary px-6 pb-7 pt-8 text-primary-foreground sm:px-10 sm:pb-10 sm:pt-12">
+      <p className="inline-flex items-center gap-1.5 rounded-full bg-primary-foreground/15 px-3 py-1.5 text-sm font-medium">
+        <MapPin className="size-4" aria-hidden /> Anantapur
+      </p>
+      <h1 className="mt-4 max-w-[13ch] font-heading text-[2.6rem] font-bold leading-[1.02] tracking-tight sm:text-6xl">
+        Where to next?
+      </h1>
+      <p className="mt-4 max-w-md text-base leading-7 text-primary-foreground/85">
+        Find places to go in your city, save the ones you like, and let friends vote when nobody can decide.
+      </p>
+      <div className="mt-7 flex flex-wrap gap-2.5">
+        <Link
+          href="/places"
+          className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-primary-foreground px-6 text-base font-semibold text-primary transition-transform active:scale-[0.98]"
+        >
+          <Compass className="size-5" aria-hidden /> Explore places
+        </Link>
+        <Link
+          href="/pick"
+          className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-primary-foreground/40 px-5 text-base font-semibold transition-colors hover:bg-primary-foreground/10"
+        >
+          <Dices className="size-5" aria-hidden /> Surprise me
+        </Link>
       </div>
     </section>
   );
 }
 
+/** Latest posts from invited creators. Renders nothing until there is at least one. */
+async function LatestPosts() {
+  const [posts, user] = await Promise.all([getPublicFeed(3), getUser()]);
+  if (posts.length === 0) return null;
+  const saved = user ? await getSavedPlaceIds(user.id, posts.map((p) => p.place.id)) : new Set<number>();
+  return (
+    <section className="mt-10">
+      <div className="section-head">
+        <h2 className="text-2xl sm:text-3xl">Latest</h2>
+        <Link href="/feed" className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline">
+          See all
+        </Link>
+      </div>
+      <ul className="space-y-5">
+        {posts.map((post) => (
+          <li key={post.visit.id}>
+            <PostCard post={post} saved={saved.has(post.place.id)} signedOut={!user} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 async function DiscoveryPlaces() {
-  const rows = (await getPlacesDirectory()).filter((row) => row.citySlug === "anantapur").slice(0, 6);
+  const rows = (await getPlacesDirectory()).filter((row) => row.citySlug === HOME_CITY_SLUG).slice(0, 8);
   return (
     <>
       <section className="mt-10">
-        <div className="section-head"><h2 className="text-2xl sm:text-3xl">Explore Anantapur</h2><Link href="/places" className="text-sm font-medium text-primary hover:underline">All cities →</Link></div>
-        {rows.length ? <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">{rows.map(({ place, citySlug, cityName }) => <li key={place.id}><SavedPlaceCard place={place} city={{ slug: citySlug, name: cityName }} /></li>)}</ul> : <EmptyState title="Anantapur is waiting" description="There are no Anantapur places in the directory yet. Explore the other cities while the local collection grows." action={{ href: "/places", label: "Browse all places" }} />}
+        <div className="section-head">
+          <h2 className="text-2xl sm:text-3xl">Places in Anantapur</h2>
+          {rows.length > 0 && (
+            <Link href={`/${HOME_CITY_SLUG}`} className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline">
+              See all
+            </Link>
+          )}
+        </div>
+        {rows.length ? (
+          <ul className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain px-4 pb-3 [scrollbar-width:none] sm:mx-0 sm:grid sm:snap-none sm:grid-cols-3 sm:overflow-visible sm:px-0 lg:grid-cols-4 [&::-webkit-scrollbar]:hidden">
+            {rows.map(({ place, citySlug, cityName, visitCount, rating }, index) => (
+              <li key={place.id} className="w-[58vw] max-w-60 shrink-0 snap-start sm:w-auto sm:max-w-none">
+                <PlaceCard
+                  place={place}
+                  city={{ slug: citySlug, name: cityName }}
+                  visitCount={Number(visitCount)}
+                  rating={rating.overall}
+                  priority={index < 2}
+                />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <EmptyState
+            title="Anantapur places are on their way"
+            description="The Anantapur collection is still being built. You can still start a plan with your own choices."
+            action={{ href: "/rooms/new", label: "Start a plan" }}
+            secondaryAction={{ href: "/places", label: "Browse all places" }}
+          />
+        )}
       </section>
-      <section className="tile mt-10 flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
-        <div><p className="meta mb-1">Better together</p><h2 className="text-xl sm:text-2xl">Make a plan with friends</h2><p className="mt-1 text-sm text-muted-foreground">Add choices, share a link, and vote together. No account needed.</p></div>
-        <Link href="/rooms/new" className={cn(buttonVariants({ variant: "outline" }))}><Users className="size-4" /> Start a room</Link>
+      <section className="tile mt-8 flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
+        <div className="min-w-0">
+          <h2 className="text-xl sm:text-2xl">Can&apos;t decide?</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Add a few choices, share the link, and friends vote. No account needed.</p>
+        </div>
+        <Link href="/rooms/new" className={cn(buttonVariants(), "h-11 w-full justify-center sm:w-auto")}>
+          <Users className="size-4" aria-hidden /> Start a plan
+        </Link>
       </section>
     </>
   );
 }
 
 async function GuestHome() {
-  const { cities: cityRows, recentVisits, stats } = await getHomeData();
+  const { cities: cityRows, recentVisits } = await getHomeData();
 
   return (
     <main className="shell">
@@ -67,143 +143,43 @@ async function GuestHome() {
       <DiscoveryIntro />
 
 
+      <LatestPosts />
       <DiscoveryPlaces />
       <RoomsStrip />
 
-      <section className="mt-6 grid grid-cols-3 gap-3">
-        {[
-          { label: "Places", value: stats.places },
-          { label: "Visits", value: stats.visits },
-          { label: "Dishes", value: stats.items },
-        ].map((stat) => (
-          <div key={stat.label} className="tile rounded-2xl px-2 py-3.5 text-center sm:px-4 sm:py-5">
-            <p className="font-mono text-xl font-medium tabular-nums sm:text-3xl">{stat.value}</p>
-            <p className="meta mt-1">{stat.label}</p>
-          </div>
-        ))}
-      </section>
-
       <CitiesStrip cityRows={cityRows} />
-      <VisitGrid
-        title="Recent visits"
-        visits={recentVisits}
-        emptyTitle="Nothing logged yet"
-        emptyDescription="Your next meal note starts in the journal."
-      />
+      {recentVisits.length > 0 && (
+        <VisitGrid
+          title="Recent visits"
+          visits={recentVisits}
+          emptyTitle="Nothing logged yet"
+          emptyDescription="Your next meal note starts in the journal."
+        />
+      )}
     </main>
   );
 }
 
 async function SignedInHome({ userId, username }: { userId: string; username: string }) {
-  const { cities: cityRows, myVisits, feed, savedPlaces, savedItems, stats } =
-    await getPersonalizedHome(userId);
-
-  const authorIds = [
-    ...new Set(feed.map((f) => f.visit.userId).filter((id): id is string => !!id)),
-  ];
-  const authorMap = await getProfilesByUserIds(authorIds);
+  // Feed and saved dishes live under You (/me); home leads with places, plans and saved places.
+  const { cities: cityRows, savedPlaces } = await getPersonalizedHome(userId);
 
   return (
     <main className="shell">
       <PrefetchLikelyRoutes />
       <DiscoveryIntro />
 
-
+      <LatestPosts />
       <DiscoveryPlaces />
       <RoomsStrip />
 
-      <section className="mt-6 grid grid-cols-2 gap-3">
-        {[
-          { label: "Your visits", value: stats.visits, href: profileHref(username) },
-          { label: "Places", value: stats.places, href: "/places" },
-        ].map((stat) => (
-          <Link
-            key={stat.label}
-            href={stat.href}
-            className="tile tile-lift rounded-2xl px-2 py-3.5 text-center sm:px-4 sm:py-5"
-          >
-            <p className="font-mono text-xl font-medium tabular-nums sm:text-3xl">{stat.value}</p>
-            <p className="meta mt-1">{stat.label}</p>
-          </Link>
-        ))}
-      </section>
-
-      <FeedSection feed={feed} authorMap={authorMap} />
-
-      <VisitGrid
-        title="Your visits"
-        visits={myVisits}
-        emptyTitle="Nothing in your journal yet"
-        emptyDescription="Log the next meal before you forget it."
-      />
-
       <SavedPlacesGrid savedPlaces={savedPlaces} username={username} />
-      <SavedItemsGrid savedItems={savedItems} username={username} />
 
       <CitiesStrip cityRows={cityRows} />
     </main>
   );
 }
 
-function FeedSection({
-  feed,
-  authorMap,
-}: {
-  feed: {
-    visit: { id: number; date: Date; rating: number; review: string | null; userId: string | null };
-    place: { name: string; slug: string; image: string | null };
-    city: { name: string; slug: string };
-  }[];
-  authorMap: Map<string, { username: string; displayName: string }>;
-}) {
-  return (
-    <section className="mt-10 pb-2">
-      <div className="section-head">
-        <h2 className="text-2xl sm:text-3xl">From people you follow</h2>
-      </div>
-      {feed.length === 0 ? (
-        <EmptyState
-          title="Follow someone"
-          description="Search for someone by username — their public notes show up here. Close friends notes appear if they listed you."
-          action={{ href: "/search", label: "Search people" }}
-          secondaryAction={{ href: "/rooms", label: "Open rooms" }}
-        />
-      ) : (
-        <ul className="space-y-3">
-          {feed.map(({ visit, place, city }) => {
-            const author = visit.userId ? authorMap.get(visit.userId) : null;
-            const dateLabel = new Date(visit.date).toLocaleDateString("en-IN", {
-              day: "numeric",
-              month: "short",
-            });
-            const visitUrl = visitHref(city.slug, place.slug, visit.id);
-            return (
-              <li key={`${visit.id}-${visit.userId}`}>
-                <VisitRowCard
-                  href={visitUrl}
-                  placeName={place.name}
-                  placeImage={place.image}
-                  rating={visit.rating}
-                  review={visit.review}
-                  meta={
-                    author
-                      ? `@${author.username} · ${city.name} · ${dateLabel}`
-                      : `${city.name} · ${dateLabel}`
-                  }
-                />
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-/**
- * Rooms this visitor can walk straight back into. Rendered for guests too —
- * after voting through a shared link, this is the only thread back to it.
- */
 async function RoomsStrip() {
   const rooms = (await listMyRooms()).slice(0, 4);
   if (rooms.length === 0) return null;
@@ -211,9 +187,9 @@ async function RoomsStrip() {
   return (
     <section className="mt-6">
       <div className="section-head">
-        <h2 className="text-2xl sm:text-3xl">Your rooms</h2>
+        <h2 className="text-2xl sm:text-3xl">Your plans</h2>
         <Link href="/rooms" className="text-sm font-medium text-primary hover:underline">
-          All rooms →
+          All plans →
         </Link>
       </div>
       <ul className="grid gap-3 sm:grid-cols-2">
@@ -242,6 +218,8 @@ function CitiesStrip({
 }: {
   cityRows: { id: number; name: string; slug: string; state: string | null }[];
 }) {
+  // One city is already covered by the Anantapur section above; show this once there are more.
+  if (cityRows.length < 2) return null;
   return (
     <section className="mt-10">
       <div className="section-head">
@@ -316,7 +294,7 @@ function SavedPlacesGrid({
       {savedPlaces.length === 0 ? (
         <EmptyState
           title="No places saved yet"
-          description="Tap Visit next on a place page — pick Public or Close friends, and it saves instantly."
+          description="Tap Save for later on a place page. Pick Public or Close friends and it saves instantly."
           action={{ href: "/places", label: "Browse places" }}
           secondaryAction={{ href: "/rooms/new", label: "Start a room" }}
         />
@@ -325,57 +303,6 @@ function SavedPlacesGrid({
           {savedPlaces.map(({ place, city }, index) => (
             <li key={`${city.slug}-${place.slug}`} className="min-w-0">
               <SavedPlaceCard place={place} city={city} priority={index < 2} />
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-function SavedItemsGrid({
-  savedItems,
-  username,
-}: {
-  savedItems: {
-    saved: { visibility: string };
-    item: { id: number; name: string; image: string | null };
-    visit: { id: number };
-    place: { name: string; slug: string };
-    city: { name: string; slug: string };
-  }[];
-  username: string;
-}) {
-  return (
-    <section className="mt-10 pb-2">
-      <div className="section-head">
-        <h2 className="text-2xl sm:text-3xl">Want to try</h2>
-        {savedItems.length > 0 && (
-          <Link
-            href={profileHref(username)}
-            className="text-sm font-medium text-primary hover:underline"
-          >
-            All on profile
-          </Link>
-        )}
-      </div>
-      {savedItems.length === 0 ? (
-        <EmptyState
-          title="No dishes saved yet"
-          description="Tap Want to try on any dish page — pick who can see it and you're done."
-          action={{ href: "/places", label: "Browse places" }}
-        />
-      ) : (
-        <ul className="grid grid-cols-2 gap-3 sm:gap-4">
-          {savedItems.map(({ item, place, city, visit }, index) => (
-            <li key={item.id} className="min-w-0">
-              <SavedItemCard
-                item={item}
-                place={place}
-                city={city}
-                visitId={visit.id}
-                priority={index < 2}
-              />
             </li>
           ))}
         </ul>

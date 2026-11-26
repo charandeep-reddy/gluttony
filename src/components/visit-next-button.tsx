@@ -1,6 +1,6 @@
 "use client";
 
-import { MapPin } from "lucide-react";
+import { Bookmark } from "lucide-react";
 import { savePlace, unsavePlace } from "@/app/places/actions";
 import { SaveVisibilityButton } from "@/components/save-visibility-button";
 import type { VisitVisibility } from "@/lib/visibility";
@@ -20,10 +20,11 @@ export function VisitNextButton({
 }) {
   return (
     <SaveVisibilityButton
-      label="Visit next"
+      label="Save for later"
+      savedLabel="Saved"
       dialogTitle="Who can see this?"
-      icon={MapPin}
-      savedIcon={MapPin}
+      icon={Bookmark}
+      savedIcon={Bookmark}
       initiallySaved={initiallySaved}
       initialVisibility={initialVisibility}
       loginNext={loginNext}

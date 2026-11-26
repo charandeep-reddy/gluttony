@@ -34,6 +34,24 @@ export function isAdminEmail(email: string | undefined | null): boolean {
   return adminEmails().includes(email.toLowerCase());
 }
 
+/**
+ * Invited creators: FoodLogin and a few others whose photo posts appear in the
+ * public feed. Comma-separated emails in CREATOR_EMAILS; admins count too.
+ * Everyone else keeps logging plain visits exactly as before.
+ */
+export function creatorEmails(): string[] {
+  const list = (process.env.CREATOR_EMAILS ?? "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  return [...new Set([...list, ...adminEmails()])];
+}
+
+export function isCreatorEmail(email: string | undefined | null): boolean {
+  if (!email) return false;
+  return creatorEmails().includes(email.toLowerCase());
+}
+
 export const getUser = cache(async (): Promise<AuthUser | null> => {
   const hdrs = await headers();
   const id = hdrs.get(USER_ID_HEADER);

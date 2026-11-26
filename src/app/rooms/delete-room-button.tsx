@@ -53,15 +53,15 @@ export function DeleteRoomButton({
       >
         <div className="space-y-5 p-5">
           <div>
-            <p className="meta mb-2">Delete room</p>
-            <h2 className="font-heading text-xl font-semibold sm:text-2xl">Delete this room?</h2>
+            <p className="meta mb-2">Delete plan</p>
+            <h2 className="font-heading text-xl font-semibold sm:text-2xl">Delete this plan?</h2>
             <p className="lede mt-3">
               {title ? (
                 <>
                   “{title}” and its votes will be removed. This can’t be undone.
                 </>
               ) : (
-                <>This room and its votes will be removed. This can’t be undone.</>
+                <>This plan and its votes will be removed. This can’t be undone.</>
               )}
             </p>
           </div>
@@ -72,7 +72,7 @@ export function DeleteRoomButton({
             <form action={deleteRoom}>
               <input type="hidden" name="code" value={code} />
               <Button type="submit" variant="destructive" size="sm">
-                Delete room
+                Delete plan
               </Button>
             </form>
           </div>

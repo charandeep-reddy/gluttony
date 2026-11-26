@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Gluttony",
     short_name: "Gluttony",
-    description: "Your food memory — eat, note, return. Spin or start a room when nobody can decide.",
+    description: "Your food memory — eat, note, return. Spin or start a plan when nobody can decide.",
     start_url: "/",
     display: "standalone",
     orientation: "portrait-primary",

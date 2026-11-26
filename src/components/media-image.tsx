@@ -79,7 +79,19 @@ export function MediaImage({
   );
 }
 
-/** Soft placeholder when no photo exists */
+/**
+ * Warm, deterministic tile for places without a photo. The colour comes from the
+ * name so a place always looks the same; it carries no meaning. A real photo
+ * replaces it as soon as one is uploaded.
+ */
+const FALLBACK_TONES = ["#b3321f", "#9a5410", "#0f6b62", "#3b4d7a", "#6a3a5a", "#4d6a2e"] as const;
+
+function toneFor(label: string) {
+  let sum = 0;
+  for (const ch of label) sum = (sum * 31 + ch.charCodeAt(0)) >>> 0;
+  return FALLBACK_TONES[sum % FALLBACK_TONES.length];
+}
+
 export function MediaFallback({
   label,
   className,
@@ -98,22 +110,38 @@ export function MediaFallback({
           ? "aspect-[16/10] w-full rounded-2xl"
           : "aspect-[4/3] w-full rounded-2xl";
 
+  const tone = toneFor(label ?? "");
+
   return (
     <div
       className={cn(
-        "flex shrink-0 items-center justify-center bg-secondary text-muted-foreground",
+        "relative flex shrink-0 overflow-hidden text-white",
+        variant === "hero" ? "items-start justify-end" : "items-end",
         aspect,
         className,
       )}
+      style={{
+        backgroundColor: tone,
+        backgroundImage:
+          "radial-gradient(rgb(255 255 255 / 0.16) 1.5px, transparent 1.6px), linear-gradient(to top, rgb(0 0 0 / 0.28), transparent 60%)",
+        backgroundSize: "14px 14px, 100% 100%",
+      }}
       aria-hidden={!label}
     >
       {label ? (
-        <span className="font-heading text-xl font-semibold tracking-tight opacity-40 sm:text-2xl">
-          {label.slice(0, 1)}
+        <span
+          className={cn(
+            "font-heading font-bold leading-none tracking-tight text-white/90",
+            variant === "thumb"
+              ? "m-auto text-xl"
+              : variant === "hero"
+                ? "p-5 text-7xl opacity-40 sm:p-8 sm:text-8xl"
+                : "p-3 text-5xl sm:p-4 sm:text-6xl",
+          )}
+        >
+          {label.trim().slice(0, 1).toUpperCase()}
         </span>
-      ) : (
-        <span className="size-8 rounded-full border-2 border-dashed border-border" />
-      )}
+      ) : null}
     </div>
   );
 }

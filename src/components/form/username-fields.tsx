@@ -58,7 +58,7 @@ export function UsernameFields({
           name="displayName"
           maxLength={40}
           defaultValue={displayNameDefault}
-          placeholder="How you show up in rooms"
+          placeholder="How you show up in plans"
           key={
             displayNameDefault !== undefined ? `display-${displayNameDefault}` : undefined
           }

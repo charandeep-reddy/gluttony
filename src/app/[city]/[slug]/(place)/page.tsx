@@ -125,7 +125,7 @@ export default async function PlacePage({ params }: PageProps) {
       <section>
         <div className="section-head">
           <h2 className="text-2xl sm:text-3xl">Visits</h2>
-          <span className="chip">{placeVisits.length}</span>
+          {placeVisits.length > 0 && <span className="chip">{placeVisits.length}</span>}
         </div>
 
         {placeVisits.length === 0 ? (

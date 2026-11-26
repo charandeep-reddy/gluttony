@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Settings, UserRound } from "lucide-react";
+import { LayoutGrid, Settings, UserRound } from "lucide-react";
 import { profileHref } from "@/lib/links";
 import { UserAvatar } from "@/components/user-avatar";
 import { cn } from "@/lib/utils";
@@ -95,7 +95,16 @@ export function ProfileNavMenu({
             onClick={() => setOpen(false)}
           >
             <UserRound className="size-3.5 opacity-70" aria-hidden />
-            Your journal
+            Your profile
+          </Link>
+          <Link
+            href="/admin"
+            role="menuitem"
+            className="flex items-center gap-2 px-3.5 py-2.5 text-sm font-medium transition-colors hover:bg-secondary"
+            onClick={() => setOpen(false)}
+          >
+            <LayoutGrid className="size-3.5 opacity-70" aria-hidden />
+            Log a visit
           </Link>
           <Link
             href={settingsHref}

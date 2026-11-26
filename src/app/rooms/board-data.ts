@@ -35,6 +35,7 @@ export type RoomBoardData = {
     votes: number;
     selected: boolean;
     isWinner: boolean;
+    tied: boolean;
     voters: { voterKey: string; displayName: string }[];
   }[];
   members: { username: string; displayName: string; role: string }[];
@@ -117,10 +118,14 @@ export async function getRoomBoardData(
     (a, b) => Number(b.votes) - Number(a.votes) || a.option.sortOrder - b.option.sortOrder,
   );
   const topVotes = sorted.length ? Number(sorted[0]!.votes) : 0;
-  const winnerId =
+  // A closed plan has a winner only when exactly one choice leads. Equal top
+  // scores are a tie: nothing is picked for the group.
+  const leaders =
     board.room.status === "closed" && topVotes > 0
-      ? (sorted.find((o) => Number(o.votes) === topVotes)?.option.id ?? null)
-      : null;
+      ? sorted.filter((o) => Number(o.votes) === topVotes)
+      : [];
+  const winnerId = leaders.length === 1 ? leaders[0]!.option.id : null;
+  const tiedIds = new Set(leaders.length > 1 ? leaders.map((o) => o.option.id) : []);
 
   const members = board.members.map((m) => ({
     username: m.profile?.username ?? "member",
@@ -175,6 +180,7 @@ export async function getRoomBoardData(
       votes: Number(o.votes),
       selected: mySelected.has(o.option.id),
       isWinner: winnerId === o.option.id,
+      tied: tiedIds.has(o.option.id),
       voters: showVoters ? (votersByOption.get(o.option.id) ?? []) : [],
     })),
     members,

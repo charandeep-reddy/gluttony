@@ -29,7 +29,7 @@ export async function updateSession(request: NextRequest) {
 
   const path = request.nextUrl.pathname;
   const isAdmin = path === "/admin" || path.startsWith("/admin/");
-  const isProfile = path === "/profile" || path.startsWith("/profile/");
+  const isProfile = path === "/profile" || path.startsWith("/profile/") || path === "/me";
   const isOnboarding = path.startsWith("/onboarding");
 
   // `/rooms` and `/rooms/new` are deliberately absent: rooms are guest-open, so
