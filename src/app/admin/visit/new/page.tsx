@@ -48,7 +48,7 @@ export default async function NewVisitPage({ searchParams }: PageProps) {
         />
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Log a visit</h1>
         <p className="lede mt-3">
-          Save the meal before you forget it — place, rating, one note. Dishes optional.
+          Record a place you visited. Rating, notes and dishes are optional.
         </p>
       </header>
 

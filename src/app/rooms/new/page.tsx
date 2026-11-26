@@ -27,18 +27,16 @@ const EMPTY = {
  * own before they've decided whether they want an account. The room is hosted
  * against their `poll_voter` cookie until they sign in (see claimGuestRooms).
  */
-export default async function NewRoomPage() {
+export default async function NewRoomPage({ searchParams }: { searchParams: Promise<{ placeId?: string }> }) {
+  const requestedId = Number((await searchParams).placeId);
+  const [placeRows, cityRows] = await Promise.all([placesForPicker(), db.select({ id: cities.id, name: cities.name }).from(cities).orderBy(asc(cities.name))]);
   const user = await getUser();
   const profile = user ? await getProfile(user.id) : null;
 
-  // Journal places, invites and groups are all user-scoped; a guest gets the
-  // free-text form only, with nothing to load.
+  // The catalog is public; social lists and saved places remain user-scoped.
   const data = profile
     ? await (async () => {
-        const [placeRows, cityRows] = await Promise.all([
-          placesForPicker(),
-          db.select({ id: cities.id, name: cities.name }).from(cities).orderBy(asc(cities.name)),
-        ]);
+
         const [groups, closeFriends, savedRows] = await Promise.all([
           listMyGroups(),
           listCloseFriends(user!.id),
@@ -66,7 +64,7 @@ export default async function NewRoomPage() {
           })),
         };
       })()
-    : EMPTY;
+    : { ...EMPTY, places: placeRows.map(({ place, cityName }) => ({ id: place.id, name: place.name, cityId: place.cityId, cityName })), cities: cityRows };
 
   return (
     <main className="shell max-w-3xl">
@@ -85,6 +83,7 @@ export default async function NewRoomPage() {
         </p>
       </header>
       <NewRoomForm
+        initialPlaceId={placeRows.some(({ place }) => place.id === requestedId) ? requestedId : undefined}
         signedIn={!!profile}
         selfUsername={profile?.username ?? null}
         cities={data.cities}

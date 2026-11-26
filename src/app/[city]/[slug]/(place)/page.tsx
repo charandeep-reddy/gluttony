@@ -131,7 +131,7 @@ export default async function PlacePage({ params }: PageProps) {
         {placeVisits.length === 0 ? (
           <EmptyState
             title="No visits yet"
-            description="Log a meal session when you go back."
+            description="Record a visit when you go. Notes and ratings are optional."
             action={{ href: logVisitHref({ placeId: place.id }), label: "Log a visit" }}
           />
         ) : (

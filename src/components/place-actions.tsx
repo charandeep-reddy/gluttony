@@ -42,8 +42,9 @@ export function PlaceActions({
         href={logVisitHref}
         className={cn(buttonVariants({ size: "default" }), "md:h-9 md:px-3.5 md:text-sm")}
       >
-        Log a visit
+        Mark a visit
       </Link>
+      <Link href={`/rooms/new?placeId=${placeId}`} className={cn(buttonVariants({ variant: "outline" }))}>Ask friends</Link>
       {mapsUrl ? (
         <a
           href={mapsUrl}

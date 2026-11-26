@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Dices, Plus, Users } from "lucide-react";
-import { getHomeData, getPersonalizedHome } from "@/db/queries";
+import { Dices, Users } from "lucide-react";
+import { getHomeData, getPersonalizedHome, getPlacesDirectory } from "@/db/queries";
 import { getUser, getProfile } from "@/lib/auth";
 import { getProfilesByUserIds } from "@/db/social";
 import { placeHref, profileHref, visitHref } from "@/lib/links";
@@ -27,56 +27,47 @@ export default async function Home() {
   return <GuestHome />;
 }
 
+async function DiscoveryIntro() {
+  return (
+    <section className="relative overflow-hidden rounded-3xl bg-card px-6 py-9 shadow-[var(--shadow-tile)] sm:px-10 sm:py-12">
+      <div aria-hidden className="pointer-events-none absolute -right-12 -top-16 size-64 rounded-full bg-primary/15 blur-3xl" />
+      <p className="meta relative mb-3">A little more to discover</p>
+      <h1 className="relative max-w-[14ch] font-heading text-4xl font-bold leading-[1.05] tracking-tight sm:text-6xl">Explore Anantapur.</h1>
+      <p className="lede relative mt-4 max-w-md">Find places and experiences to enjoy, save ideas for later, and make plans with friends.</p>
+      <div className="relative mt-7 flex flex-wrap gap-2.5">
+        <Link href="/places#city-anantapur" className={cn(buttonVariants(), "justify-center")}>Explore places →</Link>
+        <Link href="/pick" className={cn(buttonVariants({ variant: "outline" }), "justify-center")}><Dices className="size-4" /> Surprise me</Link>
+      </div>
+    </section>
+  );
+}
+
+async function DiscoveryPlaces() {
+  const rows = (await getPlacesDirectory()).filter((row) => row.citySlug === "anantapur").slice(0, 6);
+  return (
+    <>
+      <section className="mt-10">
+        <div className="section-head"><h2 className="text-2xl sm:text-3xl">Explore Anantapur</h2><Link href="/places" className="text-sm font-medium text-primary hover:underline">All cities →</Link></div>
+        {rows.length ? <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">{rows.map(({ place, citySlug, cityName }) => <li key={place.id}><SavedPlaceCard place={place} city={{ slug: citySlug, name: cityName }} /></li>)}</ul> : <EmptyState title="Anantapur is waiting" description="There are no Anantapur places in the directory yet. Explore the other cities while the local collection grows." action={{ href: "/places", label: "Browse all places" }} />}
+      </section>
+      <section className="tile mt-10 flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
+        <div><p className="meta mb-1">Better together</p><h2 className="text-xl sm:text-2xl">Make a plan with friends</h2><p className="mt-1 text-sm text-muted-foreground">Add choices, share a link, and vote together. No account needed.</p></div>
+        <Link href="/rooms/new" className={cn(buttonVariants({ variant: "outline" }))}><Users className="size-4" /> Start a room</Link>
+      </section>
+    </>
+  );
+}
+
 async function GuestHome() {
   const { cities: cityRows, recentVisits, stats } = await getHomeData();
 
   return (
     <main className="shell">
       <PrefetchLikelyRoutes />
-      <section className="relative overflow-hidden rounded-3xl bg-card px-5 py-8 shadow-[var(--shadow-tile)] sm:px-8 sm:py-10">
-        <div
-          className="pointer-events-none absolute -right-16 -top-20 size-64 rounded-full bg-primary/15 blur-3xl"
-          aria-hidden
-        />
-        <div
-          className="pointer-events-none absolute -bottom-24 left-10 size-48 rounded-full bg-live/10 blur-3xl"
-          aria-hidden
-        />
-        <p className="meta mb-3 relative">Settle it in a minute</p>
-        <h1 className="relative max-w-[16ch] font-heading text-[2.4rem] font-bold leading-[1.05] tracking-[-0.03em] sm:text-5xl">
-          Nobody can decide where to eat.
-        </h1>
-        <p className="lede relative mt-4 max-w-md">
-          Add the options, share the link, everyone votes. No sign-up — not for you,
-          not for them.
-        </p>
-        <div className="relative mt-7 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-2.5">
-          <Link
-            href="/rooms/new"
-            prefetch
-            className={cn(buttonVariants(), "w-full justify-center sm:w-auto")}
-          >
-            <Users className="size-4" />
-            Start a room
-          </Link>
-          <Link
-            href="/pick"
-            prefetch
-            className={cn(buttonVariants({ variant: "outline" }), "w-full justify-center sm:w-auto")}
-          >
-            <Dices className="size-4" />
-            Spin instead
-          </Link>
-          <Link
-            href="/login?next=/admin/visit/new"
-            className={cn(buttonVariants({ variant: "ghost" }), "w-full justify-center sm:w-auto")}
-          >
-            <Plus className="size-4" />
-            Log a visit
-          </Link>
-        </div>
-      </section>
+      <DiscoveryIntro />
 
+
+      <DiscoveryPlaces />
       <RoomsStrip />
 
       <section className="mt-6 grid grid-cols-3 gap-3">
@@ -115,52 +106,10 @@ async function SignedInHome({ userId, username }: { userId: string; username: st
   return (
     <main className="shell">
       <PrefetchLikelyRoutes />
-      <section className="relative overflow-hidden rounded-3xl bg-card px-5 py-8 shadow-[var(--shadow-tile)] sm:px-8 sm:py-10">
-        <div
-          className="pointer-events-none absolute -right-16 -top-20 size-64 rounded-full bg-primary/15 blur-3xl"
-          aria-hidden
-        />
-        <p className="meta mb-3 relative">Settle it in a minute</p>
-        <h1 className="relative max-w-[18ch] font-heading text-[2.4rem] font-bold leading-[1.05] tracking-[-0.03em] sm:text-5xl">
-          Start a room. Share the link.
-        </h1>
-        <p className="lede relative mt-4 max-w-md">
-          Everyone votes, live. Log the meal after if you feel like it — never before.
-        </p>
-        <div className="relative mt-7 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-2.5">
-          <Link
-            href="/rooms/new"
-            prefetch
-            className={cn(buttonVariants(), "w-full justify-center sm:w-auto")}
-          >
-            <Users className="size-4" />
-            Start a room
-          </Link>
-          <Link
-            href="/pick"
-            prefetch
-            className={cn(buttonVariants({ variant: "outline" }), "w-full justify-center sm:w-auto")}
-          >
-            <Dices className="size-4" />
-            Pick tonight
-          </Link>
-          <Link
-            href="/admin/visit/new"
-            className={cn(buttonVariants({ variant: "ghost" }), "w-full justify-center sm:w-auto")}
-          >
-            <Plus className="size-4" />
-            Log a visit
-          </Link>
-        </div>
-        <p className="relative mt-4 text-sm text-muted-foreground">
-          <Link href={profileHref(username)} className="font-medium text-primary hover:underline">
-            @{username}
-          </Link>
-          {" · "}
-          {stats.visits} visits in your journal
-        </p>
-      </section>
+      <DiscoveryIntro />
 
+
+      <DiscoveryPlaces />
       <RoomsStrip />
 
       <section className="mt-6 grid grid-cols-2 gap-3">

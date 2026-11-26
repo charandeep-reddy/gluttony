@@ -32,6 +32,7 @@ export function NewRoomForm({
   savedPlaces: initialSavedPlaces,
   selfUsername,
   signedIn,
+  initialPlaceId,
 }: {
   places: PlaceOpt[];
   cities: CityOpt[];
@@ -41,17 +42,18 @@ export function NewRoomForm({
   /** Null for a guest host — there's no profile to exclude from invites. */
   selfUsername: string | null;
   signedIn: boolean;
+  initialPlaceId?: number;
 }) {
   const [placeState, placeAction, placePending] = useActionState(
     createPlaceInline,
     placeInitial,
   );
   const [places, setPlaces] = useState(initialPlaces);
-  const [selected, setSelected] = useState<number[]>([]);
+  const [selected, setSelected] = useState<number[]>(initialPlaceId ? [initialPlaceId] : []);
   // Two blank rows up front: the room is usable the second the page loads,
   // which is the whole point of the free-text path.
   const [labels, setLabels] = useState<string[]>(["", ""]);
-  const [showJournal, setShowJournal] = useState(false);
+  const [showJournal, setShowJournal] = useState(!!initialPlaceId);
   const [selectedGroups, setSelectedGroups] = useState<number[]>([]);
   const [inviteCloseFriends, setInviteCloseFriends] = useState(false);
   const [showNewPlace, setShowNewPlace] = useState(false);
@@ -68,7 +70,7 @@ export function NewRoomForm({
   }, [places, cityOptions]);
 
   const [cityId, setCityId] = useState<number | "">(
-    () => citiesFromPlaces[0]?.id ?? "",
+    () => initialPlaces.find((p) => p.id === initialPlaceId)?.cityId ?? citiesFromPlaces[0]?.id ?? "",
   );
 
   useEffect(() => {
@@ -319,9 +321,8 @@ export function NewRoomForm({
           </Button>
         </div>
 
-        {/* The journal picker only helps someone who has a journal — for
-            everyone else it's an empty box between them and a working room. */}
-        {signedIn && (
+        {/* Catalog choices complement the free-text options for every host. */}
+        {places.length > 0 && (
           <div className="space-y-3">
             <Button
               type="button"
@@ -330,12 +331,12 @@ export function NewRoomForm({
               onClick={() => setShowJournal((v) => !v)}
               className="min-h-11 px-0 text-primary md:h-9 md:min-h-0"
             >
-              {showJournal ? "Hide journal places" : "Add places from your journal"}
+              {showJournal ? "Hide places" : "Add places from the directory"}
             </Button>
           </div>
         )}
 
-        {signedIn && showJournal && citiesFromPlaces.length > 0 && (
+        {showJournal && citiesFromPlaces.length > 0 && (
           <Field label="City">
             <FieldSelect
               value={cityId === "" ? "" : String(cityId)}
@@ -372,11 +373,11 @@ export function NewRoomForm({
           </div>
         )}
 
-        {signedIn && showJournal && (
+        {showJournal && (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="meta">More places ({selected.length} selected)</p>
-            <Button
+            {signedIn && <Button
               type="button"
               variant="outline"
               disabled={busy || cityOptions.length === 0}
@@ -384,7 +385,7 @@ export function NewRoomForm({
               className="min-h-11 md:h-9 md:min-h-0"
             >
               {showNewPlace ? "Cancel new place" : "New place"}
-            </Button>
+            </Button>}
           </div>
           {placeFlash && (
             <p className="text-sm font-medium text-primary">{placeFlash}</p>
