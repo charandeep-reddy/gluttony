@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getUser } from "@/lib/auth";
-import { getRoomRow } from "@/app/rooms/actions";
+import { getRoomRow } from "@/db/room-board";
 import { addPollMember } from "@/db/rooms";
 
 export async function POST(

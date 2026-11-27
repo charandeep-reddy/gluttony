@@ -4,7 +4,8 @@ import { io, type Socket } from "socket.io-client";
 
 export type VoteBroadcastPayload = {
   optionId: number | null;
-  voterKey: string;
+  /** Per-room alias — never an account or guest id. */
+  voterId: string;
   displayName: string;
   action: "set" | "clear";
 };

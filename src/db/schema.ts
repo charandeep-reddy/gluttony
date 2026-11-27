@@ -167,6 +167,11 @@ export const authJwks = pgTable("auth_jwks", {
   publicKey: text("public_key").notNull(),
   privateKey: text("private_key").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
+  // Better Auth 1.7 key rotation / multi-algorithm support. Nullable: rows from
+  // 1.6 have no alg (read as the configured default, EdDSA) and never expire.
+  expiresAt: timestamp("expires_at"),
+  alg: text("alg"),
+  crv: text("crv"),
 });
 
 export const profiles = pgTable(

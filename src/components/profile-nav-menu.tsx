@@ -19,6 +19,12 @@ export function ProfileNavMenu({
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  // Close the menu when the route changes (adjust state during render, not in an effect).
+  const [openedOn, setOpenedOn] = useState(pathname);
+  if (openedOn !== pathname) {
+    setOpenedOn(pathname);
+    setOpen(false);
+  }
   const rootRef = useRef<HTMLDivElement>(null);
 
   const journalHref = username
@@ -43,10 +49,6 @@ export function ProfileNavMenu({
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [open]);
-
-  useEffect(() => {
-    setOpen(false);
-  }, [pathname]);
 
   if (!username) {
     return (

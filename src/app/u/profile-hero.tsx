@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useOptimistic, useState, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import Link from "next/link";
 import { followUser, unfollowUser } from "./actions";
 import { CopyProfileLink } from "./copy-profile-link";
@@ -43,13 +43,15 @@ export function ProfileHero({
 }) {
   const [following, setFollowing] = useState(initiallyFollowing);
   const [followers, setFollowers] = useState(initialFollowers);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
-
-  useEffect(() => {
+  // Re-sync when the server sends fresh counts (adjust state during render, not in an effect).
+  const [seen, setSeen] = useState({ initiallyFollowing, initialFollowers });
+  if (seen.initiallyFollowing !== initiallyFollowing || seen.initialFollowers !== initialFollowers) {
+    setSeen({ initiallyFollowing, initialFollowers });
     setFollowing(initiallyFollowing);
     setFollowers(initialFollowers);
-  }, [initiallyFollowing, initialFollowers]);
+  }
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
 
   const [optimistic, setOptimistic] = useOptimistic(
     { following, followers } satisfies FollowState,

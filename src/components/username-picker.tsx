@@ -54,6 +54,9 @@ export function UsernamePicker({
   const [confirmHit, setConfirmHit] = useState<ProfileHit | null>(null);
   const [pending, startSearch] = useTransition();
 
+  // Derived, not synced: an emptied input hides any stale results.
+  const shown = open && query.trim().length >= 1;
+
   const blocked = [
     ...exclude.map((u) => u.toLowerCase()),
     ...selected.map((u) => u.toLowerCase()),
@@ -61,11 +64,7 @@ export function UsernamePicker({
 
   useEffect(() => {
     const q = query.trim().toLowerCase();
-    if (q.length < 1) {
-      setHits([]);
-      setOpen(false);
-      return;
-    }
+    if (q.length < 1) return; // hits are hidden while the query is empty (see `shown`)
 
     const t = setTimeout(() => {
       startSearch(async () => {
@@ -140,17 +139,17 @@ export function UsernamePicker({
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "ArrowDown" && open && hits.length) {
+    if (e.key === "ArrowDown" && shown && hits.length) {
       e.preventDefault();
       setActive((i) => (i + 1) % hits.length);
       return;
     }
-    if (e.key === "ArrowUp" && open && hits.length) {
+    if (e.key === "ArrowUp" && shown && hits.length) {
       e.preventDefault();
       setActive((i) => (i - 1 + hits.length) % hits.length);
       return;
     }
-    if (e.key === "Enter" && open && hits[active]) {
+    if (e.key === "Enter" && shown && hits[active]) {
       e.preventDefault();
       requestAdd(hits[active]!);
       return;
@@ -194,11 +193,11 @@ export function UsernamePicker({
           ref={inputRef}
           type="text"
           role="combobox"
-          aria-expanded={open}
+          aria-expanded={shown}
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={
-            open && hits[active] ? `${listId}-${hits[active]!.username}` : undefined
+            shown && hits[active] ? `${listId}-${hits[active]!.username}` : undefined
           }
           autoComplete="off"
           spellCheck={false}
@@ -208,7 +207,7 @@ export function UsernamePicker({
             setQuery(e.target.value.replace(/^@/, ""));
           }}
           onFocus={() => {
-            if (hits.length) setOpen(true);
+            if (hits.length && query.trim()) setOpen(true);
           }}
           onKeyDown={onKeyDown}
           placeholder={placeholder}
@@ -221,7 +220,7 @@ export function UsernamePicker({
         )}
       </div>
 
-      {open && hits.length > 0 && (
+      {shown && hits.length > 0 && (
         <ul
           id={listId}
           role="listbox"
@@ -258,7 +257,7 @@ export function UsernamePicker({
         </ul>
       )}
 
-      {open && query.trim().length >= 1 && !pending && hits.length === 0 && (
+      {shown && !pending && hits.length === 0 && (
         <p className="meta normal-case tracking-normal text-muted-foreground">
           No users match “{query.trim()}”
         </p>

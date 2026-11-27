@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getPlaceContextBySlugs, getPlaceRating, getVisitsByPlace } from "@/db/queries";
 import { getSavedPlaceForUser } from "@/db/saved-places";
-import { placeItemsHref, visitHref, logVisitHref, profileHref, placeHref } from "@/lib/links";
+import { placeItemsHref, visitHref, logVisitHref, profileHref } from "@/lib/links";
 import { canEdit, getUser } from "@/lib/auth";
 import { getProfilesByUserIds } from "@/db/social";
 import { visibilityLabel, parseVisibility } from "@/lib/visibility";
@@ -10,7 +10,6 @@ import { MediaImage, MediaFallback } from "@/components/media-image";
 import { Rating } from "@/components/rating";
 import { PathCrumbs } from "@/components/path-crumbs";
 import { EmptyState } from "@/components/empty-state";
-import { AdminEditLink } from "@/components/admin/admin-edit-link";
 import { PlaceActions } from "@/components/place-actions";
 
 type PageProps = { params: Promise<{ city: string; slug: string }> };

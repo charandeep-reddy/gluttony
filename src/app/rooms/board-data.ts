@@ -1,8 +1,10 @@
 import { after } from "next/server";
 import { getGuestVoterKey, getProfile, ownsRoom, type AuthUser } from "@/lib/auth";
+import { voterAlias } from "@/lib/guest-session";
 import { addPollMember } from "@/db/rooms";
 import { listCloseFriends } from "@/db/social";
-import { getRoomBoard, listMyGroups } from "./actions";
+import { getRoomBoard } from "@/db/room-board";
+import { listMyGroups } from "./actions";
 
 export type RoomBoardData = {
   room: {
@@ -15,7 +17,8 @@ export type RoomBoardData = {
   };
   isHost: boolean;
   isSignedIn: boolean;
-  voterKey: string | null;
+  /** This viewer's per-room alias; null until a guest has a session. */
+  voterId: string | null;
   showVoters: boolean;
   displayNameHint: string;
   options: {
@@ -36,7 +39,7 @@ export type RoomBoardData = {
     selected: boolean;
     isWinner: boolean;
     tied: boolean;
-    voters: { voterKey: string; displayName: string }[];
+    voters: { voterId: string; displayName: string }[];
   }[];
   members: { username: string; displayName: string; role: string }[];
   groups: {
@@ -105,11 +108,11 @@ export async function getRoomBoardData(
     }
   }
 
-  const votersByOption = new Map<number, { voterKey: string; displayName: string }[]>();
+  const votersByOption = new Map<number, { voterId: string; displayName: string }[]>();
   if (showVoters) {
     for (const v of board.votes) {
       const list = votersByOption.get(v.optionId) ?? [];
-      list.push({ voterKey: v.voterKey, displayName: v.displayName });
+      list.push({ voterId: voterAlias(v.voterKey, board.room.id), displayName: v.displayName });
       votersByOption.set(v.optionId, list);
     }
   }
@@ -157,7 +160,7 @@ export async function getRoomBoardData(
     },
     isHost,
     isSignedIn: !!user,
-    voterKey,
+    voterId: voterKey ? voterAlias(voterKey, board.room.id) : null,
     showVoters,
     displayNameHint: profile?.displayName ?? "Guest",
     options: board.options.map((o) => ({

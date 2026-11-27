@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useOptimistic, useState, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/form/fields";
 import { UsernamePicker } from "@/components/username-picker";
 import {
@@ -23,12 +22,14 @@ export function CloseFriendsSection({
 }) {
   const router = useRouter();
   const [friends, setFriends] = useState(initialFriends);
+  // Re-sync when the server sends a fresh list (adjust state during render, not in an effect).
+  const [seenFriends, setSeenFriends] = useState(initialFriends);
+  if (seenFriends !== initialFriends) {
+    setSeenFriends(initialFriends);
+    setFriends(initialFriends);
+  }
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-
-  useEffect(() => {
-    setFriends(initialFriends);
-  }, [initialFriends]);
 
   const [optimisticFriends, applyOptimistic] = useOptimistic(
     friends,

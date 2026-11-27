@@ -5,6 +5,13 @@ import { redirect } from "next/navigation";
 import { db } from "@/db/client";
 import { profiles } from "@/db/schema";
 import { resolveAuthIdentity } from "@/lib/better-auth/identity";
+import {
+  GUEST_COOKIE,
+  GUEST_COOKIE_OPTIONS,
+  GUEST_HEADER,
+  mintGuestToken,
+  readGuestToken,
+} from "@/lib/guest-session";
 import { USER_ID_HEADER, USER_EMAIL_HEADER, PROFILE_READY_COOKIE } from "@/lib/better-auth/middleware";
 
 // Only `id`/`email` are used anywhere in this app — a minimal shape lets
@@ -124,37 +131,22 @@ export async function requireAdminEmail(): Promise<AuthUser> {
   return user;
 }
 
-const GUEST_COOKIE = "poll_voter";
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-export function isGuestVoterKey(value: string): boolean {
-  return UUID_RE.test(value);
-}
-
-async function setGuestVoterCookie(key: string) {
-  const jar = await cookies();
-  jar.set(GUEST_COOKIE, key, {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 365,
-  });
-}
-
+/**
+ * The guest id behind a verified, server-issued session token — from the
+ * header the proxy sets when it mints one on this request, else the cookie.
+ * Anything unsigned or forged (including a bare UUID) reads as "no session".
+ */
 export async function getGuestVoterKey(): Promise<string | null> {
-  const jar = await cookies();
-  const existing = jar.get(GUEST_COOKIE)?.value;
-  if (existing && existing.length >= 8) return existing;
-  return null;
+  const [hdrs, jar] = await Promise.all([headers(), cookies()]);
+  return readGuestToken(hdrs.get(GUEST_HEADER) ?? jar.get(GUEST_COOKIE)?.value);
 }
 
 export async function getOrCreateGuestVoterKey(): Promise<string> {
   const existing = await getGuestVoterKey();
   if (existing) return existing;
-  const key = crypto.randomUUID();
-  await setGuestVoterCookie(key);
-  return key;
+  const token = mintGuestToken();
+  (await cookies()).set(GUEST_COOKIE, token, GUEST_COOKIE_OPTIONS);
+  return readGuestToken(token)!;
 }
 
 /**
@@ -200,7 +192,7 @@ export function ownsRoom(
   return room.hostGuestKey === host.guestKey;
 }
 
-export async function resolveVoter(preferredGuestKey?: string | null): Promise<{
+export async function resolveVoter(): Promise<{
   voterKey: string;
   displayName: string;
   userId: string | null;
@@ -213,10 +205,6 @@ export async function resolveVoter(preferredGuestKey?: string | null): Promise<{
       displayName: profile?.displayName ?? profile?.username ?? user.email ?? "Member",
       userId: user.id,
     };
-  }
-  if (preferredGuestKey && isGuestVoterKey(preferredGuestKey)) {
-    await setGuestVoterCookie(preferredGuestKey);
-    return { voterKey: preferredGuestKey, displayName: "Guest", userId: null };
   }
   const voterKey = await getOrCreateGuestVoterKey();
   return { voterKey, displayName: "Guest", userId: null };

@@ -1,12 +1,11 @@
 "use server";
 
-import { cache } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { and, asc, eq, ilike, inArray, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, ilike, notInArray } from "drizzle-orm";
 import { db } from "@/db/client";
 import { getPlacesForPicker } from "@/db/queries";
-import { cities, places, pollMembers, pollOptions, pollRooms, pollVotes, profiles } from "@/db/schema";
+import { pollMembers, pollOptions, pollRooms, pollVotes, profiles } from "@/db/schema";
 import {
   getProfile,
   getRoomHost,
@@ -33,7 +32,7 @@ import {
   type RoomOptionInput,
 } from "@/db/rooms";
 
-export type RoomActionState = RoomActionResult & { voterKey?: string };
+export type RoomActionState = RoomActionResult & { voterId?: string };
 
 export async function createRoom(
   _prev: RoomActionState,
@@ -113,14 +112,12 @@ export async function castVote(
   const roomId = Number(formData.get("roomId"));
   const optionId = Number(formData.get("optionId"));
   const clear = formData.get("clear") === "1";
-  const preferredGuestKey = String(formData.get("voterKey") ?? "").trim();
   const ip = getClientIp(await headers());
 
   return castVoteCore({
     roomId,
     optionId,
     clear,
-    preferredGuestKey: preferredGuestKey || null,
     ip,
   });
 }
@@ -145,58 +142,6 @@ export async function joinRoomAsMember(roomId: number) {
   const user = await requireUser();
   await addPollMember(roomId, user.id);
 }
-
-/** Single room row — shared by metadata/header and getRoomBoard (React cache). */
-export const getRoomRow = cache(async (code: string) => {
-  const [room] = await db.select().from(pollRooms).where(eq(pollRooms.code, code)).limit(1);
-  return room ?? null;
-});
-
-/** Lightweight room lookup for generateMetadata + streamed header. */
-export async function getRoomMeta(code: string) {
-  return getRoomRow(code);
-}
-
-export const getRoomBoard = cache(async (code: string) => {
-  const room = await getRoomRow(code);
-  if (!room) return null;
-
-  const roomOptionIds = db
-    .select({ id: pollOptions.id })
-    .from(pollOptions)
-    .where(eq(pollOptions.roomId, room.id));
-
-  const [options, votes, members, hostProfile] = await Promise.all([
-    db
-      .select({
-        option: pollOptions,
-        place: places,
-        city: cities,
-        votes: sql<number>`coalesce(count(${pollVotes.id}), 0)`,
-      })
-      .from(pollOptions)
-      // Left joins, not inner: a free-text option has no place, and an inner
-      // join would silently drop it from the board.
-      .leftJoin(places, eq(pollOptions.placeId, places.id))
-      .leftJoin(cities, eq(places.cityId, cities.id))
-      .leftJoin(pollVotes, eq(pollVotes.optionId, pollOptions.id))
-      .where(eq(pollOptions.roomId, room.id))
-      .groupBy(pollOptions.id, places.id, cities.id)
-      .orderBy(asc(pollOptions.sortOrder)),
-    db.select().from(pollVotes).where(inArray(pollVotes.optionId, roomOptionIds)),
-    db
-      .select({
-        member: pollMembers,
-        profile: profiles,
-      })
-      .from(pollMembers)
-      .leftJoin(profiles, eq(pollMembers.userId, profiles.userId))
-      .where(eq(pollMembers.roomId, room.id)),
-    room.hostUserId ? getProfile(room.hostUserId) : Promise.resolve(null),
-  ]);
-
-  return { room, options, votes, members, hostProfile };
-});
 
 export type MyRoom = {
   room: typeof pollRooms.$inferSelect;

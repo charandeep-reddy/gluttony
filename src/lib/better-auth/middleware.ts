@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { GUEST_COOKIE, GUEST_COOKIE_OPTIONS, GUEST_HEADER, mintGuestToken, readGuestToken } from "@/lib/guest-session";
 import { clearAuthCookies, hasAuthCookie, resolveAuthIdentity, resolveBearerIdentity } from "@/lib/better-auth/identity";
 
 // Header names used to forward the identity middleware already verified
@@ -63,12 +64,24 @@ export async function updateSession(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.delete(USER_ID_HEADER);
   requestHeaders.delete(USER_EMAIL_HEADER);
+  // Same anti-spoof rule for the guest hand-off header: only this proxy sets it.
+  requestHeaders.delete(GUEST_HEADER);
   if (userId) {
     requestHeaders.set(USER_ID_HEADER, userId);
     if (userEmail) requestHeaders.set(USER_EMAIL_HEADER, userEmail);
   }
 
+  // Rooms are guest-open: give a visitor with no valid session one now, so the
+  // page render already knows who they are (a render can't set cookies itself).
+  let mintedGuest: string | null = null;
+  const isRooms = path === "/rooms" || path.startsWith("/rooms/") || path.startsWith("/api/rooms/");
+  if (isRooms && !userId && !readGuestToken(request.cookies.get(GUEST_COOKIE)?.value)) {
+    mintedGuest = mintGuestToken();
+    requestHeaders.set(GUEST_HEADER, mintedGuest);
+  }
+
   const response = NextResponse.next({ request: { headers: requestHeaders } });
+  if (mintedGuest) response.cookies.set(GUEST_COOKIE, mintedGuest, GUEST_COOKIE_OPTIONS);
   if (staleSession) clearAuthCookies(request, response);
   return response;
 }

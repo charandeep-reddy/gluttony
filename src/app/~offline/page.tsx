@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { WifiOff } from "lucide-react";
 import { OfflineActions } from "@/components/offline-actions";
 

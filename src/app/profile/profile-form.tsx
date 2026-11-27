@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { ActionForm } from "@/components/form/action-form";
 import { UsernameFields } from "@/components/form/username-fields";
-import { updateProfile, type ProfileActionState } from "./actions";
+import { updateProfile } from "./actions";
 
 export function ProfileForm({
   username,

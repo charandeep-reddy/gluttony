@@ -15,6 +15,7 @@ import { getCloseFriendIds } from "@/db/social";
 import { countSavedPlacesFromList } from "@/db/saved-places";
 import { trackEvent } from "@/lib/events";
 import { rateLimit } from "@/lib/rate-limit";
+import { voterAlias } from "@/lib/guest-session";
 import { sendVoteBroadcast } from "@/lib/realtime";
 
 // Vote casting is open to guests by design (no login, no CAPTCHA) — the only
@@ -54,14 +55,14 @@ export type CastVoteInput = {
   roomId: number;
   optionId: number;
   clear: boolean;
-  preferredGuestKey: string | null;
   ip: string;
 };
 
 export type CastVoteResult = {
   error?: string;
   ok?: boolean;
-  voterKey?: string;
+  /** Per-room public alias of the caller — never the credential behind it. */
+  voterId?: string;
   code?: "rate_limited";
 };
 
@@ -69,7 +70,6 @@ export async function castVoteCore({
   roomId,
   optionId,
   clear,
-  preferredGuestKey,
   ip,
 }: CastVoteInput): Promise<CastVoteResult> {
   if (!Number.isInteger(roomId) || roomId <= 0) return { error: "Invalid room." };
@@ -105,8 +105,9 @@ export async function castVoteCore({
 
   // Free of DB cost for guests (no session → no profile lookup); one cached
   // getProfile() round trip for signed-in voters.
-  const voter = await resolveVoter(preferredGuestKey);
+  const voter = await resolveVoter();
   const displayName = voter.displayName;
+  const voterId = voterAlias(voter.voterKey, roomId);
 
   // Clear any existing vote in this room, then insert unless clearing — as a
   // single writable-CTE statement (one round trip) instead of two sequential
@@ -147,12 +148,12 @@ export async function castVoteCore({
   // through board.tsx's own client-side channel.send(). Also fire-and-forget.
   void sendVoteBroadcast(check.roomCode, {
     optionId: clear ? null : optionId,
-    voterKey: voter.voterKey,
+    voterId,
     displayName,
     action: clear ? "clear" : "set",
   });
 
-  return { ok: true, voterKey: voter.voterKey };
+  return { ok: true, voterId };
 }
 
 export type RoomActionResult = {

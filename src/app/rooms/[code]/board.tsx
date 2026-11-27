@@ -37,7 +37,7 @@ type CloseFriendOpt = {
 };
 
 type VoterEntry = {
-  voterKey: string;
+  voterId: string;
   displayName: string;
 };
 
@@ -71,48 +71,35 @@ type MemberRow = {
 
 type BroadcastVote = {
   optionId: number | null;
-  voterKey: string;
+  voterId: string;
   displayName: string;
   action: "set" | "clear";
 };
 
-const GUEST_KEY_STORAGE = "poll_voter_client";
 const VOTE_DEBOUNCE_MS = 200;
 
-function readGuestKey(): string {
-  try {
-    const existing = localStorage.getItem(GUEST_KEY_STORAGE);
-    if (existing) return existing;
-    const key = crypto.randomUUID();
-    localStorage.setItem(GUEST_KEY_STORAGE, key);
-    return key;
-  } catch {
-    return crypto.randomUUID();
-  }
-}
-
-function withoutVoter(voters: VoterEntry[], voterKey: string) {
-  return voters.filter((v) => v.voterKey !== voterKey);
+function withoutVoter(voters: VoterEntry[], voterId: string) {
+  return voters.filter((v) => v.voterId !== voterId);
 }
 
 function withVoter(voters: VoterEntry[], entry: VoterEntry) {
-  const next = withoutVoter(voters, entry.voterKey);
+  const next = withoutVoter(voters, entry.voterId);
   next.push(entry);
   return next;
 }
 
 function applyRemoteVote(prev: OptionRow[], payload: BroadcastVote): OptionRow[] {
   const entry: VoterEntry = {
-    voterKey: payload.voterKey,
+    voterId: payload.voterId,
     displayName: payload.displayName.trim() || "Voter",
   };
 
   if (payload.action === "clear") {
     return prev.map((opt) => {
-      if (!opt.voters.some((v) => v.voterKey === entry.voterKey)) return opt;
+      if (!opt.voters.some((v) => v.voterId === entry.voterId)) return opt;
       return {
         ...opt,
-        voters: withoutVoter(opt.voters, entry.voterKey),
+        voters: withoutVoter(opt.voters, entry.voterId),
         votes: Math.max(0, opt.votes - 1),
       };
     });
@@ -122,17 +109,17 @@ function applyRemoteVote(prev: OptionRow[], payload: BroadcastVote): OptionRow[]
 
   return prev.map((opt) => {
     if (opt.optionId === payload.optionId) {
-      if (opt.voters.some((v) => v.voterKey === entry.voterKey)) return opt;
+      if (opt.voters.some((v) => v.voterId === entry.voterId)) return opt;
       return {
         ...opt,
         voters: withVoter(opt.voters, entry),
         votes: opt.votes + 1,
       };
     }
-    if (!opt.voters.some((v) => v.voterKey === entry.voterKey)) return opt;
+    if (!opt.voters.some((v) => v.voterId === entry.voterId)) return opt;
     return {
       ...opt,
-      voters: withoutVoter(opt.voters, entry.voterKey),
+      voters: withoutVoter(opt.voters, entry.voterId),
       votes: Math.max(0, opt.votes - 1),
     };
   });
@@ -145,7 +132,7 @@ export function RoomBoard({
   isHost,
   isSignedIn,
   showVoters,
-  voterKey: initialVoterKey,
+  voterId: initialVoterId,
   options: initialOptions,
   members,
   groups = [],
@@ -159,7 +146,7 @@ export function RoomBoard({
   isHost: boolean;
   isSignedIn: boolean;
   showVoters: boolean;
-  voterKey: string | null;
+  voterId: string | null;
   options: OptionRow[];
   members: MemberRow[];
   groups?: GroupOpt[];
@@ -185,10 +172,12 @@ export function RoomBoard({
   const [shareLabel, setShareLabel] = useState<"Share" | "Copied">("Share");
   const [invitePending, startInvite] = useTransition();
   const [inviteOpen, setInviteOpen] = useState(false);
-  const [voterKey, setVoterKey] = useState(initialVoterKey ?? "");
+  // Assigned by the server (proxy-minted session); only empty in the rare case
+  // a guest had no session at render, in which case the first vote reply sets it.
+  const [voterId, setVoterId] = useState(initialVoterId ?? "");
   const voteListRef = useRef<HTMLElement | null>(null);
 
-  const voterKeyRef = useRef(voterKey);
+  const voterIdRef = useRef(voterId);
   const optionIdsRef = useRef(new Set(initialOptions.map((o) => o.optionId)));
   const optionsRef = useRef(initialOptions);
   const socketRef = useRef<Socket | null>(null);
@@ -197,7 +186,6 @@ export function RoomBoard({
     seq: number;
     optionId: number | null;
     clear: boolean;
-    key: string;
     snapshot: OptionRow[];
   } | null>(null);
   const flushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -207,23 +195,8 @@ export function RoomBoard({
   const tiedOptions = useMemo(() => options.filter((o) => o.tied), [options]);
 
   useEffect(() => {
-    voterKeyRef.current = voterKey;
-  }, [voterKey]);
-
-  useEffect(() => {
-    if (initialVoterKey) {
-      setVoterKey(initialVoterKey);
-      try {
-        localStorage.setItem(GUEST_KEY_STORAGE, initialVoterKey);
-      } catch {
-        /* ignore */
-      }
-      return;
-    }
-    if (!isSignedIn) {
-      setVoterKey(readGuestKey());
-    }
-  }, [initialVoterKey, isSignedIn]);
+    voterIdRef.current = voterId;
+  }, [voterId]);
 
   useEffect(() => {
     optionIdsRef.current = new Set(initialOptions.map((o) => o.optionId));
@@ -233,9 +206,12 @@ export function RoomBoard({
     setOptions(initialOptions);
   }, [initialOptions]);
 
-  useEffect(() => {
+  // Re-sync when the server sends a fresh member list (adjust during render, not in an effect).
+  const [seenMembers, setSeenMembers] = useState(members);
+  if (seenMembers !== members) {
+    setSeenMembers(members);
     setMemberList(members);
-  }, [members]);
+  }
 
   useEffect(() => {
     const onResume = () => {
@@ -256,10 +232,10 @@ export function RoomBoard({
     };
 
     const onVote = (payload: BroadcastVote) => {
-      if (!payload?.voterKey) return;
+      if (!payload?.voterId) return;
       // Our own vote is already on screen optimistically, and the server echoes
       // it back to the whole room after the write — ignore the echo.
-      if (voterKeyRef.current && payload.voterKey === voterKeyRef.current) return;
+      if (voterIdRef.current && payload.voterId === voterIdRef.current) return;
       if (payload.action === "set" && payload.optionId != null) {
         if (!optionIdsRef.current.has(payload.optionId)) return;
       }
@@ -304,7 +280,6 @@ export function RoomBoard({
       const body = JSON.stringify({
         optionId: intent.clear ? 0 : intent.optionId,
         clear: intent.clear,
-        voterKey: intent.key,
       });
       navigator.sendBeacon(
         `/api/rooms/${code}/vote`,
@@ -348,14 +323,13 @@ export function RoomBoard({
     const intent = pendingIntentRef.current;
     if (!intent) return;
 
-    const { seq, optionId, clear, key, snapshot } = intent;
+    const { seq, optionId, clear, snapshot } = intent;
     writingRef.current = true;
 
     void (async () => {
       try {
         const fd = new FormData();
         fd.set("roomId", String(roomId));
-        fd.set("voterKey", key);
         if (clear) {
           fd.set("clear", "1");
           fd.set("optionId", "0");
@@ -376,7 +350,7 @@ export function RoomBoard({
           return;
         }
 
-        if (res.voterKey) setVoterKey(res.voterKey);
+        if (res.voterId) setVoterId(res.voterId);
         pendingIntentRef.current = null;
         // No post-confirm broadcast here — castVoteCore now sends it
         // server-side after the write succeeds, reliably covering every
@@ -403,11 +377,10 @@ export function RoomBoard({
   const vote = (optionId: number) => {
     if (!open) return;
 
-    const key = voterKey || (isSignedIn ? "" : readGuestKey());
-    if (!isSignedIn && key) setVoterKey(key);
+    const key = voterId;
 
     const myName = displayNameHint.trim() || "Guest";
-    const myEntry: VoterEntry = { voterKey: key, displayName: myName };
+    const myEntry: VoterEntry = { voterId: key, displayName: myName };
 
     const seq = ++voteSeqRef.current;
     const prev = optionsRef.current;
@@ -421,7 +394,7 @@ export function RoomBoard({
     // is already known.
     socketRef.current?.emit("vote", {
       optionId: clear ? null : optionId,
-      voterKey: key,
+      voterId: key,
       displayName: myName,
       action: clear ? "clear" : "set",
     } satisfies BroadcastVote);
@@ -444,7 +417,7 @@ export function RoomBoard({
           voters: withVoter(withoutVoter(opt.voters, key), myEntry),
         };
       }
-      if (opt.selected || opt.voters.some((v) => v.voterKey === key)) {
+      if (opt.selected || opt.voters.some((v) => v.voterId === key)) {
         return {
           ...opt,
           selected: false,
@@ -462,7 +435,6 @@ export function RoomBoard({
       seq,
       optionId: clear ? null : optionId,
       clear,
-      key,
       snapshot,
     };
 

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getRoomRow } from "@/app/rooms/actions";
+import { getRoomRow } from "@/db/room-board";
 import { castVoteCore } from "@/db/rooms";
 import { getClientIp } from "@/lib/rate-limit";
 
@@ -21,18 +21,13 @@ export async function POST(
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   }
 
-  const { optionId, clear, voterKey } = (body ?? {}) as {
-    optionId?: unknown;
-    clear?: unknown;
-    voterKey?: unknown;
-  };
+  // Identity comes from the session (cookie / bearer), never from the body.
+  const { optionId, clear } = (body ?? {}) as { optionId?: unknown; clear?: unknown };
 
   const result = await castVoteCore({
     roomId: room.id,
     optionId: Number(optionId),
     clear: clear === true,
-    preferredGuestKey:
-      typeof voterKey === "string" && voterKey.trim() ? voterKey.trim() : null,
     ip: getClientIp(req.headers),
   });
 

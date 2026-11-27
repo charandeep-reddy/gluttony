@@ -38,7 +38,7 @@ const CODE_RE = /^[a-z0-9]{8}$/;
 
 function isValidPayload(p) {
   if (!p || typeof p !== "object") return false;
-  if (typeof p.voterKey !== "string" || !p.voterKey || p.voterKey.length > 128) return false;
+  if (typeof p.voterId !== "string" || !p.voterId || p.voterId.length > 64) return false;
   if (typeof p.displayName !== "string" || p.displayName.length > 128) return false;
   if (p.action !== "set" && p.action !== "clear") return false;
   if (p.optionId !== null && !Number.isInteger(p.optionId)) return false;
@@ -121,7 +121,7 @@ io.on("connection", (socket) => {
   socket.on("vote", (payload) => {
     // Pure relay, exactly like the old Supabase broadcast channel: rooms are
     // guest-open, so this carries no authority. The authoritative copy is the
-    // POST /emit that follows the DB write; clients dedupe by voterKey.
+    // POST /emit that follows the DB write; clients dedupe by voterId.
     if (!isValidPayload(payload)) return;
     socket.to(room).emit("vote", payload);
   });

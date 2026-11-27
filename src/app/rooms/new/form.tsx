@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useMemo, useState, useTransition } from "react";
+import { useActionState, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { ActionForm } from "@/components/form/action-form";
@@ -58,7 +58,6 @@ export function NewRoomForm({
   const [inviteCloseFriends, setInviteCloseFriends] = useState(false);
   const [showNewPlace, setShowNewPlace] = useState(false);
   const [placeFlash, setPlaceFlash] = useState<string | null>(null);
-  const [, startSelect] = useTransition();
 
   const citiesFromPlaces = useMemo(() => {
     const map = new Map<number, string>();
@@ -73,24 +72,24 @@ export function NewRoomForm({
     () => initialPlaces.find((p) => p.id === initialPlaceId)?.cityId ?? citiesFromPlaces[0]?.id ?? "",
   );
 
-  useEffect(() => {
-    if (!placeState.place) return;
-    const created = placeState.place;
-    setPlaces((prev) => {
-      if (prev.some((p) => p.id === created.id)) return prev;
-      return [...prev, created];
-    });
-    startSelect(() => {
-      setSelected((prev) =>
-        prev.includes(created.id) ? prev : [...prev, created.id],
-      );
-      setCityId(created.cityId);
-    });
+  // A place was just created inline: add it, select it, close the sub-form.
+  // Handled while rendering (once per created place) rather than in an effect.
+  const [handledPlaceId, setHandledPlaceId] = useState<number | null>(null);
+  const created = placeState.place;
+  if (created && created.id !== handledPlaceId) {
+    setHandledPlaceId(created.id);
+    setPlaces((prev) => (prev.some((p) => p.id === created.id) ? prev : [...prev, created]));
+    setSelected((prev) => (prev.includes(created.id) ? prev : [...prev, created.id]));
+    setCityId(created.cityId);
     setShowNewPlace(false);
     setPlaceFlash(`Added ${created.name}`);
+  }
+
+  useEffect(() => {
+    if (!placeFlash) return;
     const t = setTimeout(() => setPlaceFlash(null), 2000);
     return () => clearTimeout(t);
-  }, [placeState.place]);
+  }, [placeFlash]);
 
   const savedForCity = useMemo(() => {
     if (cityId === "") return [];

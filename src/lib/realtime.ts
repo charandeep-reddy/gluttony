@@ -13,7 +13,8 @@ const EMIT_URL = process.env.REALTIME_INTERNAL_URL || "http://127.0.0.1:3002";
 
 export type VoteBroadcastPayload = {
   optionId: number | null;
-  voterKey: string;
+  /** Per-room alias (see `voterAlias`) — never an account or guest id. */
+  voterId: string;
   displayName: string;
   action: "set" | "clear";
 };

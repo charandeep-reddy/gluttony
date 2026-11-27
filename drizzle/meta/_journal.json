@@ -43,6 +43,13 @@
       "when": 1795713687643,
       "tag": "0005_visits_image",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795761184428,
+      "tag": "0006_auth_jwks_rotation",
+      "breakpoints": true
     }
   ]
 }

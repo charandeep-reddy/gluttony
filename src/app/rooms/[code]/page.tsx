@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { getUser, getProfile, getRoomHost, ownsRoom, type AuthUser } from "@/lib/auth";
 import { profileHref } from "@/lib/links";
-import { getRoomMeta } from "../actions";
+import { getRoomRow } from "@/db/room-board";
 import { getRoomBoardData } from "../board-data";
 import { RoomBoardSkeleton } from "@/components/page-skeleton";
 import { RoomBoard } from "./board";
@@ -12,7 +12,7 @@ type PageProps = { params: Promise<{ code: string }> };
 
 export async function generateMetadata({ params }: PageProps) {
   const { code } = await params;
-  const room = await getRoomMeta(code);
+  const room = await getRoomRow(code);
   if (!room) return { title: "Plan not found" };
   // No sign-up needed to vote, and the preview should say so — that promise is
   // what gets the link tapped when it lands in a group chat.
@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: PageProps) {
 
 export default async function RoomPage({ params }: PageProps) {
   const { code } = await params;
-  const [room, user, host] = await Promise.all([getRoomMeta(code), getUser(), getRoomHost()]);
+  const [room, user, host] = await Promise.all([getRoomRow(code), getUser(), getRoomHost()]);
   if (!room) notFound();
 
   const isHost = ownsRoom(room, host);
@@ -97,7 +97,7 @@ async function RoomBoardSection({
       isHost={data.isHost}
       isSignedIn={data.isSignedIn}
       showVoters={data.showVoters}
-      voterKey={data.voterKey}
+      voterId={data.voterId}
       options={data.options}
       members={data.members}
       groups={data.groups}
